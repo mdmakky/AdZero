@@ -1,0 +1,6 @@
+<resources>
+    <string name="home_title" translatable="false">AdZero</string>
+    <string name="home_open_settings">Settings</string>
+    <string name="home_protection_off">Protection is off</string>
+    <string name="home_no_engine">This early build doesn’t include the blocking engine yet. Nothing on your phone is being filtered.</string>
+</resources>

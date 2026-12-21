@@ -1,0 +1,8 @@
+<resources>
+    <!-- Launch window only; Compose draws everything after the first frame. -->
+    <color name="window_background">#FAF9FC</color>
+    <color name="launcher_background">#131216</color>
+    <style name="Theme.AdZero" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>
