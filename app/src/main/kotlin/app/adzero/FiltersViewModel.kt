@@ -1,0 +1,62 @@
+package app.adzero
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.adzero.data.EventLog
+import app.adzero.data.FilterRepository
+import app.adzero.data.ImportError
+import app.adzero.data.ImportException
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Backs the activity screen and the blocklists and rules screen. */
+@HiltViewModel
+class FiltersViewModel @Inject constructor(
+    private val filters: FilterRepository,
+    private val log: EventLog,
+) : ViewModel() {
+    private val whileShown = SharingStarted.WhileSubscribed(5_000)
+
+    val blocklists = filters.blocklists.stateIn(viewModelScope, whileShown, emptyList())
+    val rules = filters.rules.stateIn(viewModelScope, whileShown, emptyList())
+    val working = MutableStateFlow(false)
+    val error = MutableStateFlow<ImportError?>(null)
+
+    val blockedOnly = MutableStateFlow(false)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val events = blockedOnly.flatMapLatest(log::recent).stateIn(viewModelScope, whileShown, emptyList())
+
+    fun clearLog() = run { log.clear() }
+    fun setRule(domain: String, allow: Boolean) = run { filters.setRule(domain, allow) }
+    fun deleteRule(domain: String) = run { filters.deleteRule(domain) }
+    fun setListEnabled(id: Long, enabled: Boolean) = run { filters.setEnabled(id, enabled) }
+    fun removeList(id: Long) = run { filters.delete(id) }
+
+    fun updateList(id: Long) = import { filters.update(id) }
+    fun addUrl(url: String) = import { filters.addFromUrl(url) }
+    fun addFile(uri: Uri) = import { filters.addFromFile(uri) }
+
+    private fun run(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+
+    private fun import(block: suspend () -> Unit) = run {
+        working.value = true
+        error.value = null
+        try {
+            block()
+        } catch (e: ImportException) {
+            error.value = e.error
+        } finally {
+            working.value = false
+        }
+    }
+}

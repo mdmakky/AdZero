@@ -28,7 +28,9 @@ Users see these limits in onboarding, before they turn protection on.
 - Ads served from the same host as content (YouTube, many social feeds) cannot be separated.
 - Apps with built-in encrypted DNS or hard-coded server addresses can skip the filter.
 - Android runs one VPN at a time.
-- If the user sets a Private DNS hostname in Android settings, lookups may bypass AdZero. The app detects this and says so.
+- Names that exist only on a home or work network (such as `printer.lan`) do not resolve while AdZero is on, because all allowed lookups go to the encrypted provider.
+- If Android kills AdZero, lookups go unfiltered until it restarts: up to about 15 minutes if the app is not opened.
+- If the user sets a Private DNS hostname in Android settings, lookups fail while AdZero is on, because Android sends them to that host through a tunnel that carries only AdZero's own DNS. The app detects this and says so.
 
 ## Modules and milestones
 
@@ -37,8 +39,8 @@ Users see these limits in onboarding, before they turn protection on.
 | 1 | Onboarding and permissions | M0 screens, M1 consent | VPN disclosure is accepted before Android's own dialog appears |
 | 2 | Dashboard | M0 shell, M1 live | State and counts come from the running service |
 | 3 | DNS engine | M1 | A listed domain fails and an unlisted one loads, over UDP and TCP, IPv4 and IPv6 |
-| 4 | Tracker and malware protection | M1 | Category lists can be switched independently |
-| 5 | Blocklist management | M1 | Lists update in the background; a failed update keeps the old list |
+| 4 | Tracker and malware protection | M1 combined list, M3 categories | Category lists can be switched independently |
+| 5 | Blocklist management | M1 manual, M5 scheduled | A failed update keeps the old list |
 | 6 | Custom rules and allowlist | M1 | A user rule beats every list |
 | 7 | App firewall | M2 | See the gate below |
 | 8 | Network activity monitor | M1 domains, M2 per app | Log is bounded and can be cleared or disabled |

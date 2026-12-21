@@ -14,66 +14,85 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.adzero.data.EventLog
+import app.adzero.data.Settings
 import app.adzero.data.ThemeMode
+import app.adzero.design.ScreenHeader
+import app.adzero.design.SectionTitle
 import app.adzero.design.Space
-import app.adzero.design.R as DesignR
+import app.adzero.engine.DnsProvider
 
 @Composable
 fun SettingsScreen(
-    themeMode: ThemeMode,
+    settings: Settings,
+    onDnsProviderChange: (DnsProvider) -> Unit,
+    onLogActivityChange: (Boolean) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     versionName: String,
     onBack: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
-        IconButton(onClick = onBack, modifier = Modifier.padding(start = Space.s, top = Space.s)) {
-            Icon(painterResource(DesignR.drawable.ic_back), stringResource(R.string.settings_back))
+        ScreenHeader(stringResource(R.string.settings_title), onBack)
+
+        SectionTitle(stringResource(R.string.settings_dns))
+        Body(stringResource(R.string.settings_dns_body))
+        Choices(DnsProvider.entries, settings.dnsProvider, { it.label }, onDnsProviderChange)
+
+        SectionTitle(stringResource(R.string.settings_privacy))
+        Row(
+            Modifier.fillMaxWidth()
+                .toggleable(settings.logActivity, role = Role.Switch, onValueChange = onLogActivityChange)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = Space.l),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.settings_log),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(settings.logActivity, onCheckedChange = null)
         }
-        Text(
-            stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.displaySmall,
-            modifier = Modifier.padding(horizontal = Space.l, vertical = Space.m).semantics { heading() },
-        )
+        Body(stringResource(R.string.settings_log_body, EventLog.MAX_ROWS, EventLog.MAX_AGE_DAYS))
 
-        SectionTitle(R.string.settings_appearance)
-        Column(Modifier.selectableGroup()) {
-            ThemeMode.entries.forEach { mode ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .selectable(mode == themeMode, role = Role.RadioButton) { onThemeModeChange(mode) }
-                        .heightIn(min = 56.dp)
-                        .padding(horizontal = Space.l),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = mode == themeMode, onClick = null)
-                    Spacer(Modifier.width(Space.m))
-                    Text(stringResource(mode.label), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-        }
+        SectionTitle(stringResource(R.string.settings_appearance))
+        Choices(ThemeMode.entries, settings.themeMode, { stringResource(it.label) }, onThemeModeChange)
 
-        SectionTitle(R.string.settings_privacy)
-        Body(stringResource(R.string.settings_privacy_body))
-
-        SectionTitle(R.string.settings_about)
+        SectionTitle(stringResource(R.string.settings_about))
         Body(stringResource(R.string.settings_version, versionName))
         Spacer(Modifier.height(Space.l))
+    }
+}
+
+@Composable
+private fun <T> Choices(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        options.forEach { option ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(option == selected, role = Role.RadioButton) { onSelect(option) }
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = Space.l),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = option == selected, onClick = null)
+                Spacer(Modifier.width(Space.m))
+                Text(label(option), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
     }
 }
 
@@ -85,22 +104,10 @@ private val ThemeMode.label: Int
     }
 
 @Composable
-private fun SectionTitle(@StringRes text: Int) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .padding(start = Space.l, end = Space.l, top = Space.l, bottom = Space.s)
-            .semantics { heading() },
-    )
-}
-
-@Composable
 private fun Body(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.bodyLarge,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = Space.l),
     )

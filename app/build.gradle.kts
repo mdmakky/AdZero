@@ -17,8 +17,8 @@ android {
         applicationId = "app.adzero"
         minSdk = AndroidVersions.MIN
         targetSdk = AndroidVersions.TARGET
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -44,9 +44,12 @@ android {
 dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:design"))
+    implementation(project(":feature:activity"))
+    implementation(project(":feature:filters"))
     implementation(project(":feature:home"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:settings"))
+    implementation(project(":vpn"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

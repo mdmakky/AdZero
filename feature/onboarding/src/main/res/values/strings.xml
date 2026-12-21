@@ -1,9 +1,9 @@
 <resources>
     <string name="onboarding_rules_title">Your Phone.\nYour Rules.</string>
-    <string name="onboarding_rules_body">AdZero is built to block ads and trackers across your apps. No root and no account.</string>
+    <string name="onboarding_rules_body">AdZero blocks ads and trackers across your apps. No root and no account.</string>
     <string name="onboarding_rules_action">Continue</string>
     <string name="onboarding_how_title">It works on your phone</string>
-    <string name="onboarding_how_body">Before an app loads an ad, it looks up the ad server’s address. AdZero will check those lookups with a VPN connection that stays on your phone, and refuse the ones on your blocklists.\n\nLookups that pass go to an encrypted DNS provider you choose. AdZero never sees what’s inside your pages or messages.</string>
+    <string name="onboarding_how_body">Before an app loads an ad, it looks up the ad server’s address. AdZero checks those lookups with a VPN connection that stays on your phone, and refuses the ones on your blocklists.\n\nLookups that pass go to an encrypted DNS provider you choose. AdZero never sees what’s inside your pages or messages. A short history of lookups stays on this phone, and you can turn it off.</string>
     <string name="onboarding_how_action">Continue</string>
     <string name="onboarding_limits_title">What it can’t block</string>
     <string name="onboarding_limits_body">Some apps serve ads from the same address as their content, as YouTube does. Blocking lookups can’t separate the two.\n\nApps that use their own encrypted DNS can also skip the check. Android runs one VPN at a time, so AdZero can’t run alongside another.</string>

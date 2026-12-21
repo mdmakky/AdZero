@@ -1,0 +1,135 @@
+package app.adzero.engine
+
+import java.io.IOException
+import kotlinx.coroutines.sync.Semaphore
+
+/** Sends one DNS message and returns the reply. Throws [IOException] on failure. */
+fun interface Upstream {
+    suspend fun query(message: ByteArray): ByteArray
+}
+
+class DnsEvent(val domain: String, val type: Int, val outcome: Outcome)
+
+/**
+ * Decides and answers DNS queries. Safe to call concurrently.
+ *
+ * @param clock milliseconds; must keep counting while the device sleeps, or cached entries outlive their TTL.
+ */
+class DnsEngine(
+    @Volatile var upstream: Upstream,
+    @Volatile var filter: Filter,
+    private val clock: () -> Long,
+    private val onEvent: (DnsEvent) -> Unit = {},
+) {
+    private val cache = DnsCache(clock)
+    private val inFlight = Semaphore(MAX_IN_FLIGHT)
+
+    fun clearCache() = cache.clear()
+
+    /** Null when [message] is not a query and must be ignored. */
+    suspend fun resolve(message: ByteArray): ByteArray? {
+        if (message.size < Dns.HEADER || message[2].toInt() and 0x80 != 0) return null
+        if (message[2].toInt() and 0x78 != 0) return Dns.headerError(message, Rcode.NOTIMP)
+        val query = try {
+            Dns.parseQuery(message)
+        } catch (_: MalformedDns) {
+            return Dns.headerError(message, Rcode.FORMERR)
+        }
+
+        // Firefox turns off its own DNS-over-HTTPS when this name does not exist, which keeps it filtered.
+        if (query.name == FIREFOX_CANARY) return Dns.answer(query, Rcode.NXDOMAIN)
+
+        val verdict = filter.decide(query.name)
+        if (verdict.blocked) {
+            report(query, verdict)
+            return Dns.blocked(query)
+        }
+
+        val entry = cache.get(query) ?: try {
+            fetch(query)
+        } catch (_: IOException) {
+            null
+        }
+        if (entry == null) {
+            report(query, Outcome.FAILED)
+            return Dns.answer(query, Rcode.SERVFAIL)
+        }
+        if (verdict != Outcome.ALLOWED_BY_RULE && entry.reply.cnames.any { filter.decide(it).blocked }) {
+            report(query, Outcome.BLOCKED_ALIAS)
+            return Dns.blocked(query)
+        }
+        report(query, verdict)
+        return entry.replyTo(query, clock())
+    }
+
+    private suspend fun fetch(query: DnsQuery): CachedReply {
+        if (!inFlight.tryAcquire()) throw IOException("too many queries in flight")
+        try {
+            // ID 0 on the wire, as RFC 8484 advises; the client's ID is restored in replyTo().
+            val sent = query.raw.copyOf()
+            sent[0] = 0
+            sent[1] = 0
+            val bytes = upstream.query(sent)
+            val reply = try {
+                Dns.parseReply(bytes)
+            } catch (e: MalformedDns) {
+                throw IOException("bad upstream reply", e)
+            }
+            if (reply.name != query.name || reply.type != query.type) throw IOException("reply does not match query")
+            return CachedReply(bytes, reply, clock()).also { cache.put(query, it) }
+        } finally {
+            inFlight.release()
+        }
+    }
+
+    private fun report(q: DnsQuery, outcome: Outcome) = onEvent(DnsEvent(q.name, q.type, outcome))
+
+    private companion object {
+        const val MAX_IN_FLIGHT = 256
+        const val FIREFOX_CANARY = "use-application-dns.net"
+    }
+}
+
+internal class CachedReply(private val bytes: ByteArray, val reply: DnsReply, private val storedAt: Long) {
+    fun expired(now: Long) = now - storedAt >= reply.ttlSeconds * 1000
+
+    /** The reply with this client's ID, and TTLs reduced by the time spent in the cache, then capped. */
+    fun replyTo(q: DnsQuery, now: Long): ByteArray {
+        val out = bytes.copyOf()
+        out[0] = q.raw[0]
+        out[1] = q.raw[1]
+        // Clients that randomise letter case in the name check that it is echoed.
+        if (out[Dns.HEADER].toInt() and 0xC0 == 0) q.raw.copyInto(out, Dns.HEADER, Dns.HEADER, q.questionEnd)
+        val age = (now - storedAt) / 1000
+        for (at in reply.ttlOffsets) {
+            var ttl = 0L
+            for (i in 0..3) ttl = ttl shl 8 or (out[at + i].toLong() and 0xFF)
+            ttl = (ttl - age).coerceIn(0, Dns.MAX_CLIENT_TTL)
+            for (i in 0..3) out[at + i] = (ttl shr (24 - 8 * i)).toByte()
+        }
+        return out
+    }
+}
+
+internal class DnsCache(private val clock: () -> Long, private val maxEntries: Int = 2048) {
+    private data class Key(val name: String, val type: Int, val klass: Int, val dnssecOk: Boolean, val cd: Boolean, val edns: Boolean)
+
+    private val map = object : LinkedHashMap<Key, CachedReply>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<Key, CachedReply>) = size > maxEntries
+    }
+
+    private fun key(q: DnsQuery) = Key(q.name, q.type, q.klass, q.dnssecOk, q.checkingDisabled, q.hasEdns)
+
+    @Synchronized fun get(q: DnsQuery): CachedReply? {
+        val hit = map[key(q)] ?: return null
+        if (!hit.expired(clock())) return hit
+        map.remove(key(q))
+        return null
+    }
+
+    @Synchronized fun put(q: DnsQuery, entry: CachedReply) {
+        if (entry.reply.ttlSeconds > 0) map[key(q)] = entry
+    }
+
+    @Synchronized fun clear() = map.clear()
+}

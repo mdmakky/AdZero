@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import app.adzero.data.Settings
 import app.adzero.data.SettingsRepository
 import app.adzero.data.ThemeMode
+import app.adzero.engine.DnsProvider
+import app.adzero.vpn.Protection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -13,7 +15,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class AppViewModel @Inject constructor(private val repository: SettingsRepository) : ViewModel() {
+class AppViewModel @Inject constructor(
+    private val repository: SettingsRepository,
+    private val protection: Protection,
+) : ViewModel() {
+    val protectionStatus = protection.status
+
+
+    init {
+        viewModelScope.launch { protection.restore() }
+    }
 
     /** Null until settings have been read from disk. */
     val settings: StateFlow<Settings?> =
@@ -21,6 +32,18 @@ class AppViewModel @Inject constructor(private val repository: SettingsRepositor
 
     fun completeOnboarding() {
         viewModelScope.launch { repository.completeOnboarding() }
+    }
+
+    fun startProtection() = protection.start()
+
+    fun stopProtection() = protection.stop()
+
+    fun setDnsProvider(provider: DnsProvider) {
+        viewModelScope.launch { repository.setDnsProvider(provider) }
+    }
+
+    fun setLogActivity(enabled: Boolean) {
+        viewModelScope.launch { repository.setLogActivity(enabled) }
     }
 
     fun setThemeMode(mode: ThemeMode) {

@@ -8,7 +8,15 @@ android {
     namespace = "app.adzero.data"
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
+    api(project(":engine"))
+    implementation(libs.okhttp)
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
     implementation(libs.datastore.preferences)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

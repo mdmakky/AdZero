@@ -1,19 +1,28 @@
 package app.adzero
 
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.UiModeManager
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -21,6 +30,8 @@ import androidx.navigation.compose.rememberNavController
 import app.adzero.data.Settings
 import app.adzero.data.ThemeMode
 import app.adzero.design.AdZeroTheme
+import app.adzero.feature.activity.ActivityScreen
+import app.adzero.feature.filters.FiltersScreen
 import app.adzero.feature.home.HomeScreen
 import app.adzero.feature.onboarding.OnboardingScreen
 import app.adzero.feature.settings.SettingsScreen
@@ -66,19 +77,107 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Destinations(settings: Settings) {
         val nav = rememberNavController()
+        val back: () -> Unit = { nav.popBackStack(HOME, inclusive = false) }
+        fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
+
         NavHost(nav, startDestination = HOME) {
-            composable(HOME) {
-                HomeScreen(onOpenSettings = { nav.navigate(SETTINGS) { launchSingleTop = true } })
-            }
+            composable(HOME) { Home(settings, onOpen = ::open) }
+            composable(ACTIVITY) { Activity(settings, back) }
+            composable(FILTERS) { Filters(back) }
             composable(SETTINGS) {
                 SettingsScreen(
-                    themeMode = settings.themeMode,
+                    settings = settings,
+                    onDnsProviderChange = viewModel::setDnsProvider,
+                    onLogActivityChange = viewModel::setLogActivity,
                     onThemeModeChange = viewModel::setThemeMode,
                     versionName = BuildConfig.VERSION_NAME,
-                    onBack = { nav.popBackStack(HOME, inclusive = false) },
+                    onBack = back,
                 )
             }
         }
+    }
+
+    @Composable
+    private fun Home(settings: Settings, onOpen: (String) -> Unit) {
+        val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
+        var consentDenied by rememberSaveable { mutableStateOf(false) }
+        val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            consentDenied = it.resultCode != RESULT_OK
+            if (!consentDenied) viewModel.startProtection()
+        }
+
+        fun turnOn() {
+            val request = VpnService.prepare(this)
+            if (request != null) {
+                consent.launch(request)
+            } else {
+                consentDenied = false
+                viewModel.startProtection()
+            }
+        }
+        // Protection runs either way; without this permission its notification is hidden.
+        val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { turnOn() }
+
+        HomeScreen(
+            status = status,
+            consentDenied = consentDenied,
+            dnsProvider = settings.dnsProvider.label,
+            onTurnOn = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notifications.launch(POST_NOTIFICATIONS)
+                } else {
+                    turnOn()
+                }
+            },
+            onTurnOff = viewModel::stopProtection,
+            onOpenActivity = { onOpen(ACTIVITY) },
+            onOpenFilters = { onOpen(FILTERS) },
+            onOpenSettings = { onOpen(SETTINGS) },
+        )
+    }
+
+    @Composable
+    private fun Activity(settings: Settings, onBack: () -> Unit) {
+        val model: FiltersViewModel = hiltViewModel()
+        val events by model.events.collectAsStateWithLifecycle()
+        val blockedOnly by model.blockedOnly.collectAsStateWithLifecycle()
+        ActivityScreen(
+            events = events,
+            loggingEnabled = settings.logActivity,
+            blockedOnly = blockedOnly,
+            onBlockedOnlyChange = { model.blockedOnly.value = it },
+            onSetRule = model::setRule,
+            onClear = model::clearLog,
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun Filters(onBack: () -> Unit) {
+        val model: FiltersViewModel = hiltViewModel()
+        val blocklists by model.blocklists.collectAsStateWithLifecycle()
+        val rules by model.rules.collectAsStateWithLifecycle()
+        val working by model.working.collectAsStateWithLifecycle()
+        val error by model.error.collectAsStateWithLifecycle()
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+            it?.let(model::addFile)
+        }
+        FiltersScreen(
+            blocklists = blocklists,
+            rules = rules,
+            working = working,
+            error = error,
+            onToggleList = model::setListEnabled,
+            onUpdateList = model::updateList,
+            onRemoveList = model::removeList,
+            onAddUrl = model::addUrl,
+            onAddFile = { picker.launch(arrayOf("*/*")) },
+            onSetRule = model::setRule,
+            onDeleteRule = model::deleteRule,
+            onBack = onBack,
+        )
     }
 
     /** Makes the system splash match the chosen theme on the next cold start (Android 12+). */
@@ -95,6 +194,8 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val HOME = "home"
+        const val ACTIVITY = "activity"
+        const val FILTERS = "filters"
         const val SETTINGS = "settings"
     }
 }

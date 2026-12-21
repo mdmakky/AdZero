@@ -1,0 +1,104 @@
+package app.adzero.vpn
+
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.VpnService
+import app.adzero.data.SettingsRepository
+import app.adzero.engine.DnsEvent
+import app.adzero.engine.Outcome
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+
+enum class ProtectionState {
+    OFF,
+
+    /** Another VPN took over, or the user withdrew permission in Android settings. */
+    OFF_REVOKED,
+    OFF_FAILED,
+    STARTING,
+    ON,
+
+    /** The tunnel broke and is being rebuilt. Lookups are not filtered meanwhile. */
+    RECOVERING,
+    STOPPING,
+}
+
+/** Reported by the running service. Counts restart each time protection is turned on. */
+data class ProtectionStatus(
+    val state: ProtectionState = ProtectionState.OFF,
+    val checked: Long = 0,
+    val blocked: Long = 0,
+    /** Lookups in a row that no upstream resolver answered. */
+    val failuresInARow: Int = 0,
+    /** Set when Android's Private DNS points at a named host, which makes lookups fail while the tunnel is up. */
+    val privateDnsHost: String? = null,
+)
+
+@Singleton
+class Protection @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val settings: SettingsRepository,
+) {
+    private val mutable = MutableStateFlow(ProtectionStatus())
+    val status: StateFlow<ProtectionStatus> = mutable.asStateFlow()
+
+    /** Requires VPN consent: `VpnService.prepare()` must already return null. */
+    fun start() {
+        context.startForegroundService(Intent(context, AdZeroVpnService::class.java))
+    }
+
+    fun stop() {
+        if (status.value.state in RUNNING) {
+            context.startService(AdZeroVpnService.stopIntent(context))
+        }
+    }
+
+    /**
+     * Starts protection if the user left it on but it is not running: after a reboot, an app update or
+     * the process being killed. Android does not reliably restart a killed VPN service.
+     */
+    suspend fun restore() {
+        if (status.value.state != ProtectionState.OFF || !settings.settings.first().protectionWanted) return
+        // prepare() would silently disconnect another VPN that had taken over in the meantime.
+        if (anotherVpnIsActive() || VpnService.prepare(context) != null) return
+        start()
+    }
+
+    @Suppress("DEPRECATION") // allNetworks: the replacement is asynchronous and this is a one-off check
+    private fun anotherVpnIsActive(): Boolean {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        return connectivity.allNetworks.any {
+            connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        }
+    }
+
+    internal fun set(state: ProtectionState) = mutable.update {
+        if (state == ProtectionState.STARTING) ProtectionStatus(state) else it.copy(state = state)
+    }
+
+    internal fun setPrivateDns(host: String?) = mutable.update { it.copy(privateDnsHost = host) }
+
+    internal fun count(event: DnsEvent) = mutable.update {
+        it.copy(
+            checked = it.checked + 1,
+            blocked = it.blocked + if (event.outcome.blocked) 1 else 0,
+            failuresInARow = when {
+                event.outcome == Outcome.FAILED -> it.failuresInARow + 1
+                event.outcome.blocked -> it.failuresInARow // says nothing about the upstream
+                else -> 0
+            },
+        )
+    }
+
+    private companion object {
+        val RUNNING = setOf(ProtectionState.STARTING, ProtectionState.ON, ProtectionState.RECOVERING)
+    }
+}

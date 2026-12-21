@@ -1,6 +1,6 @@
 # AdZero architecture
 
-Items marked **[verify]** are design assumptions to be proven on a device in the named milestone, not facts.
+Items marked **[verify]** are design assumptions to be proven on a device in the named milestone, not facts. **[verified M1]** means proven on the Android 15 emulator.
 
 ## Platform facts the design depends on
 
@@ -27,7 +27,8 @@ Modules are added when they gain real code. There are no empty placeholders.
 | `:core:design` | Colour, type and shape tokens, `ZeroMark` | M0 |
 | `:core:data` | Settings (DataStore); Room from M1 | M0 |
 | `:feature:home`, `:feature:onboarding`, `:feature:settings` | Stateless screens | M0 |
-| `:engine` | Pure Kotlin/JVM: IP, UDP and TCP codecs, DNS codec, cache, rule matching. No Android imports, so it is tested on the JVM | M1 |
+| `:feature:activity`, `:feature:filters` | Lookup history; blocklists and rules | M1 |
+| `:engine` | Pure Kotlin/JVM: IP, UDP and TCP codecs, DNS codec, DoH client, cache, rule matching. No Android imports, so it is tested on the JVM | M1 |
 | `:vpn` | `VpnService`, tunnel lifecycle, protected upstream sockets | M1 |
 
 Features depend on `core` modules, never on each other. `:app` connects them. `build-logic` holds the shared Gradle setup.
@@ -47,24 +48,28 @@ app -> Android resolver -> TUN (virtual DNS address)
 
 - **UDP 53:** one reply per query. Replies larger than the client's EDNS size are truncated with TC set, so the client retries over TCP.
 - **TCP 53:** a minimal TCP endpoint that serves only the virtual address, with a connection limit and idle timeout.
-- **Any other port on the virtual address:** actively refused (TCP RST or ICMP unreachable). Port 853 matters: Android's automatic Private DNS probes it and must fail fast. **[verify M1]**
-- **Traffic outside the two routes** falls through to the underlying network, including with "Block connections without VPN" enabled. **[verify M1]** If lockdown blocks it, the app must warn about that setting.
+- **Any other port on the virtual address:** actively refused (TCP RST or ICMP unreachable). Port 853 matters: Android's automatic Private DNS probes it and must fail fast. **[verified M1]**
+- **Traffic outside the two routes** falls through to the underlying network. **[verified M1]**
+- **"Block connections without VPN" is incompatible with a DNS-only tunnel.** It cuts off all traffic the tunnel does not carry. **[verified M1]** AdZero therefore declares `SUPPORTS_ALWAYS_ON=false`, which disables both always-on switches. Revisit if M2 adds a full tunnel.
+- **A Private DNS hostname** makes Android send lookups to that host through the tunnel, where they fail. **[verified M1]** The home screen says so.
 
 ### Verdicts
 
-Precedence: user allow, user block, list allow, list block, default allow. A rule for a domain covers its subdomains. Blocked A and AAAA queries get `0.0.0.0` and `::`; other types get an empty answer. CNAME targets in upstream replies are checked too, to catch cloaked trackers.
+User rules beat blocklists. When several user rules match, the most specific domain wins. Every rule and list entry covers its subdomains. Blocked A and AAAA queries get `0.0.0.0` and `::`; other types get an empty answer. CNAME targets in upstream replies are checked too, to catch cloaked trackers.
 
 ### Upstream
 
-DoH uses OkHttp; DoT uses the platform `SSLSocket` with hostname verification. Sockets go through `VpnService.protect()` so they do not loop into the tunnel. Resolver addresses are pinned to avoid needing DNS to find the DNS server. If every encrypted upstream fails, queries get SERVFAIL and the interface says so. AdZero does not silently fall back to plain DNS.
+DoH only for now (Cloudflare or Quad9), using OkHttp. DoT is not implemented. Sockets go through `VpnService.protect()` so they do not loop into the tunnel. Resolver addresses are pinned to avoid needing DNS to find the DNS server. If every encrypted upstream fails, queries get SERVFAIL and the interface says so. AdZero does not silently fall back to plain DNS.
 
 ### Cache
 
-Bounded LRU keyed by name, type and class. Positive entries expire at the lowest record TTL; negative entries follow RFC 2308. TTLs in cached replies are reduced by their age.
+Bounded LRU keyed by name, type and class. Positive entries expire at the lowest record TTL; negative entries follow RFC 2308. TTLs in cached replies are reduced by their age and capped at 60 seconds, because Android keeps its own DNS cache that AdZero cannot clear: the cap bounds how long a rule change takes to apply.
 
 ### Lifecycle
 
 A single service coroutine scope owns the TUN descriptor. Stop, `onRevoke()`, failure and network change all pass through one teardown path. The descriptor is closed exactly once.
+
+If the tunnel breaks it is rebuilt with increasing delays, up to five times. `START_STICKY` does not reliably restart a VPN service whose process was killed, so `WatchdogJob` checks every 15 minutes, `RestoreReceiver` runs after a reboot or update, and opening the app checks too. **[verified M1]** None of them will displace another VPN that has taken over.
 
 ### Bounds
 
@@ -72,7 +77,8 @@ A single service coroutine scope owns the TUN descriptor. Stop, `onRevoke()`, fa
 |---|---|
 | In-flight upstream queries | Fixed cap, then SERVFAIL |
 | Activity log | Row cap and age cap, enforced by the write path |
-| Blocklist download | Size cap; parsed to a new file, then swapped |
+| Activity log values | 5,000 rows and 7 days |
+| Blocklist download | 32 MB; validated in a temporary file, then swapped |
 
 ## M2: firewall and UID attribution
 

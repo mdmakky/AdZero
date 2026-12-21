@@ -1,0 +1,125 @@
+package app.adzero.feature.activity
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.adzero.data.Event
+import app.adzero.design.ScreenHeader
+import app.adzero.design.Space
+import app.adzero.engine.Outcome
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun ActivityScreen(
+    events: List<Event>,
+    loggingEnabled: Boolean,
+    blockedOnly: Boolean,
+    onBlockedOnlyChange: (Boolean) -> Unit,
+    onSetRule: (domain: String, allow: Boolean) -> Unit,
+    onClear: () -> Unit,
+    onBack: () -> Unit,
+) {
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val time = remember { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        ScreenHeader(stringResource(R.string.activity_title), onBack) {
+            if (events.isNotEmpty()) TextButton(onClear) { Text(stringResource(R.string.activity_clear)) }
+        }
+        Row(Modifier.padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            FilterChip(!blockedOnly, { onBlockedOnlyChange(false) }, { Text(stringResource(R.string.activity_all)) })
+            FilterChip(blockedOnly, { onBlockedOnlyChange(true) }, { Text(stringResource(R.string.activity_blocked_only)) })
+        }
+        if (!loggingEnabled || events.isEmpty()) {
+            Text(
+                stringResource(if (loggingEnabled) R.string.activity_empty else R.string.activity_logging_off),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Space.l, vertical = Space.m),
+            )
+        }
+        LazyColumn(Modifier.fillMaxWidth()) {
+            items(events, key = Event::id) { event ->
+                EventRow(event, time.format(Date(event.time))) { selected = event.domain }
+            }
+        }
+    }
+
+    selected?.let { domain ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text(domain) },
+            text = { Text(stringResource(R.string.activity_rule_body)) },
+            confirmButton = {
+                TextButton({ onSetRule(domain, true); selected = null }) { Text(stringResource(R.string.activity_allow)) }
+            },
+            dismissButton = {
+                TextButton({ onSetRule(domain, false); selected = null }) { Text(stringResource(R.string.activity_block)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun EventRow(event: Event, time: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 60.dp)
+            .padding(horizontal = Space.l, vertical = Space.s),
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(event.domain, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(event.outcome.label),
+                style = MaterialTheme.typography.bodySmall,
+                color = when {
+                    event.outcome.blocked -> colors.primary
+                    event.outcome == Outcome.FAILED -> colors.error
+                    else -> colors.onSurfaceVariant
+                },
+            )
+        }
+        Text(
+            time,
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = colors.onSurfaceVariant,
+        )
+    }
+}
+
+private val Outcome.label: Int
+    @StringRes get() = when (this) {
+        Outcome.ALLOWED -> R.string.activity_allowed
+        Outcome.ALLOWED_BY_RULE -> R.string.activity_allowed_rule
+        Outcome.BLOCKED_BY_RULE -> R.string.activity_blocked_rule
+        Outcome.BLOCKED_BY_LIST -> R.string.activity_blocked_list
+        Outcome.BLOCKED_ALIAS -> R.string.activity_blocked_alias
+        Outcome.FAILED -> R.string.activity_failed
+    }
