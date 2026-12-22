@@ -29,6 +29,12 @@ enum class FlowVerdict(val blocked: Boolean = false) {
     BLOCKED_BY_DEFAULT(true),
     BLOCKED_SCREEN_OFF(true),
     BLOCKED_UNKNOWN(true),
+
+    /** The system resolver tried to reach a DNS server other than AdZero's: Private DNS, which would bypass the filter. */
+    BLOCKED_PRIVATE_DNS(true),
+
+    /** Allowed, but VpnService.protect failed, so the flow could not leave without looping into the tunnel. */
+    FAILED(true),
 }
 
 /**
