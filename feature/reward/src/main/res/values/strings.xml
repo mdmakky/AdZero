@@ -48,4 +48,25 @@
     <string name="reward_confidence_high">High</string>
     <string name="reward_confidence_medium">Medium</string>
     <string name="reward_confidence_low">Low</string>
+
+    <string name="reward_state_blocked">Ads blocked by your lists</string>
+    <plurals name="reward_state_allowed">
+        <item quantity="one">Ads allowed for %1$d more minute</item>
+        <item quantity="other">Ads allowed for %1$d more minutes</item>
+    </plurals>
+    <plurals name="reward_state_allowed_all">
+        <item quantity="one">Ads allowed for all apps for %1$d more minute</item>
+        <item quantity="other">Ads allowed for all apps for %1$d more minutes</item>
+    </plurals>
+    <string name="reward_retry_notice">If the app retried in the last few seconds, wait 10 s and try again.</string>
+    <string name="reward_app_activity">Ad activity, last 30 days</string>
+    <string name="reward_app_empty">No ad activity from this app in the last 30 days.</string>
+    <string name="reward_session_line">%1$s · %2$d blocked · %3$s</string>
+    <string name="reward_settings">For this app</string>
+    <string name="reward_monitor">Explain ad activity for this app</string>
+    <string name="reward_notify">Notify me when ads are blocked in this app</string>
+    <string name="reward_lifts">What allowing ads lifts</string>
+    <string name="reward_lifts_yes">Lifted: blocks from ad lists and general lists.</string>
+    <string name="reward_lifts_never">Never lifted: your rules, tracker lists and malware lists.</string>
+    <string name="reward_rule_wins">Your rule blocking %1$s still applies.</string>
 </resources>

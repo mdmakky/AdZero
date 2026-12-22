@@ -48,6 +48,7 @@ import app.adzero.engine.Confidence
  * @param activityOn "Keep activity on this phone"; off means there is no history to explain.
  * @param firewallOn off means an allowance covers every app (decision R2(b)).
  * @param now wall clock for the countdowns; the caller ticks it every minute.
+ * @param onOpenApp only for rows with a package name: an app removed before it was recorded has no app screen.
  * @param familyName catalog family id to its display name, such as "applovin" to "AppLovin".
  */
 @Composable
@@ -103,7 +104,7 @@ fun RewardScreen(
                             relative(last.lastAt, now),
                         ),
                         Modifier.testTag(RewardTags.app(last.uid)),
-                        onClick = { onOpenApp(last.uid) },
+                        onClick = pkg?.let { { onOpenApp(last.uid) } },
                         leading = { AppIcon(pkg, icon) },
                     )
                     val offer = pkg != null && pkg !in allowed &&
