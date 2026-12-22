@@ -109,7 +109,7 @@ Confidence rules (unit-tested, listed in the app):
 
 | Confidence | Rule |
 |---|---|
-| High | Attributed UID, at least 2 blocked ad-request or media hosts of a catalog family, and no allowed lookup of that family in the session |
+| High | Attributed UID; at least 2 blocked lookups of one catalog family, at least one of them an ad-request or media host; no allowed lookup of that family in the session. (Android caches a block for 10 s, so an SDK's retry of the same name rarely reaches AdZero.) |
 | Medium | Attributed UID, and some of the family's lookups blocked and some allowed, or only config or tracking hosts blocked |
 | Low | A single blocked lookup, only "unlisted ad host" matches, or an unknown UID (shown under "App not recorded") |
 

@@ -66,7 +66,7 @@ class AdClassifier(private val catalog: AdCatalog = AdNetworks.catalog, private 
         var requestsAllowed = 0
         var onlyQuietHostsBlocked = true // every blocked lookup was a catalog CONFIG or TRACKING host
         val familyRequestsBlocked = HashMap<String, Int>()
-        val familyBlocked = HashSet<String>()
+        val familyBlocked = HashMap<String, Int>()
         val familyAllowed = HashSet<String>()
         for ((d, n) in domains) {
             // An unlisted ad host has no known role, so it counts as an ad request.
@@ -77,7 +77,7 @@ class AdClassifier(private val catalog: AdCatalog = AdNetworks.catalog, private 
                 if (request) requestsBlocked += n
                 if (d.family == null || request) onlyQuietHostsBlocked = false
                 if (d.family != null) {
-                    familyBlocked += d.family
+                    familyBlocked.merge(d.family, n, Int::plus)
                     if (request) familyRequestsBlocked.merge(d.family, n, Int::plus)
                 }
             } else {
@@ -88,8 +88,10 @@ class AdClassifier(private val catalog: AdCatalog = AdNetworks.catalog, private 
         }
         val confidence = when {
             uid < 0 -> Confidence.LOW
-            familyRequestsBlocked.any { (f, n) -> n >= 2 && f !in familyAllowed } -> Confidence.HIGH
-            familyBlocked.any { it in familyAllowed } -> Confidence.MEDIUM
+            // Android caches a block for 10 s, so an SDK's retry of the same name rarely reaches AdZero. Two blocked
+            // lookups of the family, at least one of them an ad request or media host, are therefore enough.
+            familyRequestsBlocked.keys.any { f -> (familyBlocked[f] ?: 0) >= 2 && f !in familyAllowed } -> Confidence.HIGH
+            familyBlocked.keys.any { it in familyAllowed } -> Confidence.MEDIUM
             // A single blocked lookup stays Low, even of a config or tracking host.
             onlyQuietHostsBlocked && blocked >= 2 -> Confidence.MEDIUM
             else -> Confidence.LOW

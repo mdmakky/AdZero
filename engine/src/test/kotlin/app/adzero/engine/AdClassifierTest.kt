@@ -22,6 +22,7 @@ class AdClassifierTest {
         val rows = listOf(
             Row("2 blocked requests, none allowed", Confidence.HIGH, AdFinding.NOT_LOADED_PROBABLY, l(0, "ms.applovin.com", B), l(1, "ms.applovin.com", B)),
             Row("request and media of one family", Confidence.HIGH, AdFinding.NOT_LOADED_PROBABLY, l(0, "api.vungle.com", B), l(1, "x.liftoff-creatives.io", B)),
+            Row("one request and one tracking lookup blocked", Confidence.HIGH, AdFinding.NOT_LOADED_PROBABLY, l(0, "ms.applovin.com", B), l(1, "safedk.com", B)),
             Row("blocked and allowed of one family", Confidence.MEDIUM, AdFinding.PARTLY_BLOCKED, l(0, "ms.applovin.com", B), l(1, "ms.applovin.com", B), l(2, "d.applovin.com", A)),
             Row("only config and tracking blocked", Confidence.MEDIUM, AdFinding.PARTLY_BLOCKED, l(0, "config.unityads.unity3d.com", B), l(1, "safedk.com", B)),
             Row("single blocked lookup", Confidence.LOW, AdFinding.NOT_LOADED_PROBABLY, l(0, "ms.applovin.com", B)),
