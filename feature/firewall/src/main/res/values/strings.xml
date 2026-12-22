@@ -1,0 +1,98 @@
+<resources>
+    <string name="firewall_title">App firewall</string>
+    <string name="firewall_experimental">Experimental</string>
+    <string name="firewall_defaults">Firewall settings</string>
+    <string name="firewall_about">About the firewall</string>
+    <string name="firewall_off">Firewall is off. Rules are saved, but every app can connect.</string>
+    <string name="firewall_turn_on">Turn on</string>
+    <string name="firewall_not_running">Firewall is not running: these rules apply only while AdZero is on.</string>
+    <string name="firewall_search">Search apps</string>
+    <string name="firewall_filter_all">All</string>
+    <string name="firewall_filter_blocked">Blocked</string>
+    <string name="firewall_filter_active">Recently active</string>
+    <string name="firewall_filter_system">System</string>
+    <string name="firewall_sort">Sort: %1$s</string>
+    <string name="firewall_sort_name">Name</string>
+    <string name="firewall_sort_active">Recently active</string>
+    <string name="firewall_sort_blocked">Blocked first</string>
+    <string name="firewall_empty_search">No apps match “%1$s”</string>
+    <string name="firewall_clear_search">Clear search</string>
+    <string name="firewall_empty_blocked">No blocked apps</string>
+    <string name="firewall_empty_active">No connections in the last day</string>
+    <string name="firewall_empty_all">No apps to show</string>
+    <string name="firewall_not_installed">Not installed</string>
+    <string name="firewall_remove_rule">Remove rule for %1$s</string>
+    <string name="firewall_shared">%1$s (+%2$d)</string>
+
+    <string name="firewall_allowed">Allowed</string>
+    <string name="firewall_blocked">Blocked</string>
+    <string name="firewall_wifi_only">Wi-Fi only</string>
+    <string name="firewall_mobile_only">Mobile only</string>
+    <string name="firewall_blocked_roaming">Blocked when roaming</string>
+    <string name="firewall_blocked_screen_off">Blocked when screen off</string>
+    <string name="firewall_by_default">%1$s (default)</string>
+    <string name="firewall_system_allowed">Always allowed (system)</string>
+    <string name="firewall_block_all">Block on all networks</string>
+    <string name="firewall_allow_all">Allow on all networks</string>
+
+    <string name="firewall_mode_title">Restart protection?</string>
+    <string name="firewall_mode_body">Turning the firewall on or off restarts protection. Open connections will reconnect.</string>
+    <string name="firewall_mode_confirm">Continue</string>
+    <string name="firewall_cancel">Cancel</string>
+
+    <string name="firewall_gone">This app is no longer installed.</string>
+    <string name="firewall_network_access">Network access</string>
+    <string name="firewall_net_wifi">Wi-Fi and other networks</string>
+    <string name="firewall_net_mobile">Mobile data</string>
+    <string name="firewall_net_roaming">While roaming</string>
+    <string name="firewall_net_roaming_off">Mobile data is already blocked</string>
+    <string name="firewall_net_screen_off">When the screen is off</string>
+    <string name="firewall_takes_effect">Blocking takes effect for new and open connections.</string>
+    <string name="firewall_conflicting">Rules differ inside this group. The strictest one applies to every app in it until you change a setting here.</string>
+    <string name="firewall_follows_default">Follows the default for apps without a rule.</string>
+    <string name="firewall_use_default">Use the default for apps without a rule</string>
+    <string name="firewall_system_note">AdZero never blocks Android system components, because that can break the phone.</string>
+    <string name="firewall_recent">Recent connections</string>
+    <string name="firewall_recent_empty">No connections recorded yet.</string>
+    <string name="firewall_recent_off">Logging is off in Settings.</string>
+    <string name="firewall_kind_wifi">Wi-Fi</string>
+    <string name="firewall_kind_mobile">Mobile</string>
+    <string name="firewall_kind_other">Other network</string>
+    <string name="firewall_kind_none">No network</string>
+    <plurals name="firewall_shared_notice">
+        <item quantity="one">Shares network access with %1$d other package:</item>
+        <item quantity="other">Shares network access with %1$d other packages:</item>
+    </plurals>
+    <string name="firewall_shared_why">Android gives them one identity, so AdZero can only allow or block them together.</string>
+
+    <string name="firewall_section_firewall">Firewall</string>
+    <string name="firewall_switch">Block apps per network</string>
+    <string name="firewall_switch_body">When off, AdZero still filters lookups but lets every app connect.</string>
+    <string name="firewall_section_unruled">Apps without their own rule</string>
+    <string name="firewall_unruled_allowed">Allowed</string>
+    <string name="firewall_unruled_mobile">Blocked on mobile data</string>
+    <string name="firewall_unruled_all">Blocked everywhere</string>
+    <string name="firewall_unruled_body">Includes apps you install later.</string>
+    <string name="firewall_section_unknown">Traffic Android can’t match to an app</string>
+    <string name="firewall_unknown_allow">Allow</string>
+    <string name="firewall_unknown_block">Block</string>
+    <string name="firewall_unknown_body">Android couldn’t say which app made about 1 in 140 connections on our test phone. Blocking them may break things without saying which app is affected.</string>
+    <string name="firewall_section_log">Connection history</string>
+    <string name="firewall_log_body">Recent connections are kept only while the Activity log is on in Settings.</string>
+    <string name="firewall_open_settings">Open Settings</string>
+    <string name="firewall_section_keep_on">Keep the firewall on</string>
+    <string name="firewall_keep_on_body">If AdZero stops, another VPN starts, or Android ends it, blocked apps get their connection back. To prevent that, turn on both settings in Android’s VPN settings:</string>
+    <string name="firewall_keep_on_steps">• Always-on VPN\n• Block connections without VPN</string>
+    <string name="firewall_open_vpn_settings">Open VPN settings</string>
+    <string name="firewall_keep_on_note">With both on, nothing connects while AdZero is off, including AdZero’s own updates.</string>
+
+    <string name="firewall_limit_one_vpn">Android runs one VPN at a time. Starting another VPN turns AdZero, and the firewall, off.</string>
+    <string name="firewall_limit_fail_open">If AdZero isn’t running, blocked apps can connect. Use “Block connections without VPN” to prevent this.</string>
+    <string name="firewall_limit_shared">Some apps share one network identity with others. AdZero can only allow or block them together.</string>
+    <string name="firewall_limit_icmp">Ping and other non-TCP/UDP traffic is refused for every app while the firewall is on. It can’t be matched to an app.</string>
+    <!-- PD1 (forwarding-engine.md): the resolver may only reach AdZero's DNS, so hostname Private DNS fails, as Home's home_private_dns says. -->
+    <string name="firewall_limit_private_dns">If Private DNS is set to a provider hostname in Android settings, sites stop loading while AdZero is on: AdZero refuses those encrypted lookups so they can’t bypass its filter. Set Private DNS to Automatic. Connections are still blocked per app.</string>
+    <string name="firewall_limit_os">Android may also cut background apps off by itself. AdZero only shows blocks it made.</string>
+    <string name="firewall_limit_unknown">Some connections can’t be matched to an app. You choose whether they’re allowed.</string>
+    <string name="firewall_limit_experimental">Per-app blocking is still being tested on real phones. Check that an app you block is really offline.</string>
+</resources>

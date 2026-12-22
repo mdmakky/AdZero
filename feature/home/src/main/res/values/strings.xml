@@ -20,4 +20,6 @@
     <string name="home_turn_off">Turn off</string>
     <string name="home_activity">Activity</string>
     <string name="home_filters">Blocklists and rules</string>
+    <!-- "Experimental" until the firewall gate passes on Wi-Fi and mobile data (ui-plan.md). -->
+    <string name="home_firewall">App firewall · Experimental</string>
 </resources>
