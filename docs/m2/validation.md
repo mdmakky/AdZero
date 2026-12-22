@@ -66,7 +66,27 @@ Phone settings recorded before this validation (22 December 2026), to be restore
 
 Preparation done (no protected setting touched): release build installed with `testing/bench.sh`, probes installed, `testing/lockdown-s20.sh … setup` passed (probe A blocked on every network, firewall on, full tunnel up). Dry run of the `fw-on` checks without lockdown: all 8 network checks passed, and only "lockdown on" failed, as expected.
 
-Results: not run yet.
+Results, 22 December 2026, on `f3d4744`, with Always-on VPN and Block connections without VPN turned on by the owner (`always_on_vpn_app = app.adzero`, `always_on_vpn_lockdown = 1`). Each phase is `testing/lockdown-s20.sh RFCN2001MLV 192.168.0.144 <phase>`:
+
+| Phase | What it checks | Result |
+|---|---|---|
+| `fw-on` | firewall on: A refused (TCP, LAN HTTP); B online (TCP, HTTPS, UDP); ads filtered; DNS works; full tunnel | 9/9 PASS |
+| `killed` | AdZero force-stopped: A and B get no TCP, no LAN, no UDP, no DNS (EACCES from Android); no tunnel | 6/6 PASS |
+| `restarted` | AdZero relaunched: the `fw-on` checks again | 9/9 PASS |
+| `fw-off` | firewall switched off in AdZero, confirmed by the "Firewall is off" banner before any check: A and B online, ads filtered, still the full tunnel | 10/10 PASS |
+| extra, after `fw-off` | probe A: `ad.doubleclick.net` resolves to `0.0.0.0`, `example.com` resolves, HTTPS `status=200` | PASS |
+| `restore` | probe A's rule removed ("Follows the default for apps without a rule."), firewall off (banner shown) | 2/2 PASS |
+
+Afterwards: protection on, firewall off, lockdown still on, both probes online. Wi-Fi and Private DNS unchanged from the recorded values. VPN settings are left to the owner.
+
+The first `fw-off` attempt failed 2 checks: probe A was still refused. **The cause was the test script, not AdZero.** The script's `tap()` matched only the `text` attribute, and the "Firewall settings" icon is labelled with `content-desc`. So the switch was never flipped, the firewall stayed on, and A was correctly blocked. The firewall screen confirmed it (no "Firewall is off" banner). The script was fixed in three ways:
+- `tap()` matches `text` or `content-desc`.
+- `fw-off` and `restore` stop unless the banner is shown.
+- `restore` clears the rule with "Use the default for apps without a rule" instead of flipping the network switches, which would have left an explicit allow.
+
+One rerun then exited before tapping anything, because AdZero was not on its home screen. The script now presses Back until the home screen shows. It never uses `am start -S`, which would kill the VPN service under lockdown.
+
+Not covered on the S20: lockdown across a network switch (no mobile data), and an interruption by another VPN taking over (ProtonVPN is installed, but it was not started, to keep the phone's other apps out of the test).
 
 ## Performance (S20, release build, firewall on, MTU 65535)
 
