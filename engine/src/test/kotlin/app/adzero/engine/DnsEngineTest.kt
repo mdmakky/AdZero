@@ -31,7 +31,7 @@ class DnsEngineTest {
     }
 
     @Test fun blockedQueryNeverReachesUpstream() = runTest {
-        engine(Filter(lists = DomainSet.of(sequenceOf("ads.com")))).resolve(query("x.ads.com"))
+        engine(Filter(lists = mapOf(Category.GENERAL to DomainSet.of(sequenceOf("ads.com"))))).resolve(query("x.ads.com"))
         assertEquals(0, calls)
         assertEquals(Outcome.BLOCKED_BY_LIST, events.single().outcome)
     }
@@ -62,14 +62,35 @@ class DnsEngineTest {
     @Test fun cloakedTrackerIsBlockedUnlessUserAllowsTheName() = runTest {
         answer = { reply(it, listOf(cname("m.shop.com", "tracker.io"), a("tracker.io", 1))) }
         val lists = DomainSet.of(sequenceOf("tracker.io"))
-        val e = engine(Filter(lists = lists))
+        val e = engine(Filter(lists = mapOf(Category.GENERAL to lists)))
         repeat(2) { // second pass is served from the cache
             e.resolve(query("m.shop.com"))
             assertEquals(Outcome.BLOCKED_ALIAS, events.last().outcome)
         }
-        e.filter = Filter(mapOf("shop.com" to true), lists)
+        e.filter = Filter(globalRules = mapOf("shop.com" to true), lists = mapOf(Category.GENERAL to lists))
         e.resolve(query("m.shop.com"))
         assertEquals(Outcome.ALLOWED_BY_RULE, events.last().outcome)
+    }
+
+    @Test fun eventsCarryCategoryAndUid() = runTest {
+        val e = engine(
+            Filter(lists = mapOf(Category.TRACKERS to DomainSet.of(sequenceOf("tracker.io")), Category.ADS to DomainSet.of(sequenceOf("ads.com")))),
+        )
+        e.resolve(query("x.ads.com"), uid = 10_100)
+        assertEquals(listOf(Outcome.BLOCKED_BY_LIST, Category.ADS, 10_100), events.last().let { listOf(it.outcome, it.category, it.uid) })
+        e.resolve(query("ok.com"))
+        assertEquals(listOf(Outcome.ALLOWED, null, null), events.last().let { listOf(it.outcome, it.category, it.uid) })
+
+        // A cloaked tracker is labelled with its target's category, also when served from the cache.
+        answer = { reply(it, listOf(cname("m.shop.com", "tracker.io"), a("tracker.io", 1))) }
+        repeat(2) {
+            e.resolve(query("m.shop.com"), uid = 10_200)
+            assertEquals(listOf(Outcome.BLOCKED_ALIAS, Category.TRACKERS, 10_200), events.last().let { listOf(it.outcome, it.category, it.uid) })
+        }
+
+        answer = { throw IOException("down") }
+        e.resolve(query("down.com"), uid = 10_300)
+        assertEquals(listOf(Outcome.FAILED, null, 10_300), events.last().let { listOf(it.outcome, it.category, it.uid) })
     }
 
     @Test fun failureIsServfailAndNotCached() = runTest {

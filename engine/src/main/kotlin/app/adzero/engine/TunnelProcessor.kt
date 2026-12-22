@@ -22,15 +22,17 @@ class TunnelProcessor(
 
     fun tick() = tcp.tick()
 
-    fun onPacket(buffer: ByteArray, length: Int) {
+    /** @param uid the app that sent a UDP query, when the caller knows it. TCP queries are logged without one. */
+    fun onPacket(buffer: ByteArray, length: Int, uid: Int? = null) {
         val ip = IpPacket.parse(buffer, length) ?: return
         when (ip.protocol) {
+            // ponytail: TCP DNS (truncated answers only) carries no UID; add one per connection if it ever matters.
             Protocol.TCP -> tcp.onSegment(ip)
-            Protocol.UDP -> onUdp(ip)
+            Protocol.UDP -> onUdp(ip, uid)
         }
     }
 
-    private fun onUdp(ip: IpPacket) {
+    private fun onUdp(ip: IpPacket, uid: Int?) {
         val seg = ip.payload
         if (seg.size < 8) return
         val length = u16(seg, 4)
@@ -38,7 +40,7 @@ class TunnelProcessor(
         if (u16(seg, 2) != DNS_PORT) return write(portUnreachable(ip))
         scope.launch {
             val message = seg.copyOfRange(8, length)
-            val reply = engine.resolve(message) ?: return@launch
+            val reply = engine.resolve(message, uid) ?: return@launch
             write(udpReply(ip, fitToUdp(message, reply)))
         }
     }

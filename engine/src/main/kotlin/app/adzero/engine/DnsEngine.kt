@@ -30,8 +30,11 @@ class DnsEngine(
 
     fun clearCache() = cache.clear()
 
-    /** Null when [message] is not a query and must be ignored. */
-    suspend fun resolve(message: ByteArray): ByteArray? {
+    /**
+     * Null when [message] is not a query and must be ignored.
+     * @param uid the asking app, passed through to the event untouched; null when unknown.
+     */
+    suspend fun resolve(message: ByteArray, uid: Int? = null): ByteArray? {
         if (message.size < Dns.HEADER || message[2].toInt() and 0x80 != 0) return null
         if (message[2].toInt() and 0x78 != 0) return Dns.headerError(message, Rcode.NOTIMP)
         val query = try {
@@ -44,8 +47,8 @@ class DnsEngine(
         if (query.name == FIREFOX_CANARY) return Dns.answer(query, Rcode.NXDOMAIN)
 
         val verdict = filter.decide(query.name)
-        if (verdict.blocked) {
-            report(query, verdict)
+        if (verdict.outcome.blocked) {
+            report(query, verdict.outcome, verdict.category, uid)
             return Dns.blocked(query)
         }
 
@@ -55,14 +58,18 @@ class DnsEngine(
             null
         }
         if (entry == null) {
-            report(query, Outcome.FAILED)
+            report(query, Outcome.FAILED, null, uid)
             return Dns.answer(query, Rcode.SERVFAIL)
         }
-        if (verdict != Outcome.ALLOWED_BY_RULE && entry.reply.cnames.any { filter.decide(it).blocked }) {
-            report(query, Outcome.BLOCKED_ALIAS)
-            return Dns.blocked(query)
+        if (verdict.outcome != Outcome.ALLOWED_BY_RULE) {
+            // An alias is labelled with the category of the list that blocks its target.
+            val alias = entry.reply.cnames.firstNotNullOfOrNull { name -> filter.decide(name).takeIf { it.outcome.blocked } }
+            if (alias != null) {
+                report(query, Outcome.BLOCKED_ALIAS, alias.category, uid)
+                return Dns.blocked(query)
+            }
         }
-        report(query, verdict)
+        report(query, verdict.outcome, verdict.category, uid)
         return entry.replyTo(query, clock())
     }
 
@@ -86,7 +93,8 @@ class DnsEngine(
         }
     }
 
-    private fun report(q: DnsQuery, outcome: Outcome) = onEvent(DnsEvent(q.name, q.type, outcome))
+    private fun report(q: DnsQuery, outcome: Outcome, category: Category?, uid: Int?) =
+        onEvent(DnsEvent(q.name, q.type, outcome, category, uid))
 
     private companion object {
         const val MAX_IN_FLIGHT = 256

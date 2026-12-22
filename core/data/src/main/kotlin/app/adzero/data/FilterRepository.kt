@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import android.util.Log
 import app.adzero.engine.DomainSet
 import app.adzero.engine.Domains
+import app.adzero.engine.Category
 import app.adzero.engine.Filter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -53,7 +54,8 @@ class FilterRepository @Inject constructor(
         blocklists.map { all -> all.filter(Blocklist::enabled).map { it.id to it.updatedAt } }
             .distinctUntilChanged()
             .mapLatest { lists -> compile(lists.map { it.first }) },
-        ::Filter,
+        // ponytail: one GENERAL set until D3-2 compiles a set per category and adds profile rules.
+        { rules, set -> Filter(globalRules = rules, lists = mapOf(Category.GENERAL to set)) },
     ).flowOn(Dispatchers.IO)
 
     suspend fun setRule(domain: String, allow: Boolean) = ruleDao.put(Rule(domain, allow))
