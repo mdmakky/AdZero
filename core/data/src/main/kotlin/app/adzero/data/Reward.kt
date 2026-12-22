@@ -7,6 +7,7 @@ import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import app.adzero.engine.AdFinding
 import app.adzero.engine.Confidence
@@ -105,4 +106,13 @@ interface RewardDao {
 
     @Upsert
     suspend fun upsertApp(app: RewardApp)
+
+    @Query("SELECT * FROM reward_app WHERE packageName = :packageName")
+    suspend fun app(packageName: String): RewardApp?
+
+    /** Changes one field of an app's row, starting from the defaults when there is none. */
+    @Transaction
+    suspend fun editApp(packageName: String, edit: (RewardApp) -> RewardApp) {
+        upsertApp(edit(app(packageName) ?: RewardApp(packageName)))
+    }
 }
