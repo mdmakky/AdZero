@@ -1,8 +1,11 @@
 package app.adzero
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -12,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
@@ -34,6 +38,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -110,7 +115,9 @@ class ProtectionTest {
         SystemClock.sleep(1_000) // looking the name up too early would cache the unblocked answer
         eventually { resolve("www.iana.org").all(InetAddress::isAnyLocalAddress) }
         compose.onNodeWithContentDescription("Delete rule for iana.org").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
+        // The header scrolls away with the list, and a lazy list keeps no off-screen rows: scroll back up first.
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        compose.onNodeWithContentDescription("Back").performClick()
 
         tap("Activity")
         tap("Blocked")
@@ -121,7 +128,14 @@ class ProtectionTest {
         waitFor("Protection is on")
     }
 
+    @Suppress("DEPRECATION") // allNetworks: a one-off check
     @Test fun survivesNetworkSwitchThenStopsWhenRevoked() {
+        // Turning Wi-Fi off only switches networks when there is mobile data to fall back on (not on the test S20).
+        val cm = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(ConnectivityManager::class.java)
+        assumeTrue(
+            "no mobile data to switch to",
+            cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true },
+        )
         assertFalse(resolve("example.net").any(InetAddress::isAnyLocalAddress))
         for ((command, host) in listOf("disable" to "www.wikipedia.org", "enable" to "www.debian.org")) {
             shell("svc wifi $command")

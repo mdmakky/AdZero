@@ -19,6 +19,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -71,6 +75,10 @@ class FilterRepository @Inject constructor(
             },
         ::Filter,
     ).flowOn(Dispatchers.IO)
+        // One compiled filter for every collector: the service compiled ~92k domains twice per tunnel start
+        // (first() and collect), ~3 s each on an S20 under load, and the privacy screens added more.
+        // ponytail: kept 30 s after the last collector, so quick tunnel restarts reuse it.
+        .shareIn(CoroutineScope(SupervisorJob() + Dispatchers.IO), SharingStarted.WhileSubscribed(30_000), replay = 1)
 
     suspend fun setRule(domain: String, allow: Boolean) = ruleDao.put(Rule(domain, allow))
 

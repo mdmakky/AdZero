@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -78,12 +79,15 @@ fun HomeScreen(
                     Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.home_open_settings))
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                // The mark gives way first on short screens, so the state, counts and profile chip stay in view
+                // (S20: the chip was cut off under the power button). Scrolling remains for very large fonts.
+                val mark = (maxHeight * 0.3f).coerceIn(96.dp, 176.dp)
                 Column(
                     Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.l).widthIn(max = 400.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ZeroMark(active = on, modifier = Modifier.height(176.dp))
+                    ZeroMark(active = on, modifier = Modifier.height(mark))
                     Spacer(Modifier.height(Space.l))
                     Column(
                         Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
