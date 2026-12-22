@@ -147,8 +147,11 @@ object Dns {
         return DnsReply(rcode, name, type, cnames, ttlOffsets.toIntArray(), ttl.coerceIn(0, MAX_TTL))
     }
 
-    /** The answer for a blocked name: an unroutable address, or "no such record" for other types. */
-    fun blocked(q: DnsQuery): ByteArray = answer(
+    /**
+     * The answer for a blocked name: an unroutable address, or "no such record" for other types.
+     * [ttl] is 0 for blocks an active ad allowance could lift, so Android does not keep them (M4, R9).
+     */
+    fun blocked(q: DnsQuery, ttl: Int = BLOCKED_TTL): ByteArray = answer(
         q,
         Rcode.NOERROR,
         when (q.type) {
@@ -156,9 +159,10 @@ object Dns {
             DnsType.AAAA -> ByteArray(16)
             else -> null
         },
+        ttl,
     )
 
-    fun answer(q: DnsQuery, rcode: Int, address: ByteArray? = null): ByteArray {
+    fun answer(q: DnsQuery, rcode: Int, address: ByteArray? = null, ttl: Int = BLOCKED_TTL): ByteArray {
         val size = q.questionEnd + (if (address != null) 12 + address.size else 0) + (if (q.hasEdns) 11 else 0)
         val out = ByteBuffer.allocate(size)
         out.put(q.raw, 0, 2)
@@ -172,7 +176,7 @@ object Dns {
             out.putShort(0xC00C.toShort()) // pointer to the question name
             out.putShort(q.type.toShort())
             out.putShort(q.klass.toShort())
-            out.putInt(BLOCKED_TTL)
+            out.putInt(ttl)
             out.putShort(address.size.toShort())
             out.put(address)
         }
