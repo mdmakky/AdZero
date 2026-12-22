@@ -100,4 +100,11 @@
     <string name="privacy_firewall_rule">Firewall rule for this app</string>
     <string name="privacy_app_empty">No lookups recorded for this app in this range.</string>
     <string name="privacy_app_domains">Top domains</string>
+
+    <string name="checks_intro">Each check is measured on this phone. The checklist shows how AdZero is set up; it is not a security rating.</string>
+    <string name="checks_run_again">Run again</string>
+    <string name="checks_running">Checking…</string>
+    <string name="checks_how">How the checklist is scored</string>
+    <string name="checks_how_body">A passed check earns its points and a failed one earns none. Checks that don’t apply are left out, and the rest is scaled to 100. When any check could not run, there is no number.</string>
+    <string name="checks_points">%1$d points</string>
 </resources>

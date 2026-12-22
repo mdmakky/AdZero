@@ -3,10 +3,15 @@ package app.adzero.feature.privacy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.adzero.design.ScreenHeader
+import app.adzero.design.SectionTitle
 import app.adzero.design.Space
 import app.adzero.engine.CheckId
 import app.adzero.engine.CheckResult
@@ -97,5 +104,60 @@ internal fun CheckRow(result: CheckResult, onFix: (CheckId) -> Unit) {
         }
         val fix = (result as? CheckResult.Failed)?.fix
         if (fix != null) TextButton({ onFix(result.id) }, Modifier.padding(start = Space.xl)) { Text(fix) }
+    }
+}
+
+/**
+ * Diagnostics: one row per check with its state, the measured detail and a fix, then how the checklist is scored.
+ *
+ * @param checklist the last run; null before the first one finishes.
+ * @param running a run is in progress: "Run again" waits for it.
+ * @param onFix the caller opens the matching settings screen (Android VPN or Private DNS, or AdZero's own).
+ */
+@Composable
+fun ChecksScreen(
+    checklist: ScoreResult?,
+    running: Boolean,
+    onRunAgain: () -> Unit,
+    onFix: (CheckId) -> Unit,
+    onBack: () -> Unit,
+) {
+    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
+        item {
+            ScreenHeader(stringResource(R.string.privacy_checklist), onBack)
+            Body(stringResource(R.string.checks_intro))
+        }
+        if (checklist == null) {
+            if (running) item { CircularProgressIndicator(Modifier.padding(Space.l)) }
+        } else {
+            item { Column(Modifier.padding(vertical = Space.s).testTag(PrivacyTags.CHECKLIST)) { ScoreLine(checklist) } }
+            items(checklist.checks, key = { it.id }) { CheckRow(it, onFix) }
+        }
+        item {
+            TextButton(onRunAgain, Modifier.padding(horizontal = Space.s), enabled = !running) {
+                Text(stringResource(if (running) R.string.checks_running else R.string.checks_run_again))
+            }
+        }
+        item {
+            Column(Modifier.testTag(PrivacyTags.WEIGHTS)) {
+                SectionTitle(stringResource(R.string.checks_how))
+                Body(stringResource(R.string.checks_how_body))
+                // CheckId order is the on-screen order; the table itself lives in the engine.
+                CheckId.entries.forEach { id ->
+                    Row(
+                        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp)
+                            .padding(horizontal = Space.l),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(checkTitle(id), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(
+                            stringResource(R.string.checks_points, PrivacyScore.WEIGHTS.getValue(id)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
