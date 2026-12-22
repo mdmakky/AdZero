@@ -94,4 +94,26 @@
     <string name="reward_rule_high">High: Android named the app, AdZero blocked at least 2 ad request or media hosts of one network, and allowed none of that network.</string>
     <string name="reward_rule_medium">Medium: Android named the app, and some of the network\'s lookups were blocked and some allowed, or only its configuration or tracking hosts were blocked.</string>
     <string name="reward_rule_low">Low: a single blocked lookup, only unlisted ad hosts, or an app Android did not name.</string>
+
+    <string name="reward_lab_app">App: %1$s</string>
+    <string name="reward_lab_any_app">Any app</string>
+    <string name="reward_lab_profile">Active profile</string>
+    <string name="reward_lab_switch">Switch</string>
+    <string name="reward_lab_hosts">Known ad hosts</string>
+    <string name="reward_lab_line">%1$s · %2$s · %3$s</string>
+    <string name="reward_lab_limits">This shows what AdZero would answer, worked out on this phone with no network request. Apps that use their own encrypted DNS or fixed addresses go around AdZero.</string>
+    <string name="reward_role_config">Config</string>
+    <string name="reward_role_ad_request">Ad request</string>
+    <string name="reward_role_media">Media</string>
+    <string name="reward_role_tracking">Tracking</string>
+    <string name="reward_verdict_not_listed">Not listed</string>
+    <string name="reward_verdict_allowed_rule">Allowed: your rule</string>
+    <string name="reward_verdict_blocked_rule">Blocked: your rule</string>
+    <string name="reward_verdict_allowance">Allowed for this app: %1$d min left</string>
+    <string name="reward_verdict_allowed_app">Allowed for this app</string>
+    <string name="reward_verdict_ads">Blocked by an ads list</string>
+    <string name="reward_verdict_general">Blocked by a general list</string>
+    <string name="reward_verdict_trackers">Blocked by a tracker list</string>
+    <string name="reward_verdict_malware">Blocked by a malware list</string>
+    <string name="reward_verdict_failed">Could not check</string>
 </resources>
