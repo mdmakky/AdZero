@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -105,7 +106,18 @@ class DnsEngineTest {
         assertEquals(listOf(Outcome.FAILED, null, 10_300), events.last().let { listOf(it.outcome, it.category, it.uid) })
     }
 
-    @Test fun failureIsServfailAndNotCached() = runTest {
+    @Test fun selfTestNamesAreAnsweredLocallyAndNeverSentUpstream() = runTest {
+        var upstreamCalls = 0
+        val e = DnsEngine({ upstreamCalls++; answer(it) }, Filter(), { now }) { events += it }
+        val seen = mutableListOf<String>()
+        e.onSelfTest = { seen += it }
+        assertEquals(Rcode.NXDOMAIN, e.resolve(query("r4nd0m.adzero-selftest.invalid"))!!.rcode())
+        assertEquals(listOf("r4nd0m.adzero-selftest.invalid"), seen)
+        assertEquals(0, upstreamCalls)
+        assertTrue(events.isEmpty())
+    }
+
+        @Test fun failureIsServfailAndNotCached() = runTest {
         val good = answer
         answer = { throw IOException("down") }
         val e = engine()

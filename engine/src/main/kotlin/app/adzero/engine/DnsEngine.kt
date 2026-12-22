@@ -31,6 +31,9 @@ class DnsEngine(
     private val clock: () -> Long,
     private val onEvent: (DnsEvent) -> Unit = {},
 ) {
+    /** Called with each name under [SELF_TEST_ZONE] that reached AdZero; the diagnostics' self-test listens. */
+    @Volatile var onSelfTest: (String) -> Unit = {}
+
     private val cache = DnsCache(clock)
     private val inFlight = Semaphore(MAX_IN_FLIGHT)
 
@@ -51,6 +54,11 @@ class DnsEngine(
 
         // Firefox turns off its own DNS-over-HTTPS when this name does not exist, which keeps it filtered.
         if (query.name == FIREFOX_CANARY) return Dns.answer(query, Rcode.NXDOMAIN)
+        // Answered here and never sent upstream or logged: it only proves lookups pass through AdZero.
+        if (query.name.endsWith(".$SELF_TEST_ZONE")) {
+            onSelfTest(query.name)
+            return Dns.answer(query, Rcode.NXDOMAIN)
+        }
 
         val verdict = filter.decide(query.name)
         if (verdict.outcome.blocked) {
@@ -102,9 +110,11 @@ class DnsEngine(
     private fun report(q: DnsQuery, outcome: Outcome, category: Category?, asker: Asker?) =
         onEvent(DnsEvent(q.name, q.type, outcome, category, asker))
 
-    private companion object {
-        const val MAX_IN_FLIGHT = 256
-        const val FIREFOX_CANARY = "use-application-dns.net"
+    companion object {
+        /** Spike S1: Android's resolver forwards special-use names like this one to the tunnel. */
+        const val SELF_TEST_ZONE = "adzero-selftest.invalid"
+        private const val MAX_IN_FLIGHT = 256
+        private const val FIREFOX_CANARY = "use-application-dns.net"
     }
 }
 
