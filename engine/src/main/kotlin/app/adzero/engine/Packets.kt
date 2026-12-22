@@ -1,8 +1,10 @@
 package app.adzero.engine
 
+// Public since M2: the firewall's DNS gate (:firewall) builds its replies with these.
+
 import java.nio.ByteBuffer
 
-internal object Protocol {
+object Protocol {
     const val ICMP = 1
     const val TCP = 6
     const val UDP = 17
@@ -10,7 +12,7 @@ internal object Protocol {
 }
 
 /** An unfragmented IPv4 or IPv6 packet. */
-internal class IpPacket(val src: ByteArray, val dst: ByteArray, val protocol: Int, val payload: ByteArray) {
+class IpPacket(val src: ByteArray, val dst: ByteArray, val protocol: Int, val payload: ByteArray) {
     val isV6 get() = src.size == 16
 
     fun encode(): ByteArray {
@@ -66,12 +68,12 @@ internal class IpPacket(val src: ByteArray, val dst: ByteArray, val protocol: In
     }
 }
 
-internal fun u8(b: ByteArray, i: Int) = b[i].toInt() and 0xFF
+fun u8(b: ByteArray, i: Int) = b[i].toInt() and 0xFF
 
-internal fun u16(b: ByteArray, i: Int) = u8(b, i) shl 8 or u8(b, i + 1)
+fun u16(b: ByteArray, i: Int) = u8(b, i) shl 8 or u8(b, i + 1)
 
 /** Internet checksum (RFC 1071). [initial] carries a pseudo-header sum. */
-internal fun checksum(b: ByteArray, from: Int, to: Int, initial: Long = 0): Int {
+fun checksum(b: ByteArray, from: Int, to: Int, initial: Long = 0): Int {
     var sum = initial
     var i = from
     while (i + 1 < to) {
@@ -84,14 +86,14 @@ internal fun checksum(b: ByteArray, from: Int, to: Int, initial: Long = 0): Int 
 }
 
 /** Checksum of a TCP, UDP or ICMPv6 segment including the pseudo-header. */
-internal fun transportChecksum(src: ByteArray, dst: ByteArray, protocol: Int, segment: ByteArray): Int {
+fun transportChecksum(src: ByteArray, dst: ByteArray, protocol: Int, segment: ByteArray): Int {
     var sum = protocol.toLong() + segment.size
     for (addr in arrayOf(src, dst)) for (i in addr.indices step 2) sum += u16(addr, i)
     return checksum(segment, 0, segment.size, sum)
 }
 
 /** A UDP packet answering [request], with addresses and ports swapped. */
-internal fun udpReply(request: IpPacket, data: ByteArray): ByteArray {
+fun udpReply(request: IpPacket, data: ByteArray): ByteArray {
     val seg = ByteBuffer.allocate(8 + data.size)
     seg.put(request.payload, 2, 2).put(request.payload, 0, 2).putShort(seg.capacity().toShort()).putShort(0).put(data)
     val sum = transportChecksum(request.dst, request.src, Protocol.UDP, seg.array())
