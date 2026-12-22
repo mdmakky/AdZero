@@ -1,0 +1,6 @@
+# expect: negative
+# tracker lists outside the catalog are not ad activity
+time,uid,domain,outcome,category
+0,10208,app-measurement.com,BLOCKED_BY_LIST,TRACKERS
+1,10208,app-measurement.com,BLOCKED_BY_LIST,TRACKERS
+2,10208,settings.crashlytics.com,BLOCKED_BY_LIST,TRACKERS

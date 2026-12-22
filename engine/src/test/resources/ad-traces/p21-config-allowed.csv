@@ -1,0 +1,6 @@
+# expect: positive
+# Unity config allowed, auction blocked: Medium by the rules (expected miss)
+time,uid,domain,outcome,category
+0,10120,config.unityads.unity3d.com,ALLOWED,
+100,10120,auction.unityads.unity3d.com,BLOCKED_BY_LIST,ADS
+101,10120,auction.unityads.unity3d.com,BLOCKED_BY_LIST,ADS

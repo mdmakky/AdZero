@@ -1,0 +1,4 @@
+# expect: negative
+time,uid,domain,outcome,category
+0,10209,metrics.example-shop.com,BLOCKED_BY_LIST,GENERAL
+1,10209,metrics.example-shop.com,BLOCKED_BY_LIST,GENERAL

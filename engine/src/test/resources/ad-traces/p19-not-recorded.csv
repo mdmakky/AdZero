@@ -1,0 +1,6 @@
+# expect: positive
+# a real blocked burst, but the app was not recorded (expected miss)
+time,uid,domain,outcome,category
+0,-1,d.applovin.com,BLOCKED_BY_LIST,ADS
+1,-1,d.applovin.com,BLOCKED_BY_LIST,ADS
+40,-1,ms.applovin.com,BLOCKED_BY_LIST,ADS

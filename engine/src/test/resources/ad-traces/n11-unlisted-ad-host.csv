@@ -1,0 +1,7 @@
+# expect: negative
+# an ads list keeps hitting a host the catalog does not know
+time,uid,domain,outcome,category
+0,10210,stats.some-sdk.example,BLOCKED_BY_LIST,ADS
+1,10210,stats.some-sdk.example,BLOCKED_BY_LIST,ADS
+2,10210,stats.some-sdk.example,BLOCKED_BY_LIST,ADS
+3,10210,stats.some-sdk.example,BLOCKED_BY_LIST,ADS

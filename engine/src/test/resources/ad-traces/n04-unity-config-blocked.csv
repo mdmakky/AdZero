@@ -1,0 +1,5 @@
+# expect: negative
+# an ads list blocks Unity's config host; no ad request follows
+time,uid,domain,outcome,category
+0,10203,config.unityads.unity3d.com,BLOCKED_BY_LIST,ADS
+1,10203,config.unityads.unity3d.com,BLOCKED_BY_LIST,ADS

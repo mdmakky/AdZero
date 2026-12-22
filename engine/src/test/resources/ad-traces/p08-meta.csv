@@ -1,0 +1,4 @@
+# expect: positive
+time,uid,domain,outcome,category
+0,10107,an.facebook.com,BLOCKED_BY_LIST,ADS
+1,10107,an.facebook.com,BLOCKED_BY_LIST,ADS

@@ -1,0 +1,8 @@
+# expect: positive
+# AppLovin MAX fully blocked, A and AAAA
+time,uid,domain,outcome,category
+0,10100,d.applovin.com,BLOCKED_BY_LIST,ADS
+1,10100,d.applovin.com,BLOCKED_BY_LIST,ADS
+40,10100,ms.applovin.com,BLOCKED_BY_LIST,ADS
+41,10100,ms.applovin.com,BLOCKED_BY_LIST,ADS
+900,10100,rt.applovin.com,BLOCKED_BY_LIST,ADS

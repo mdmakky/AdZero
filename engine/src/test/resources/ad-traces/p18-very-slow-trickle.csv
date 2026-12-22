@@ -1,0 +1,6 @@
+# expect: positive
+# retries 45 s apart: each lookup is its own activity (expected miss)
+time,uid,domain,outcome,category
+0,10118,ms.applovin.com,BLOCKED_BY_LIST,ADS
+45000,10118,ms.applovin.com,BLOCKED_BY_LIST,ADS
+90000,10118,ms.applovin.com,BLOCKED_BY_LIST,ADS

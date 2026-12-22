@@ -1,0 +1,6 @@
+# expect: positive
+# AppLovin blocked while Unity config is allowed
+time,uid,domain,outcome,category
+0,10115,config.unityads.unity3d.com,ALLOWED,
+100,10115,ms.applovin.com,BLOCKED_BY_LIST,ADS
+101,10115,ms.applovin.com,BLOCKED_BY_LIST,ADS

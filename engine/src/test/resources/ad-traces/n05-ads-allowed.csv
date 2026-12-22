@@ -1,0 +1,6 @@
+# expect: negative
+# no list blocks the network
+time,uid,domain,outcome,category
+0,10204,ms.applovin.com,ALLOWED,
+1,10204,ms.applovin.com,ALLOWED,
+500,10204,d.applovin.com,ALLOWED,

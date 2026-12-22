@@ -1,0 +1,5 @@
+# expect: positive
+# the user's own block rule
+time,uid,domain,outcome,category
+0,10117,api.vungle.com,BLOCKED_BY_RULE,
+1,10117,api.vungle.com,BLOCKED_BY_RULE,

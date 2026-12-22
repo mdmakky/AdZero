@@ -1,0 +1,6 @@
+# expect: negative
+# upstream down
+time,uid,domain,outcome,category
+0,10211,ms.applovin.com,FAILED,
+1,10211,ms.applovin.com,FAILED,
+2,10211,d.applovin.com,FAILED,

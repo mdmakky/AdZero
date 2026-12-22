@@ -1,0 +1,5 @@
+# expect: positive
+time,uid,domain,outcome,category
+0,10108,live.chartboost.com,BLOCKED_BY_LIST,ADS
+1,10108,live.chartboost.com,BLOCKED_BY_LIST,ADS
+10,10108,da.chartboosts.com,BLOCKED_BY_LIST,ADS

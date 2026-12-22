@@ -1,0 +1,4 @@
+# expect: positive
+# one IPv4-only lookup (expected miss)
+time,uid,domain,outcome,category
+0,10119,an.facebook.com,BLOCKED_BY_LIST,ADS

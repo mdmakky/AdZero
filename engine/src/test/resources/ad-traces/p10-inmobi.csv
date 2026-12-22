@@ -1,0 +1,6 @@
+# expect: positive
+time,uid,domain,outcome,category
+0,10109,config.inmobi.com,BLOCKED_BY_LIST,ADS
+300,10109,ads.inmobi.com,BLOCKED_BY_LIST,ADS
+301,10109,ads.inmobi.com,BLOCKED_BY_LIST,ADS
+900,10109,i.l.inmobicdn.net,BLOCKED_BY_LIST,ADS
