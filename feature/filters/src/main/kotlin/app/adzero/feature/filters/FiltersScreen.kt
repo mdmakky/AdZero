@@ -315,4 +315,5 @@ private val ImportError.message: Int
         ImportError.UNREADABLE -> R.string.filters_error_unreadable
         ImportError.TOO_LARGE -> R.string.filters_error_large
         ImportError.NO_DOMAINS -> R.string.filters_error_empty
+        ImportError.SHRANK -> R.string.filters_error_shrank
     }
