@@ -61,8 +61,8 @@ fun AppPrivacyScreen(
     onRangeChange: (PrivacyRange) -> Unit,
     onOpenDomain: (domain: String) -> Unit,
     onOpenFirewallRule: (() -> Unit)?,
-    onOpenAdActivity: (() -> Unit)? = null,
     onBack: () -> Unit,
+    onOpenAdActivity: (() -> Unit)? = null,
 ) {
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
