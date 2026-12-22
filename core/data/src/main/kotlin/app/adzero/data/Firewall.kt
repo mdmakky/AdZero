@@ -1,0 +1,151 @@
+package app.adzero.data
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
+import app.adzero.engine.FlowVerdict
+import app.adzero.engine.Mask
+import app.adzero.engine.NetworkKind
+import kotlinx.coroutines.flow.Flow
+
+@Entity(tableName = "firewall_profile")
+data class FirewallProfile(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    /** Block mask ([Mask] bits) for apps that have no [AppRule] in this profile. */
+    val blockUnruled: Int = 0,
+) {
+    companion object {
+        const val DEFAULT_ID = 1L
+    }
+}
+
+/** One app's rule in one profile. A row with no flag set is deleted instead: no row means "follow the profile default". */
+@Entity(
+    tableName = "app_rule",
+    primaryKeys = ["profileId", "packageName"],
+    foreignKeys = [ForeignKey(FirewallProfile::class, ["id"], ["profileId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("packageName")],
+)
+data class AppRule(
+    val profileId: Long,
+    val packageName: String,
+    val blockWifi: Boolean,
+    val blockMobile: Boolean,
+    val blockRoaming: Boolean,
+    val blockScreenOff: Boolean,
+    val updatedAt: Long,
+) {
+    val mask: Int
+        get() = (if (blockWifi) Mask.WIFI else 0) or (if (blockMobile) Mask.MOBILE else 0) or
+            (if (blockRoaming) Mask.ROAMING else 0) or (if (blockScreenOff) Mask.SCREEN_OFF else 0)
+
+    companion object {
+        fun of(profileId: Long, packageName: String, mask: Int, updatedAt: Long) = AppRule(
+            profileId, packageName,
+            blockWifi = mask and Mask.WIFI != 0,
+            blockMobile = mask and Mask.MOBILE != 0,
+            blockRoaming = mask and Mask.ROAMING != 0,
+            blockScreenOff = mask and Mask.SCREEN_OFF != 0,
+            updatedAt = updatedAt,
+        )
+    }
+}
+
+/** One new TCP or UDP flow and the verdict on it. No payload, SNI, URL or byte count is ever stored. */
+@Entity(tableName = "flow_event", indices = [Index("uid", "time")])
+data class FlowEvent(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Wall clock, ms. */
+    val time: Long,
+    /** -1 when Android could not attribute the flow. */
+    val uid: Int,
+    /** Resolved at write time so the row keeps a name after uninstall; null for unknown, system or shared UIDs. */
+    val packageName: String?,
+    /** 6 TCP, 17 UDP. DNS to the virtual DNS address is logged in `event`, not here. */
+    val protocol: Int,
+    /** Numeric IP literal (open question L1 in data-model.md). */
+    val remoteAddress: String,
+    val remotePort: Int,
+    val network: NetworkKind,
+    val verdict: FlowVerdict,
+)
+
+@Dao
+interface FirewallDao {
+    @Query("SELECT * FROM firewall_profile ORDER BY id")
+    fun profiles(): Flow<List<FirewallProfile>>
+
+    @Query("SELECT * FROM app_rule WHERE profileId = :profileId")
+    fun rules(profileId: Long): Flow<List<AppRule>>
+
+    @Upsert
+    suspend fun put(rules: List<AppRule>)
+
+    /** Shared-UID groups: every package in the group is written or cleared together. */
+    @Query("DELETE FROM app_rule WHERE profileId = :profileId AND packageName IN (:packages)")
+    suspend fun clear(profileId: Long, packages: List<String>)
+
+    /** Removes an uninstalled package's rules in every profile. */
+    @Query("DELETE FROM app_rule WHERE packageName = :packageName")
+    suspend fun forget(packageName: String)
+
+    @Query("UPDATE firewall_profile SET blockUnruled = :mask WHERE id = :profileId")
+    suspend fun setUnruledDefault(profileId: Long, mask: Int)
+
+    // ponytail: insert and delete exist for the cascade test and M3's profile screen; no repository API uses them yet.
+    @Insert
+    suspend fun insert(profile: FirewallProfile): Long
+
+    /** Profile 1 is the default and is never deleted. */
+    @Query("DELETE FROM firewall_profile WHERE id = :id AND id != 1")
+    suspend fun delete(id: Long)
+}
+
+/** Same shape and bounds as [EventDao]. */
+@Dao
+interface FlowEventDao {
+    @Query("SELECT * FROM flow_event WHERE uid = :uid ORDER BY id DESC LIMIT 200")
+    fun recentFor(uid: Int): Flow<List<FlowEvent>>
+
+    /** Last activity per UID, for the "recently active" sort and filter. */
+    @Query("SELECT uid, MAX(time) AS time FROM flow_event GROUP BY uid")
+    fun lastActive(): Flow<List<UidActivity>>
+
+    @Query("SELECT COUNT(*) FROM flow_event")
+    suspend fun count(): Int
+
+    @Insert
+    suspend fun insert(events: List<FlowEvent>)
+
+    @Query("DELETE FROM flow_event WHERE time < :before OR id <= (SELECT MAX(id) FROM flow_event) - :keep")
+    suspend fun trim(before: Long, keep: Int)
+
+    @Transaction
+    suspend fun insertAndTrim(events: List<FlowEvent>, before: Long, keep: Int) {
+        insert(events)
+        trim(before, keep)
+    }
+
+    @Query("DELETE FROM flow_event")
+    suspend fun clear()
+}
+
+data class UidActivity(val uid: Int, val time: Long)
+
+/** Version 1 to 2 is purely additive; this only seeds profile 1, because callbacks do not run on upgrade. */
+internal class SeedDefaultProfile : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) = seedDefaultProfile(db)
+}
+
+/** Also called from [DefaultBlocklist.onCreate] for fresh installs. */
+internal fun seedDefaultProfile(db: SupportSQLiteDatabase) =
+    db.execSQL("INSERT OR IGNORE INTO firewall_profile (id, name, blockUnruled) VALUES (1, 'Default', 0)")

@@ -38,4 +38,10 @@ internal object DataModule {
 
     @Provides
     fun blocklists(db: AdZeroDatabase): BlocklistDao = db.blocklists()
+
+    @Provides
+    fun firewall(db: AdZeroDatabase): FirewallDao = db.firewall()
+
+    @Provides
+    fun flowEvents(db: AdZeroDatabase): FlowEventDao = db.flowEvents()
 }
