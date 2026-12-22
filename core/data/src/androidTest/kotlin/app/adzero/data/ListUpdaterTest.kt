@@ -45,7 +45,7 @@ class ListUpdaterTest {
     private suspend fun TestScope.repo(): FilterRepository {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create { File(dir, "s.preferences_pb") })
         val firewall = FirewallRepository(db.firewall(), InstalledApps({ emptyList() }, backgroundScope), settings)
-        val filters = FilterRepository(context, db.rules(), db.blocklists(), ProfileRepository(db.profiles(), firewall, settings))
+        val filters = FilterRepository(context, db.rules(), db.blocklists(), ProfileRepository(db.profiles(), firewall, settings, ScheduleRepository(db.schedules(), settings)))
         // The bundled default would compile 92k domains and its URL is a real host; keep it out of every test.
         filters.setEnabled(DefaultBlocklist.ID, false)
         return filters
