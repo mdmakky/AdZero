@@ -35,6 +35,10 @@
             android:name=".WatchdogJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".ListUpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".AllowAdsReceiver"
             android:exported="false" />

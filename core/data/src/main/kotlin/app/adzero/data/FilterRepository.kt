@@ -7,7 +7,10 @@ import android.util.Log
 import app.adzero.engine.Category
 import app.adzero.engine.DomainSet
 import app.adzero.engine.Domains
+import app.adzero.engine.FetchResult
 import app.adzero.engine.Filter
+import app.adzero.engine.ListFetch
+import app.adzero.engine.ListTooLargeException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -33,7 +36,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-enum class ImportError { BAD_URL, DOWNLOAD_FAILED, UNREADABLE, TOO_LARGE, NO_DOMAINS }
+/** [SHRANK]: an update had under half the domains of the list in use, so it was not installed (M5, D4). */
+enum class ImportError { BAD_URL, DOWNLOAD_FAILED, UNREADABLE, TOO_LARGE, NO_DOMAINS, SHRANK }
 
 class ImportException(val error: ImportError, cause: Throwable? = null) : Exception(error.name, cause)
 
@@ -123,12 +127,52 @@ class FilterRepository @Inject constructor(
     /** Downloads [preset] now. As with any add, a failed download leaves no list behind. */
     suspend fun addPreset(preset: BlocklistPreset) = add(preset.name, preset.url, preset.category) { download(preset.url) }
 
-    /** Downloads the list again. On any failure the current copy stays in use. */
-    suspend fun update(id: Long) {
-        val url = blocklists.first().find { it.id == id }?.url ?: return
-        val (file, count) = download(url)
-        install(file, id)
-        listDao.setContent(id, count, System.currentTimeMillis())
+    /** Held by every [update], manual or from [ListUpdater], so two updates (and their counts) never overlap. */
+    private val updateLock = Mutex()
+
+    /**
+     * Checks list [id] for a new version with a conditional request (M5). The current copy stays in use on any
+     * failure, on 304, on a download identical to it (same SHA-256: nothing is compiled), and when the download has
+     * under half its domains ([ImportError.SHRANK], D4). [acceptSmaller] is the user's explicit choice to take such a
+     * download, for this call only; nothing passes it automatically. Every call records `checkedAt`, and the error
+     * if there was one, then throws it.
+     */
+    suspend fun update(id: Long, acceptSmaller: Boolean = false): Unit = updateLock.withLock {
+        val list = blocklists.first().find { it.id == id }
+        val url = list?.url ?: return
+        try {
+            // Validators only describe a file we still have; the bundled default has none until its first update.
+            val cached = withContext(Dispatchers.IO) { file(id).exists() }
+            val result = try {
+                runInterruptible(Dispatchers.IO) {
+                    ListFetch.fetch(http, url, list.etag.takeIf { cached }, list.lastModified.takeIf { cached }, dir, MAX_BYTES)
+                }
+            } catch (e: ListTooLargeException) {
+                throw ImportException(ImportError.TOO_LARGE, e)
+            } catch (e: IOException) {
+                throw ImportException(ImportError.DOWNLOAD_FAILED, e)
+            } catch (e: IllegalArgumentException) {
+                throw ImportException(ImportError.BAD_URL, e)
+            }
+            if (result !is FetchResult.Fetched || (cached && result.sha256 == list.sha256)) {
+                if (result is FetchResult.Fetched) withContext(Dispatchers.IO) { result.file.delete() }
+                // ponytail: an unchanged file with new validators keeps the old ones; the next check downloads again.
+                listDao.setChecked(id, System.currentTimeMillis(), null)
+                return
+            }
+            val count = try {
+                runInterruptible(Dispatchers.IO) { count(result.file) }.also {
+                    if (!acceptSmaller && it * 2L < list.domains) throw ImportException(ImportError.SHRANK)
+                }
+            } catch (e: Exception) {
+                result.file.delete()
+                throw if (e is IOException) ImportException(ImportError.UNREADABLE, e) else e
+            }
+            replaceContent(id, result.file, count, result.etag, result.lastModified, result.sha256)
+        } catch (e: ImportException) {
+            listDao.setChecked(id, System.currentTimeMillis(), e.error.name)
+            throw e
+        }
     }
 
     /**
@@ -168,28 +212,25 @@ class FilterRepository @Inject constructor(
     private suspend fun stage(open: () -> InputStream): Pair<File, Int> = runInterruptible(Dispatchers.IO) {
         val tmp = File.createTempFile("import", null, dir)
         try {
-            open().use { input ->
-                tmp.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    var total = 0L
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        total += n
-                        if (total > MAX_BYTES) throw ImportException(ImportError.TOO_LARGE)
-                        output.write(buffer, 0, n)
-                    }
-                }
-            }
-            val count = tmp.inputStream().use { DomainSet.of(domains(it)).size }
-            if (count == 0) throw ImportException(ImportError.NO_DOMAINS)
-            tmp to count
+            open().use { ListFetch.copy(it, tmp, MAX_BYTES) }
+            tmp to count(tmp)
         } catch (e: Exception) {
             tmp.delete()
-            // SecurityException: the document provider withdrew access.
-            throw if (e is IOException || e is SecurityException) ImportException(ImportError.UNREADABLE, e) else e
+            throw when (e) {
+                is ListTooLargeException -> ImportException(ImportError.TOO_LARGE, e)
+                // SecurityException: the document provider withdrew access.
+                is IOException, is SecurityException -> ImportException(ImportError.UNREADABLE, e)
+                else -> e
+            }
         }
     }
+
+    /**
+     * Unique domains in [file]; throws [ImportError.NO_DOMAINS] for none. Builds a set only to count it (LP-3 kept:
+     * see docs/m5/lane-lu.md). [update] skips this for a download identical to the list in use.
+     */
+    private fun count(file: File): Int =
+        file.inputStream().use { DomainSet.of(domains(it)).size }.also { if (it == 0) throw ImportException(ImportError.NO_DOMAINS) }
 
     private suspend fun install(staged: File, id: Long) = withContext(Dispatchers.IO) {
         if (!staged.renameTo(file(id))) {

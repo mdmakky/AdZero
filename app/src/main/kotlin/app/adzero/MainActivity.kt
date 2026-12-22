@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
         NavHost(nav, startDestination = HOME) {
             composable(HOME) { Home(settings, onOpen = ::open) }
             composable(ACTIVITY) { Activity(settings, back) }
-            composable(FILTERS) { Filters(back) }
+            composable(FILTERS) { Filters(settings, back) }
             composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = back) }
             // Sub-screens go back one step, not home.
             val pop: () -> Unit = { nav.popBackStack() }
@@ -237,7 +237,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Filters(onBack: () -> Unit) {
+    private fun Filters(settings: Settings, onBack: () -> Unit) {
         val model: FiltersViewModel = hiltViewModel()
         val blocklists by model.blocklists.collectAsStateWithLifecycle()
         val rules by model.rules.collectAsStateWithLifecycle()
@@ -265,6 +265,11 @@ class MainActivity : ComponentActivity() {
             onBack = onBack,
             presets = PRESETS,
             onAddPreset = { model.addPreset(it.url) },
+            settings = settings,
+            onAutoUpdate = model::setAutoUpdate,
+            onUpdateInterval = model::setUpdateInterval,
+            onUnmeteredOnly = model::setUnmeteredOnly,
+            onAcceptSmaller = model::acceptSmaller,
         )
     }
 
