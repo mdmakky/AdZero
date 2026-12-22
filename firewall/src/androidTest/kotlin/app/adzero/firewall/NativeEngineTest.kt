@@ -93,6 +93,23 @@ class NativeEngineTest {
         assertEquals(0L, engine.counters()[NativeEngine.Counter.MALFORMED.ordinal])
     }
 
+    // Decisions and network callbacks run on other threads and can still call in as the session ends (seen on
+    // a Galaxy S20 as a crash on a destroyed mutex). Once closed, every call must be a no-op.
+    @Test fun callsAfterCloseDoNothing() {
+        start(allow = true)
+        val query = ByteArray(20) { 1 }
+        val seg = ByteBuffer.allocate(8 + query.size).putShort(40_053.toShort()).putShort(53)
+            .putShort((8 + query.size).toShort()).putShort(0).put(query).array()
+        send(IpPacket(client.address, dns4.address, Protocol.UDP, seg).encode())
+        dnsPackets.poll(5, TimeUnit.SECONDS)!! // running
+        engine.close()
+        engine.verdict(1, true, 10_123)
+        engine.setNetwork(0)
+        engine.resetUpstream()
+        engine.abortUids(intArrayOf(10_123))
+        assertEquals(0L, engine.counters().sum())
+    }
+
     private fun tunFd(): Int = android.os.ParcelFileDescriptor.dup(tun).detachFd()
 
     private fun send(packet: ByteArray) {

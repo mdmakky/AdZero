@@ -15,13 +15,9 @@ set_source_files_properties(${ADZ_SRCS} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextr
 set_source_files_properties(${LWIP_SRCS} PROPERTIES COMPILE_OPTIONS "-w")
 
 if(ANDROID)
-    # jni.c (Lane K) joins the Android library only.
-    set(ADZ_JNI)
-    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/jni.c)
-        set(ADZ_JNI jni.c)
-        set_source_files_properties(jni.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
-    endif()
-    add_library(adzfwd SHARED ${ADZ_SRCS} ${ADZ_JNI} ${LWIP_SRCS})
+    # The JNI bridge joins the Android library only.
+    set_source_files_properties(jni.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
+    add_library(adzfwd SHARED ${ADZ_SRCS} jni.c ${LWIP_SRCS})
     target_include_directories(adzfwd PRIVATE ${ADZ_INCLUDES})
     target_compile_options(adzfwd PRIVATE -O2)
     target_link_libraries(adzfwd android log)

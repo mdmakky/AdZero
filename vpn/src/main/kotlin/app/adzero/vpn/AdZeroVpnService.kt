@@ -48,7 +48,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
@@ -206,9 +205,10 @@ class AdZeroVpnService : VpnService() {
                         }
                     }
                     connectivity.registerNetworkCallback(UNDERLYING, callback)
-                    // Routes are fixed at establish(), so switching mode means a new tunnel.
+                    // Routes are fixed at establish(), so switching mode means a new tunnel. Compared with the
+                    // value this tunnel was built for, so a switch made while it was starting is not missed.
                     launch {
-                        settings.settings.map { it.firewallEnabled }.distinctUntilChanged().drop(1).first()
+                        settings.settings.first { it.firewallEnabled != firewallOn }
                         throw ModeChanged()
                     }
                     // ponytail: polled, as Android gives no callback or start command when lockdown changes

@@ -121,8 +121,8 @@ class FirewallSession(
         } finally {
             withContext(NonCancellable) {
                 network.close()
+                decisions.close() // no verdicts arrive while the engine is freed
                 engine.close() // stops run() first
-                decisions.close()
                 gate.close()
             }
         }

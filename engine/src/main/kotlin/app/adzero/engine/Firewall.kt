@@ -57,7 +57,8 @@ class FirewallPolicy(masks: Map<Int, Int>, private val unruled: Int, private val
         val netBit = when (state.network) {
             NetworkKind.MOBILE -> Mask.MOBILE or (if (state.roaming) Mask.ROAMING else 0)
             NetworkKind.WIFI, NetworkKind.OTHER -> Mask.WIFI
-            NetworkKind.NONE -> 0
+            // Unknown, as in the tunnel's first moments: fail closed, as any network it turns out to be.
+            NetworkKind.NONE -> Mask.WIFI or Mask.MOBILE or Mask.ROAMING
         }
         return when {
             (mask and netBit) != 0 -> if (i >= 0) FlowVerdict.BLOCKED_BY_RULE else FlowVerdict.BLOCKED_BY_DEFAULT

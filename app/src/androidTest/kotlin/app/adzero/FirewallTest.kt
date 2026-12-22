@@ -1,5 +1,7 @@
 package app.adzero
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -16,6 +18,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,12 +35,15 @@ class FirewallTest {
     private lateinit var firewall: FirewallViewModel
     private var uidA = 0
     private var uidB = 0
+    /** The flow log outlives a test, and a reinstalled probe can get a UID an earlier test used: rows before this are ignored. */
+    private var startedAt = 0L
 
     private val args = InstrumentationRegistry.getArguments()
     private val h4 = args.getString("host4") ?: "10.0.2.2"
     private val h6 = args.getString("host6") ?: "fec0::2"
 
     @Before fun start() {
+        startedAt = System.currentTimeMillis()
         shell("appops set app.adzero ACTIVATE_VPN allow") // the consent dialog belongs to Android
         shell("pm grant app.adzero android.permission.POST_NOTIFICATIONS")
         // Android 15 cuts network for cached apps (the APP_BACKGROUND chain); a broadcast does not lift it.
@@ -98,8 +104,12 @@ class FirewallTest {
 
         // The flow log names the right app and decision. Attribution is per flow, so every row must match.
         eventually { verdicts(uidB).contains(FlowVerdict.ALLOWED) && verdicts(uidA).contains(FlowVerdict.BLOCKED_BY_RULE) }
-        assertTrue(verdicts(uidA).all { it == FlowVerdict.BLOCKED_BY_RULE })
-        assertTrue(verdicts(uidB).none { it.blocked })
+        val rowsA = runBlocking { firewall.recentFor(uidA).first().filter { it.time >= startedAt } }
+        assertTrue(
+            "A since ${startedAt}: " + rowsA.joinToString { "${it.time} ${it.protocol} ${it.remoteAddress}:${it.remotePort} ${it.verdict}" },
+            rowsA.all { it.verdict == FlowVerdict.BLOCKED_BY_RULE },
+        )
+        verdicts(uidB).let { assertTrue("B: $it", it.none { v -> v.blocked }) }
     }
 
     @Test fun keepsDnsFilteringAndRefusesDnsToBlockedApps() {
@@ -138,7 +148,14 @@ class FirewallTest {
         eventually { probe(B, "--es op resolve --es host www.debian.org").contains(" ok") }
     }
 
+    @Suppress("DEPRECATION") // allNetworks: a one-off check
     @Test fun keepsThePolicyAcrossNetworkSwitches() {
+        // Turning Wi-Fi off only switches networks when there is mobile data to fall back on.
+        val cm = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(ConnectivityManager::class.java)
+        assumeTrue(
+            "no mobile data to switch to",
+            cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true },
+        )
         for (command in listOf("disable", "enable")) {
             shell("svc wifi $command")
             SystemClock.sleep(3_000)
@@ -214,9 +231,10 @@ class FirewallTest {
         assertTrue("VPN consent", android.net.VpnService.prepare(InstrumentationRegistry.getInstrumentation().targetContext) == null)
         app.startProtection()
         eventually { app.protectionStatus.value.state == ProtectionState.ON && app.protectionStatus.value.firewall != null }
-        // The firewall is in place once B gets through and A does not.
+        // No grace period: the rules hold from the tunnel's first moment, before the network type is known.
+        val blocked = probe(A, "--es op tcp --es host 1.1.1.1 --ei port 443")
+        assertTrue(blocked, "err=" in blocked)
         eventually { probe(B, "--es op tcp --es host 1.1.1.1 --ei port 443").contains(" ok") }
-        eventually { probe(A, "--es op tcp --es host 1.1.1.1 --ei port 443").contains("err=") }
     }
 
     /** groups only updates while collected, so wait on the flow itself. */
@@ -225,7 +243,7 @@ class FirewallTest {
     }
 
     private fun verdicts(uid: Int): List<FlowVerdict> = runBlocking {
-        withTimeout(5_000) { firewall.recentFor(uid).first().map { it.verdict } }
+        withTimeout(5_000) { firewall.recentFor(uid).first().filter { it.time >= startedAt }.map { it.verdict } }
     }
 
     private fun probe(pkg: String, args: String): String {

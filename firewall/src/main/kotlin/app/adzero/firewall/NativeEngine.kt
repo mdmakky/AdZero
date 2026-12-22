@@ -2,13 +2,17 @@ package app.adzero.firewall
 
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /**
  * The native forwarding engine (libadzfwd, docs/m2/forwarding-engine.md). Only this class knows about JNI.
  * lwIP is one global stack, so only one engine may exist at a time.
  *
  * Lifecycle: construct, call [run] on a dedicated thread, then [close] from any thread; close stops the engine,
- * waits for [run] to return and frees it.
+ * waits for [run] to return and frees it. Calls after close do nothing: other threads (decisions, network
+ * callbacks) can still be finishing one when the session ends, and the freed engine must never be touched.
  */
 class NativeEngine(tunFd: Int, mtu: Int, dns4: InetAddress, dns6: InetAddress, listener: Listener) : AutoCloseable {
     /** Called on the engine thread. Implementations must not block. */
@@ -25,6 +29,8 @@ class NativeEngine(tunFd: Int, mtu: Int, dns4: InetAddress, dns6: InetAddress, l
     private val done = Object()
     private var running = false
     private var closed = false
+    private val freeing = ReentrantReadWriteLock()
+    private var freed = false
 
     init {
         check(handle != 0L) { "Native engine not created: another one is running, or the arguments are wrong" }
@@ -46,18 +52,20 @@ class NativeEngine(tunFd: Int, mtu: Int, dns4: InetAddress, dns6: InetAddress, l
         }
     }
 
-    fun verdict(id: Long, allow: Boolean, uid: Int) = nativeVerdict(handle, id, allow, uid)
+    fun verdict(id: Long, allow: Boolean, uid: Int) = live { nativeVerdict(handle, id, allow, uid) }
 
     /** [Network.getNetworkHandle] for new upstream sockets; 0 for none. */
-    fun setNetwork(networkHandle: Long) = nativeSetNetwork(handle, networkHandle)
+    fun setNetwork(networkHandle: Long) = live { nativeSetNetwork(handle, networkHandle) }
 
     /** Aborts every flow; apps get a TCP RST and reconnect. */
-    fun resetUpstream() = nativeResetUpstream(handle)
+    fun resetUpstream() = live { nativeResetUpstream(handle) }
 
-    fun abortUids(uids: IntArray) = nativeAbortUids(handle, uids)
+    fun abortUids(uids: IntArray) = live { nativeAbortUids(handle, uids) }
 
-    /** Indexed by [Counter]. */
-    fun counters(): LongArray = nativeCounters(handle)
+    /** Indexed by [Counter]; all zero once closed. */
+    fun counters(): LongArray = freeing.read { if (freed) LongArray(Counter.entries.size) else nativeCounters(handle) }
+
+    private inline fun live(call: () -> Unit) = freeing.read { if (!freed) call() }
 
     override fun close() {
         synchronized(done) {
@@ -66,7 +74,10 @@ class NativeEngine(tunFd: Int, mtu: Int, dns4: InetAddress, dns6: InetAddress, l
             nativeStop(handle)
             while (running) done.wait()
         }
-        nativeDestroy(handle)
+        freeing.write {
+            freed = true
+            nativeDestroy(handle)
+        }
     }
 
     /** Order matches enum adz_counter in adz.h. */

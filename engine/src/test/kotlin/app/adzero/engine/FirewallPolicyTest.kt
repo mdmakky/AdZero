@@ -79,7 +79,14 @@ class FirewallPolicyTest {
     @Test fun otherFollowsWifiAndNoneAllows() {
         val policy = rule(Mask.WIFI)
         assertEquals(BLOCKED_BY_RULE, policy.decide(app, state(OTHER)))
-        assertEquals(ALLOWED, rule(ALL).decide(app, state(NONE)))
+    }
+
+    // Before the network underneath is known (the tunnel's first moments), a protected socket can still
+    // reach the default network, so any network rule must hold.
+    @Test fun unknownNetworkBlocksAppsBlockedOnAnyNetwork() {
+        assertEquals(BLOCKED_BY_RULE, rule(Mask.WIFI).decide(app, state(NONE)))
+        assertEquals(BLOCKED_BY_RULE, rule(Mask.MOBILE).decide(app, state(NONE)))
+        assertEquals(ALLOWED, rule(Mask.SCREEN_OFF).decide(app, state(NONE)))
     }
 
     @Test fun openAllowsEverything() {
