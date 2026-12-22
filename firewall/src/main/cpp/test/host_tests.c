@@ -426,6 +426,131 @@ static void udp_to_virtual_dns(void) {
     CHECK(nflows() == 0);
 }
 
+/* ---- E5: fragments and ICMP ---- */
+/* Sends an 8,000-byte datagram to the UDP echo server as fragments, allows it, and checks the echo. Every
+ * reply packet must fit the 1500-byte tun MTU. */
+static void fragmented_echo(int fam, uint16_t sport, int reversed) {
+    static uint8_t data[8000], pkt[9000], frags[16][2048], reply[65536];
+    size_t lens[16];
+    CHECK(udp_echo_start(&T.usrv, fam) == 0);
+    CHECK(start_default() == 0);
+    fill(data, sizeof data, sport);
+    size_t n = pkt_udp(pkt, fam, app_addr(fam), lo_addr(fam), sport, T.usrv.port, data, sizeof data);
+    int nf = pkt_fragment(pkt, n, fam == 4 ? 1480 : 1448, frags, lens);
+    CHECK(nf == 6);
+    for (int i = 0; i < nf; i++) CHECK(app_send(T.fds[1], frags[reversed ? nf - 1 - i : i], lens[reversed ? nf - 1 - i : i]) == 0);
+    const struct adz_flow *f = wait_flow(1, 1000);
+    CHECK(f != NULL && f->proto == 17 && f->family == fam);
+    adz_verdict(T.e, f->id, 1, 10020);
+    static uint8_t b[65536];
+    size_t whole = 0;
+    int pieces = 0;
+    for (long long end = now_ms() + 2000; !whole && now_ms() < end;) {
+        size_t k = app_recv(T.fds[1], b, sizeof b, 200);
+        if (k == 0) continue;
+        CHECK(k <= 1500);
+        pieces++;
+        whole = reass_add(b, k, reply);
+    }
+    struct pkt p;
+    CHECK(whole > 0 && pieces > 1 && pkt_parse(reply, whole, &p) == 0);
+    CHECK(p.proto == 17 && p.plen == sizeof data && memcmp(p.payload, data, sizeof data) == 0);
+    CHECK(counter(ADZ_REASS_OK) == 1);
+}
+static void udp_8000_in_fragments_in_order_v4(void) { fragmented_echo(4, 42001, 0); }
+static void udp_8000_in_fragments_reversed_v6(void) { fragmented_echo(6, 42002, 1); }
+
+static void reply_larger_than_mtu_is_fragmented(void) {
+    /* The app's datagram is not fragmented (tests may send more than the MTU); only the reply must be. */
+    static uint8_t data[8000], pkt[9000], b[65536], reply[65536];
+    for (int fam = 4; fam <= 6; fam += 2) {
+        CHECK(udp_echo_start(&T.usrv, fam) == 0);
+        if (fam == 4) CHECK(start_default() == 0);
+        fill(data, sizeof data, 7);
+        int before = nflows();
+        CHECK(udp_send(fam, lo_addr(fam), 42100, T.usrv.port, data, sizeof data, pkt) > 0);
+        const struct adz_flow *f = wait_flow(before + 1, 1000);
+        CHECK(f != NULL);
+        adz_verdict(T.e, f->id, 1, 10021);
+        size_t whole = 0;
+        int pieces = 0;
+        for (long long end = now_ms() + 2000; !whole && now_ms() < end;) {
+            size_t k = app_recv(T.fds[1], b, sizeof b, 200);
+            if (k == 0) continue;
+            CHECK(k <= 1500);
+            pieces++;
+            whole = reass_add(b, k, reply);
+        }
+        struct pkt p;
+        CHECK(whole > 0 && pieces >= 6 && pkt_parse(reply, whole, &p) == 0);
+        CHECK(p.plen == sizeof data && memcmp(p.payload, data, sizeof data) == 0);
+        udp_echo_stop(&T.usrv);
+    }
+}
+
+static void lost_fragment_times_out_with_icmp_time_exceeded(void) {
+    static uint8_t data[4000], pkt[5000], frags[8][2048], b[65536];
+    size_t lens[8];
+    CHECK(start_default() == 0);
+    for (int fam = 4; fam <= 6; fam += 2) {
+        size_t n = pkt_udp(pkt, fam, app_addr(fam), lo_addr(fam), 42200, 9999, data, sizeof data);
+        int nf = pkt_fragment(pkt, n, 1448, frags, lens);
+        CHECK(nf == 3);
+        CHECK(app_send(T.fds[1], frags[0], lens[0]) == 0); /* the first and last only */
+        CHECK(app_send(T.fds[1], frags[2], lens[2]) == 0);
+    }
+    CHECK(app_recv(T.fds[1], b, sizeof b, 100) == 0);
+    int te = 0;
+    for (int s = 0; s < 8 && te < 2; s++) { /* the fake clock moves 1 s per step: lwIP's reassembly timer */
+        __atomic_fetch_add(&adz_test_clock_offset_ms, 1000, __ATOMIC_RELAXED);
+        adz_test_kick(T.e);
+        size_t k;
+        while ((k = app_recv(T.fds[1], b, sizeof b, 50)) > 0) {
+            struct pkt p;
+            CHECK(pkt_parse(b, k, &p) == 0);
+            if (p.fam == 4) CHECK(p.proto == 1 && p.icmp_type == 11 && p.icmp_code == 1);
+            else CHECK(p.proto == 58 && p.icmp_type == 3 && p.icmp_code == 1);
+            CHECK(memcmp(p.dst, app_addr(p.fam), p.fam == 4 ? 4 : 16) == 0);
+            te++;
+        }
+    }
+    CHECK(te == 2 && counter(ADZ_REASS_FAILED) == 2 && nflows() == 0);
+}
+
+static void icmp_echo_gets_admin_prohibited(void) {
+    CHECK(start_default() == 0);
+    uint8_t pkt[256], b[2048];
+    for (int fam = 4; fam <= 6; fam += 2) {
+        size_t n = pkt_icmp(pkt, fam, app_addr(fam), lo_addr(fam), fam == 4 ? 8 : 128, 0, "ping", 4);
+        CHECK(app_send(T.fds[1], pkt, n) == 0);
+        size_t k = app_recv(T.fds[1], b, sizeof b, 500);
+        struct pkt p;
+        CHECK(k > 0 && pkt_parse(b, k, &p) == 0);
+        CHECK(fam == 4 ? (p.icmp_type == 3 && p.icmp_code == 13) : (p.icmp_type == 1 && p.icmp_code == 1));
+        CHECK(p.plen >= n && memcmp(p.payload, pkt, n) == 0);
+    }
+    /* Any other protocol too (GRE here). */
+    size_t n = pkt_raw4(pkt, APP4, LO4, 47, "gre!", 4);
+    CHECK(app_send(T.fds[1], pkt, n) == 0);
+    size_t k = app_recv(T.fds[1], b, sizeof b, 500);
+    struct pkt p;
+    CHECK(k > 0 && pkt_parse(b, k, &p) == 0 && p.icmp_type == 3 && p.icmp_code == 13);
+    CHECK(counter(ADZ_REFUSED_OTHER) == 3 && nflows() == 0);
+}
+
+static void icmp_error_is_never_answered(void) {
+    CHECK(start_default() == 0);
+    uint8_t pkt[256], b[2048], quote[28] = {0x45};
+    size_t n = pkt_icmp(pkt, 4, APP4, LO4, 3, 1, quote, sizeof quote);
+    CHECK(app_send(T.fds[1], pkt, n) == 0);
+    n = pkt_icmp(pkt, 6, APP6, LO6, 1, 0, quote, sizeof quote);
+    CHECK(app_send(T.fds[1], pkt, n) == 0);
+    n = pkt_icmp(pkt, 4, APP4, LO4, 11, 0, quote, sizeof quote);
+    CHECK(app_send(T.fds[1], pkt, n) == 0);
+    CHECK(app_recv(T.fds[1], b, sizeof b, 200) == 0);
+    CHECK(counter(ADZ_REFUSED_OTHER) == 3);
+}
+
 /* Runs last: every packet any test read from the tun had its checksums verified in app_recv. */
 static void every_reply_has_valid_checksums(void) {
     fprintf(stderr, "  %ld checksums verified\n", csum_checked);
@@ -454,6 +579,12 @@ static const struct { const char *name; void (*fn)(void); } tests[] = {
     TEST(udp_cap_gives_port_unreachable),
     TEST(udp_multicast_is_ignored_and_counted),
     TEST(udp_to_virtual_dns),
+    TEST(udp_8000_in_fragments_in_order_v4),
+    TEST(udp_8000_in_fragments_reversed_v6),
+    TEST(lost_fragment_times_out_with_icmp_time_exceeded),
+    TEST(reply_larger_than_mtu_is_fragmented),
+    TEST(icmp_echo_gets_admin_prohibited),
+    TEST(icmp_error_is_never_answered),
     TEST(every_reply_has_valid_checksums),
 };
 
