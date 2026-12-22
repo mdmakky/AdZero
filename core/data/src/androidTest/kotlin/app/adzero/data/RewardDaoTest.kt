@@ -85,9 +85,11 @@ class RewardDaoTest {
         dao.upsertApp(RewardApp("a.app", monitor = false))
         db.events().insert(listOf(Event(time = 1, domain = "a", type = 1, outcome = Outcome.ALLOWED)))
 
-        EventLog(db.events(), dao, SettingsRepository(PreferenceDataStoreFactory.create {
+        val settings = SettingsRepository(PreferenceDataStoreFactory.create {
             File(context.cacheDir, "reward-clear-${System.nanoTime()}.preferences_pb")
-        })).clear()
+        })
+        val ads = AdActivity(dao, settings, InstalledApps({ emptyList() }, backgroundScope), RewardAppSettings(dao), { { _, _ -> emptyList() } }, { 0L })
+        EventLog(db.events(), ads, settings).clear()
 
         assertEquals(emptyList<AdSession>(), repo.recent(0).first())
         assertEquals(emptyList<Event>(), db.events().recent(false).first())

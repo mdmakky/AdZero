@@ -15,13 +15,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Ad activity per app (M4): lookups are batched like [PrivacyStats], grouped into sessions by the engine's
  * classifier, and stored at most [MAX_AGE_DAYS] days and [MAX_SESSIONS] sessions. The stored finding is
  * always the classifier's. Same `logActivity` switch and "Clear" as [EventLog].
  *
- * @param classify `AdClassifier.offer`; it keeps the open sessions, so this is its only caller.
+ * @param newClassifier makes a fresh `AdClassifier.offer`. The classifier keeps the open sessions in memory, so "Clear"
+ *   and turning logging off replace it.
  */
 @Singleton
 class AdActivity internal constructor(
@@ -29,7 +32,7 @@ class AdActivity internal constructor(
     private val settings: SettingsRepository,
     private val apps: InstalledApps,
     private val appSettings: RewardAppSettings,
-    private val classify: (List<AdLookup>, Long) -> List<AdActivityState>,
+    private val newClassifier: () -> (List<AdLookup>, Long) -> List<AdActivityState>,
     private val clock: () -> Long,
 ) {
     /** [catalog] comes from the app: debug builds add the test lab's family (`AdNetworks.LAB`). */
@@ -39,7 +42,7 @@ class AdActivity internal constructor(
         apps: InstalledApps,
         appSettings: RewardAppSettings,
         catalog: AdCatalog,
-    ) : this(dao, settings, apps, appSettings, AdClassifier(catalog)::offer, System::currentTimeMillis)
+    ) : this(dao, settings, apps, appSettings, { AdClassifier(catalog)::offer }, System::currentTimeMillis)
 
     /** The event is kept, not its UID: in DNS-only mode the app is often known only after the answer. */
     private class Lookup(val time: Long, val event: DnsEvent)
@@ -47,8 +50,23 @@ class AdActivity internal constructor(
     // ponytail: 4,096 pending lookups before the oldest are dropped, as in PrivacyStats.
     private val queue = Channel<Lookup>(CAPACITY, BufferOverflow.DROP_OLDEST)
 
-    /** Classifier session key to its row; only [writeQueued] touches it. Closed sessions leave. */
+    /** Classifier session key to its row. Closed sessions leave. Guarded by [lock], like [classify]. */
     private val rows = HashMap<Long, Long>()
+    private var classify = newClassifier()
+
+    /** Lookups recorded up to the last [clear] may still be queued; they are dropped, not written to the new sessions. */
+    private var clearedAt = Long.MIN_VALUE
+
+    /** Keeps a batch that is being written from bringing back sessions that [clear] just removed. */
+    private val lock = Mutex()
+
+    /** Deletes every stored session and forgets the open ones, so none comes back with its old counts. */
+    suspend fun clear() = lock.withLock {
+        classify = newClassifier()
+        rows.clear()
+        clearedAt = clock()
+        dao.clearSessions()
+    }
 
     private val written = MutableSharedFlow<AdSession>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -67,10 +85,20 @@ class AdActivity internal constructor(
             val batch = mutableListOf(queue.receive())
             delay(BATCH_MS)
             while (batch.size < CAPACITY) batch += queue.tryReceive().getOrNull() ?: break
-            if (!settings.settings.first().logActivity) continue
-            val now = clock()
-            val states = classify(batch.map { AdLookup(it.time, it.event.uid ?: DomainStat.NO_UID, it.event.domain, it.event.outcome, it.event.category) }, now)
-            if (states.isNotEmpty()) write(states, now)
+            val logging = settings.settings.first().logActivity
+            lock.withLock {
+                if (!logging) {
+                    // Nothing about these lookups is kept, not even in memory.
+                    classify = newClassifier()
+                    rows.clear()
+                    return@withLock
+                }
+                val now = clock()
+                val fresh = batch.filter { it.time > clearedAt }
+                if (fresh.isEmpty()) return@withLock
+                val states = classify(fresh.map { AdLookup(it.time, it.event.uid ?: DomainStat.NO_UID, it.event.domain, it.event.outcome, it.event.category) }, now)
+                if (states.isNotEmpty()) write(states, now)
+            }
         }
     }
 

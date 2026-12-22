@@ -10,6 +10,7 @@ import app.adzero.engine.DnsEvent
 import app.adzero.engine.DomainKey
 import app.adzero.engine.Outcome
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -27,11 +28,12 @@ class AdActivityTest {
     private val offered = mutableListOf<List<AdLookup>>()
     /** What the stand-in classifier returns for each batch, in order. */
     private val script = ArrayDeque<List<AdActivityState>>()
+    private var classifiers = 0
 
     private fun TestScope.activity(): AdActivity {
         val apps = InstalledApps({ listOf(InstalledPackage("a.app", 10_001, "A", false), InstalledPackage("b.app", 10_002, "B", false)) }, backgroundScope)
         runCurrent()
-        return AdActivity(dao, settings, apps, appSettings, { lookups, _ -> offered += lookups; script.removeFirstOrNull().orEmpty() }, { base + testScheduler.currentTime })
+        return AdActivity(dao, settings, apps, appSettings, { classifiers++; { lookups, _ -> offered += lookups; script.removeFirstOrNull().orEmpty() } }, { base + testScheduler.currentTime })
             .also { a -> backgroundScope.launch { a.writeQueued() } }
     }
 
@@ -49,6 +51,29 @@ class AdActivityTest {
         a.record(event())
         advanceTimeBy(2_001)
         runCurrent()
+    }
+
+    @Test fun clearForgetsOpenSessionsSoNoneComesBackWithOldCounts() = runTest {
+        val a = activity()
+        batch(a, state(7, blocked = 5))
+        assertEquals(1, classifiers)
+        a.clear()
+        assertEquals("a fresh classifier, without the open session", 2, classifiers)
+        assertEquals(0, dao.sessions(0).first().size)
+        advanceTimeBy(1)
+        batch(a, state(1, blocked = 1))
+        assertEquals(listOf(1), dao.sessions(0).first().map { it.blocked })
+    }
+
+    @Test fun lookupsQueuedBeforeClearAreDropped() = runTest {
+        val a = activity()
+        a.record(event("old.example"))
+        a.clear()
+        advanceTimeBy(1)
+        a.record(event("new.example"))
+        advanceTimeBy(2_001)
+        runCurrent()
+        assertEquals(listOf("new.example"), offered.flatten().map { it.domain })
     }
 
     @Test fun aBatchWaits2sAndReadsTheUidThen() = runTest {

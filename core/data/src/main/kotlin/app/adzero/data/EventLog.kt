@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.first
 
 /** Local lookup history, capped at [MAX_ROWS] rows and [MAX_AGE_DAYS] days. */
 @Singleton
-class EventLog @Inject constructor(private val dao: EventDao, private val reward: RewardDao, private val settings: SettingsRepository) {
+class EventLog @Inject constructor(private val dao: EventDao, private val ads: AdActivity, private val settings: SettingsRepository) {
     // Under extreme load the oldest unsaved events are dropped; DNS answers never wait for the disk.
     private val queue = Channel<Pair<Long, DnsEvent>>(1024, BufferOverflow.DROP_OLDEST)
 
@@ -41,7 +41,7 @@ class EventLog @Inject constructor(private val dao: EventDao, private val reward
      */
     suspend fun clear() {
         dao.clearActivity()
-        reward.clearSessions()
+        ads.clear()
     }
 
     companion object {
