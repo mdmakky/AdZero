@@ -15,30 +15,31 @@ import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
+import app.adzero.data.AdActivity
+import app.adzero.data.AllowanceRepository
 import app.adzero.data.EventLog
-import app.adzero.data.FirewallProfile
-import app.adzero.data.PrivacyStats
 import app.adzero.data.FilterRepository
+import app.adzero.data.FirewallProfile
 import app.adzero.data.FirewallRepository
 import app.adzero.data.FlowEvent
 import app.adzero.data.FlowLog
 import app.adzero.data.InstalledApps
-import app.adzero.data.SettingsRepository
-import app.adzero.data.AdActivity
-import app.adzero.data.AllowanceRepository
+import app.adzero.data.PrivacyStats
 import app.adzero.data.RewardAppSettings
+import app.adzero.data.SettingsRepository
 import app.adzero.engine.DnsEngine
 import app.adzero.engine.DohUpstream
+import app.adzero.engine.Filter
 import app.adzero.engine.FirewallPolicy
 import app.adzero.engine.TunnelProcessor
 import app.adzero.firewall.FirewallSession
-import android.os.PowerManager
-import java.net.InetAddress
 import dagger.hilt.android.AndroidEntryPoint
+import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -48,15 +49,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -171,7 +175,18 @@ class AdZeroVpnService : VpnService() {
     }
 
     /** Runs until cancelled or broken. Returns false if Android refuses the tunnel for lack of consent. */
-    private suspend fun runTunnel(): Boolean {
+    private suspend fun runTunnel(): Boolean = coroutineScope {
+        // One collection of the filter per tunnel: its first value builds the engine, later ones replace it.
+        // Before M5 the engine took `first()` and a second collector compiled every list again (spike S-F).
+        val filterUpdates = filters.filter.conflate().produceIn(this)
+        try {
+            runTunnel(filterUpdates)
+        } finally {
+            filterUpdates.cancel()
+        }
+    }
+
+    private suspend fun runTunnel(filterUpdates: ReceiveChannel<Filter>): Boolean {
         val firewallOn = settings.settings.first().firewallEnabled
         // Lockdown blocks whatever the tunnel does not carry, so M1's DNS-only routes would cut every app
         // off. Under lockdown the full tunnel runs, and with the firewall off it allows every app.
@@ -187,7 +202,7 @@ class AdZeroVpnService : VpnService() {
         val sockets = ProtectedSocketFactory(this)
         // Everything is loaded before the tunnel opens, so no lookup slips through unfiltered.
         val upstream = AtomicReference(DohUpstream(provider.first(), sockets))
-        val engine = DnsEngine(upstream.get(), filters.filter.first(), SystemClock::elapsedRealtime) {
+        val engine = DnsEngine(upstream.get(), filterUpdates.receive(), SystemClock::elapsedRealtime) {
             protection.count(it)
             events.record(it)
             stats.record(it)
@@ -207,7 +222,7 @@ class AdZeroVpnService : VpnService() {
         try {
             tun.use {
                 coroutineScope {
-                    launch { filters.filter.collect { engine.filter = it } }
+                    launch { for (f in filterUpdates) engine.filter = f }
                     launch { events.writeQueued() }
                     launch { stats.writeQueued() }
                     launch { adActivity.writeQueued() }

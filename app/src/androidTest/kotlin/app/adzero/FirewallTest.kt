@@ -201,8 +201,13 @@ class FirewallTest {
 
     @Test fun turningTheFirewallOffBringsBackM1() {
         firewall.setFirewallEnabled(false)
-        eventually { app.protectionStatus.value.state == ProtectionState.STARTING }
-        eventually { app.protectionStatus.value.state == ProtectionState.ON && app.protectionStatus.value.firewall == null }
+        // Waits for the new DNS-only tunnel (MTU 1500) as Android sees it, not only for AdZero's status, which is ON
+        // as soon as establish() returns. Polling for STARTING missed it once restarts got fast: with the compiled
+        // sets reused, STARTING lasts about 20 ms (spike S-F; the M3 "hang" was this race).
+        eventually {
+            app.protectionStatus.value.state == ProtectionState.ON && app.protectionStatus.value.firewall == null &&
+                shell("dumpsys connectivity").lines().any { "InterfaceName: tun0" in it && "MTU: 1500" in it }
+        }
         // Only DNS goes through the tunnel now: A is online, and ads are still filtered for everyone.
         eventually { probe(A, "--es op tcp --es host 1.1.1.1 --ei port 443").contains(" ok") }
         val ad = probe(A, "--es op resolve --es host ad.doubleclick.net")

@@ -13,6 +13,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -55,8 +58,21 @@ class FilterRepository @Inject constructor(
     val blocklists: Flow<List<Blocklist>> = listDao.all()
 
     /**
-     * Emits a new filter whenever a rule, the active profile or an enabled list changes. Lists are compiled again
-     * only when the enabled lists change; a profile switch reuses the compiled sets.
+     * The compiled set of each category, keyed by its lists' (id, updatedAt). Shared by every collector of [filter]
+     * (the service, and the privacy and reward screens while shown), so a set is compiled once per change of its
+     * category, not once per collector or per tunnel start (M5 LP, spike S-F).
+     * ponytail: strong references for the life of the process; the service holds the same sets while it runs.
+     */
+    private class Compiled(val key: List<Pair<Long, Long>>, val set: DomainSet)
+    private val compiled = HashMap<Category, Compiled>()
+    private val compileLock = Mutex()
+
+    /** Number of category compiles since start. For tests. */
+    internal val compiles = AtomicInteger()
+
+    /**
+     * Emits a new filter whenever a rule, the active profile or an enabled list changes. Only the categories whose
+     * enabled lists changed are compiled again; a profile switch or rule change reuses the compiled sets.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val filter: Flow<Filter> = combine(
@@ -65,8 +81,18 @@ class FilterRepository @Inject constructor(
         blocklists.map { all -> all.filter(Blocklist::enabled).map { Triple(it.id, it.updatedAt, it.category) } }
             .distinctUntilChanged()
             .mapLatest { lists ->
-                lists.groupBy({ it.third }, { it.first }).mapValues { (category, ids) ->
-                    compile(ids).also { Log.i("AdZero", "Compiled $category: ${it.size} domains from ${ids.size} lists") }
+                compileLock.withLock {
+                    val byCategory = lists.groupBy({ it.third }, { it.first to it.second })
+                    compiled.keys.retainAll(byCategory.keys)
+                    byCategory.mapValues { (category, lists) ->
+                        val key = lists.sortedBy { it.first }
+                        compiled[category]?.takeIf { it.key == key }?.set
+                            ?: compile(key.map { it.first }).also {
+                                compiled[category] = Compiled(key, it)
+                                compiles.incrementAndGet()
+                                Log.i("AdZero", "Compiled $category: ${it.size} domains from ${key.size} lists")
+                            }
+                    }
                 }
             },
         ::Filter,
