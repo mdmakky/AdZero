@@ -92,7 +92,7 @@ class StatDaoTest {
         dao.addAndTrim(listOf(stat(1, "a", 1)), false, 0, 50_000)
         db.rules().put(Rule("kept.example", true))
 
-        EventLog(db.events(), SettingsRepository(androidx.datastore.preferences.core.PreferenceDataStoreFactory.create {
+        EventLog(db.events(), db.reward(), SettingsRepository(androidx.datastore.preferences.core.PreferenceDataStoreFactory.create {
             java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "clear-${System.nanoTime()}.preferences_pb")
         })).clear()
 

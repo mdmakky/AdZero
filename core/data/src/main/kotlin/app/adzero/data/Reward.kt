@@ -8,6 +8,7 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import androidx.room.Upsert
 import app.adzero.engine.AdFinding
 import app.adzero.engine.Confidence
@@ -61,8 +62,28 @@ interface RewardDao {
     @Insert
     suspend fun insertSession(session: AdSession): Long
 
+    /** The number of rows changed: 0 when "Clear" or the retention removed the session meanwhile. */
+    @Update
+    suspend fun updateSession(session: AdSession): Int
+
     @Upsert
     suspend fun upsertDomains(domains: List<AdSessionDomain>)
+
+    /**
+     * Writes each session with its domains (absolute counts): an [AdSession.id] of 0, or one no longer stored,
+     * is inserted. Then drops sessions started before [before] and the oldest beyond [keep]. Returns the row ids.
+     */
+    @Transaction
+    suspend fun writeAndTrim(sessions: List<Pair<AdSession, List<AdSessionDomain>>>, before: Long, keep: Int): List<Long> {
+        val ids = sessions.map { (session, domains) ->
+            val id = if (session.id != 0L && updateSession(session) == 1) session.id else insertSession(session.copy(id = 0))
+            upsertDomains(domains.map { it.copy(sessionId = id) })
+            id
+        }
+        trimAge(before)
+        trimRows(keep)
+        return ids
+    }
 
     @Query("SELECT * FROM ad_session WHERE startedAt >= :from ORDER BY startedAt DESC")
     fun sessions(from: Long): Flow<List<AdSession>>

@@ -1,5 +1,8 @@
 package app.adzero.data
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -16,6 +19,12 @@ internal class FakeRewardDao : RewardDao {
         val id = nextId++
         sessions.value += session.copy(id = id)
         return id
+    }
+
+    override suspend fun updateSession(session: AdSession): Int {
+        if (sessions.value.none { it.id == session.id }) return 0
+        sessions.value = sessions.value.map { if (it.id == session.id) session else it }
+        return 1
     }
 
     override suspend fun upsertDomains(domains: List<AdSessionDomain>) {
@@ -65,3 +74,10 @@ internal class FakeRewardDao : RewardDao {
 
     override suspend fun app(packageName: String): RewardApp? = appRows.value.find { it.packageName == packageName }
 }
+
+/** Settings without a file, so tests can run on virtual time. */
+internal fun memorySettings() = SettingsRepository(object : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+    override val data: Flow<Preferences> = state
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = transform(state.value).also { state.value = it }
+})
