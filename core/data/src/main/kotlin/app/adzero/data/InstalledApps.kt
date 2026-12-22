@@ -30,7 +30,7 @@ class InstalledApps internal constructor(
     private val scope: CoroutineScope,
 ) {
     @Inject constructor(@ApplicationContext context: Context) : this(
-        { query(context.packageManager) },
+        { query(context.packageManager, own = context.packageName) },
         // One thread, so overlapping refreshes finish in order and the newest list wins.
         CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1)),
     )
@@ -50,14 +50,15 @@ class InstalledApps internal constructor(
     }
 
     private companion object {
-        fun query(pm: PackageManager): List<InstalledPackage> {
+        fun query(pm: PackageManager, own: String): List<InstalledPackage> {
             val apps = if (Build.VERSION.SDK_INT >= 33) {
                 pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
             } else {
                 @Suppress("DEPRECATION")
                 pm.getInstalledApplications(0)
             }
-            return apps.map {
+            // AdZero itself is left out: its own connections are protected and never pass the firewall.
+            return apps.filter { it.packageName != own }.map {
                 InstalledPackage(it.packageName, it.uid, it.loadLabel(pm).toString(), it.flags and ApplicationInfo.FLAG_SYSTEM != 0)
             }
         }

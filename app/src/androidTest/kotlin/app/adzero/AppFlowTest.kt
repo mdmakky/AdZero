@@ -60,10 +60,10 @@ class AppFlowTest {
     }
 
     /**
-     * The firewall screens against the real repositories: AdZero's own app (always visible to itself) gets a
+     * The firewall screens against the real repositories: probe B (testing/probe, installed before the tests) gets a
      * Wi-Fi-only rule, and the firewall mode is switched on and back off. Everything is restored, so later
      * tests still run M1's DNS-only tunnel.
-     * ponytail: "block probe A, A is refused" (plan U4) needs the engine in the service (I1) and the probe app (I4a).
+     * Blocking itself is proven in FirewallTest.
      */
     @Test fun openFirewallEditARuleAndSwitchTheMode() {
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -74,14 +74,14 @@ class AppFlowTest {
             }
             tap("App firewall · Experimental")
             waitForText("Firewall is off", substring = true)
-            compose.onNode(hasSetTextAction()).performTextInput("app.adzero")
-            tap("AdZero")
+            compose.onNode(hasSetTextAction()).performTextInput("app.adzero.probe.b")
+            tap("AdZero probe")
             waitForText("Network access")
             tap("Mobile data")
             waitForText("Mobile data is already blocked")
             compose.onNodeWithContentDescription("Back").performClick()
             waitForText("Wi-Fi only")
-            tap("AdZero")
+            tap("AdZero probe")
             tap("Use the default for apps without a rule")
             waitForText("Follows the default", substring = true)
             compose.onNodeWithContentDescription("Back").performClick()

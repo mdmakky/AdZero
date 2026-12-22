@@ -69,3 +69,8 @@ dependencies {
     androidTestImplementation(libs.androidx.runner)
     debugImplementation(libs.compose.ui.test.manifest)
 }
+
+// The firewall device tests drive two probe apps with their own UIDs (testing/probe), so install them first.
+tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+    dependsOn(":testing:probe:installADebug", ":testing:probe:installBDebug")
+}
