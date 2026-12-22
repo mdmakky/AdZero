@@ -76,6 +76,7 @@
     <string name="privacy_domain_apps">Apps that looked it up</string>
     <string name="privacy_verdict_allowed">Allowed: no list you enabled contains it</string>
     <string name="privacy_verdict_allowed_rule">Allowed by your rule</string>
+    <string name="privacy_ad_activity">Ad activity</string>
     <string name="privacy_verdict_allowed_allowance">Allowed while ads are allowed</string>
     <string name="privacy_verdict_blocked_rule">Blocked by your rule</string>
     <string name="privacy_verdict_blocked_alias">Blocked: it is an alias of a listed name</string>

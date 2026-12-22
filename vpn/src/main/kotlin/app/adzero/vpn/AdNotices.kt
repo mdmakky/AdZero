@@ -54,7 +54,7 @@ internal class NoticeGate(private val clock: () -> Long) {
     }
 }
 
-internal class AdNotices(private val context: Context) {
+class AdNotices internal constructor(private val context: Context) {
     fun show(s: AdSession, label: String) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
@@ -65,7 +65,7 @@ internal class AdNotices(private val context: Context) {
         val allow = Intent(context, AllowAdsReceiver::class.java).putExtra(EXTRA_PACKAGE, pkg).putExtra(EXTRA_NOTIFICATION, id)
         val details = context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.putExtra(EXTRA_ROUTE, "reward/session/${s.id}")
-            ?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            ?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_protection)

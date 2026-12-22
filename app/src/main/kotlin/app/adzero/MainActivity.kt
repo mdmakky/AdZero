@@ -58,6 +58,12 @@ import app.adzero.vpn.Fix
 import app.adzero.vpn.ProtectionState
 import android.net.Uri
 import app.adzero.feature.home.HomeScreen
+import app.adzero.feature.reward.RewardAppScreen
+import app.adzero.feature.reward.RewardHowScreen
+import app.adzero.feature.reward.RewardLabScreen
+import app.adzero.feature.reward.RewardScreen
+import app.adzero.feature.reward.RewardSessionScreen
+import app.adzero.vpn.AdNotices
 import app.adzero.feature.onboarding.OnboardingScreen
 import app.adzero.feature.settings.SettingsScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -66,8 +72,19 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
 
+    /** A screen the "Ads blocked" notification asked for; only reward sessions are accepted from an intent. */
+    private val pendingRoute = mutableStateOf<String?>(null)
+
+    private fun routeOf(intent: Intent?) = intent?.getStringExtra(AdNotices.EXTRA_ROUTE)?.takeIf { SESSION_ROUTE.matches(it) }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pendingRoute.value = routeOf(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) pendingRoute.value = routeOf(intent)
         enableEdgeToEdge()
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -121,6 +138,13 @@ class MainActivity : ComponentActivity() {
             }
             composable(PRIVACY_APP, listOf(uid)) { AppPrivacy(it.arguments!!.getInt("uid"), settings, onOpen = ::open, onBack = pop) }
             composable(PRIVACY_CHECKS) { Checks(onOpen = ::open, onBack = pop) }
+            composable(REWARD) { Reward(settings, onOpen = ::open, onBack = back) }
+            composable(REWARD_HOW) { RewardHowScreen(onBack = pop) }
+            composable(REWARD_LAB) { RewardLab(settings, onOpen = ::open, onBack = pop) }
+            composable(REWARD_APP, listOf(uid)) { RewardApp(it.arguments!!.getInt("uid"), settings, onOpen = ::open, onBack = pop) }
+            composable(REWARD_SESSION, listOf(navArgument("id") { type = NavType.LongType })) {
+                RewardSession(it.arguments!!.getLong("id"), onBack = pop)
+            }
             composable(PROFILES) { Profiles(onOpen = ::open, onBack = pop) }
             composable(PROFILE, listOf(id)) { ProfileEditor(it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG), onOpen = ::open, onBack = pop) }
             composable(PROFILE_APPS, listOf(id)) {
@@ -143,6 +167,8 @@ class MainActivity : ComponentActivity() {
         // The profile tile's long press (QS_TILE_PREFERENCES) opens the profile list, after the graph is set.
         val fromTile = intent?.action == TileService.ACTION_QS_TILE_PREFERENCES
         LaunchedEffect(fromTile) { if (fromTile) open(PROFILES) }
+        val route = pendingRoute.value
+        LaunchedEffect(route) { route?.let { open(it); pendingRoute.value = null } }
     }
 
     @Composable
@@ -190,6 +216,7 @@ class MainActivity : ComponentActivity() {
                 ProfileChip(all.orEmpty(), profiles::setActive, onManage = { onOpen(PROFILES) }, snackbar = snackbar)
             },
             onOpenPrivacy = { onOpen(PRIVACY) },
+            onOpenReward = { onOpen(REWARD) },
         )
     }
 
@@ -367,6 +394,106 @@ class MainActivity : ComponentActivity() {
             onRangeChange = { model.range.value = it },
             onOpenDomain = { onOpen("$PRIVACY/domain/${Uri.encode(it)}") },
             onOpenFirewallRule = app?.let { { onOpen("$FIREWALL/app/$uid") } },
+            onOpenAdActivity = app?.let { { onOpen("$REWARD/app/$uid") } },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun Reward(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: RewardViewModel = hiltViewModel()
+        val icons: FirewallViewModel = hiltViewModel()
+        val now by model.now.collectAsStateWithLifecycle()
+        val allowances by model.allowanceRows.collectAsStateWithLifecycle()
+        val sessions by model.recent.collectAsStateWithLifecycle()
+        val packages by model.packages.collectAsStateWithLifecycle()
+        RewardScreen(
+            allowances = allowances,
+            sessions = sessions,
+            activityOn = settings.logActivity,
+            firewallOn = settings.firewallEnabled,
+            now = now,
+            appName = { pkg -> packages.firstOrNull { it.packageName == pkg }?.label },
+            familyName = model::familyName,
+            icon = icons::icon,
+            onAllow = { pkg, minutes -> model.allow(pkg, minutes) },
+            onEndAllowance = { model.revoke(it) },
+            onOpenApp = { onOpen("$REWARD/app/$it") },
+            onOpenHow = { onOpen(REWARD_HOW) },
+            onOpenLab = { onOpen(REWARD_LAB) },
+            onOpenSettings = { onOpen(SETTINGS) },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun RewardApp(uid: Int, settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: RewardViewModel = hiltViewModel()
+        val icons: FirewallViewModel = hiltViewModel()
+        val packages by model.packages.collectAsStateWithLifecycle()
+        // ponytail: apps sharing a UID open as the first package listed, as in AdActivity.
+        val pkg = packages.firstOrNull { it.uid == uid }?.packageName ?: return
+        val now by model.now.collectAsStateWithLifecycle()
+        val allowances by model.allowanceRows.collectAsStateWithLifecycle()
+        val choices by model.appChoices.collectAsStateWithLifecycle()
+        val userBlocks by model.userBlocks.collectAsStateWithLifecycle()
+        val sessions by remember(uid) { model.sessionsOf(uid) }.collectAsStateWithLifecycle(null)
+        RewardAppScreen(
+            packageName = pkg,
+            settings = model.settingsOf(choices, pkg),
+            allowance = allowances?.firstOrNull { it.packageName == pkg },
+            sessions = sessions,
+            userBlocks = userBlocks,
+            firewallOn = settings.firewallEnabled,
+            now = now,
+            appName = { p -> packages.firstOrNull { it.packageName == p }?.label },
+            familyName = model::familyName,
+            icon = icons::icon,
+            onAllow = { model.allow(pkg, it) },
+            onEndAllowance = { model.revoke(pkg) },
+            onMonitorChange = { model.setMonitor(pkg, it) },
+            onNotifyChange = { model.setNotify(pkg, it) },
+            onOpenSession = { onOpen("$REWARD/session/$it") },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun RewardSession(id: Long, onBack: () -> Unit) {
+        val model: RewardViewModel = hiltViewModel()
+        val packages by model.packages.collectAsStateWithLifecycle()
+        val session by remember(id) { model.session(id) }.collectAsStateWithLifecycle(null)
+        val domains by remember(id) { model.domains(id) }.collectAsStateWithLifecycle(null)
+        val filter by model.filter.collectAsStateWithLifecycle()
+        RewardSessionScreen(
+            session = session,
+            domains = domains?.takeIf { filter != null },
+            appName = { p -> packages.firstOrNull { it.packageName == p }?.label },
+            familyName = model::familyName,
+            blockedBy = { d -> filter?.let { model.blockedBy(it, d) } },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun RewardLab(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: RewardViewModel = hiltViewModel()
+        val packages by model.packages.collectAsStateWithLifecycle()
+        val apps by model.labApps.collectAsStateWithLifecycle()
+        val selected by model.labApp.collectAsStateWithLifecycle()
+        val profile by model.profileName.collectAsStateWithLifecycle()
+        val now by model.now.collectAsStateWithLifecycle()
+        val rows by remember(settings.firewallEnabled) { model.labRows(settings.firewallEnabled) }.collectAsStateWithLifecycle(null)
+        RewardLabScreen(
+            apps = apps,
+            selected = selected,
+            profile = profile,
+            rows = rows,
+            now = now,
+            appName = { p -> packages.firstOrNull { it.packageName == p }?.label },
+            familyName = model::familyName,
+            onSelectApp = { model.labApp.value = it },
+            onSwitchProfile = { onOpen(PROFILES) },
             onBack = onBack,
         )
     }
@@ -482,6 +609,12 @@ class MainActivity : ComponentActivity() {
         const val PROFILE = "profiles/{id}"
         const val PROFILE_APPS = "profiles/{id}/apps"
         const val PROFILE_APP = "profiles/{id}/apps/{uid}"
+        const val REWARD = "reward"
+        const val REWARD_HOW = "reward/how"
+        const val REWARD_LAB = "reward/lab"
+        const val REWARD_APP = "reward/app/{uid}"
+        const val REWARD_SESSION = "reward/session/{id}"
+        private val SESSION_ROUTE = Regex("reward/session/[0-9]{1,18}")
 
         val PRESETS = FilterRepository.PRESETS.map { ListPreset(it.name, it.url, it.category, it.source, it.licence) }
     }
