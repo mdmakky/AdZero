@@ -45,6 +45,15 @@ data class Blocklist(
     val updatedAt: Long,
     /** Lists from before M3 are GENERAL, which keeps their behaviour. */
     @ColumnInfo(defaultValue = "GENERAL") val category: Category = Category.GENERAL,
+    /** M5: validators from the last 200 response, for a conditional request. Null when the server sent none. */
+    val etag: String? = null,
+    val lastModified: String? = null,
+    /** M5: SHA-256 of the installed file, so an unchanged download skips the recompile. Null before M5. */
+    val sha256: String? = null,
+    /** M5: wall clock, ms, of the last update attempt, success or not; 0 if never checked. */
+    @ColumnInfo(defaultValue = "0") val checkedAt: Long = 0,
+    /** M5: [ImportError] name of the last failed attempt; null after a success. The old list stays in use. */
+    val lastError: String? = null,
 )
 
 @Dao
@@ -105,6 +114,17 @@ interface BlocklistDao {
     @Query("UPDATE blocklist SET domains = :domains, updatedAt = :at WHERE id = :id")
     suspend fun setContent(id: Long, domains: Int, at: Long)
 
+    /** M5: a new file is in place. One row update, so the filter recompiles once. */
+    @Query(
+        "UPDATE blocklist SET domains = :domains, updatedAt = :at, etag = :etag, lastModified = :lastModified, " +
+            "sha256 = :sha256, checkedAt = :at, lastError = NULL WHERE id = :id",
+    )
+    suspend fun setUpdated(id: Long, domains: Int, at: Long, etag: String?, lastModified: String?, sha256: String?)
+
+    /** M5: an attempt that changed no file (not modified, unchanged, or failed). [updatedAt] stays, so nothing recompiles. */
+    @Query("UPDATE blocklist SET checkedAt = :at, lastError = :error WHERE id = :id")
+    suspend fun setChecked(id: Long, at: Long, error: String?)
+
     @Query("UPDATE blocklist SET enabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: Long, enabled: Boolean)
 
@@ -116,13 +136,14 @@ interface BlocklistDao {
     entities = [
         Event::class, Rule::class, Blocklist::class, FirewallProfile::class, AppRule::class, FlowEvent::class,
         ProfileRule::class, DomainStat::class, AdSession::class, AdSessionDomain::class, AdAllowance::class,
-        RewardApp::class,
+        RewardApp::class, ProfileSchedule::class,
     ],
-    version = 4,
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = SeedDefaultProfile::class),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 abstract class AdZeroDatabase : RoomDatabase() {
@@ -134,6 +155,7 @@ abstract class AdZeroDatabase : RoomDatabase() {
     abstract fun profiles(): ProfileDao
     abstract fun stats(): StatDao
     abstract fun reward(): RewardDao
+    abstract fun schedules(): ScheduleDao
 }
 
 /** Registers the list bundled in assets, so protection works before anything is downloaded. */

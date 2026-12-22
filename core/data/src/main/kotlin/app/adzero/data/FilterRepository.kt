@@ -105,6 +105,16 @@ class FilterRepository @Inject constructor(
         listDao.setContent(id, count, System.currentTimeMillis())
     }
 
+    /**
+     * M5 shared contract for lane LU: puts a validated [staged] file (in this repository's list directory) in place
+     * of list [id] and records its validators, in one row update. On failure the staged file is deleted and the
+     * current list stays in use.
+     */
+    internal suspend fun replaceContent(id: Long, staged: File, count: Int, etag: String?, lastModified: String?, sha256: String?) {
+        install(staged, id)
+        listDao.setUpdated(id, count, System.currentTimeMillis(), etag, lastModified, sha256)
+    }
+
     private suspend fun add(name: String, url: String?, category: Category, fetch: suspend () -> Pair<File, Int>) {
         val (file, count) = fetch()
         // Inserted disabled, so the list is never compiled before its file is in place.

@@ -27,7 +27,19 @@ data class Settings(
     val blockUnknownTraffic: Boolean = false,
     /** A stored ID with no profile row falls back to profile 1 in FirewallRepository. */
     val activeProfileId: Long = FirewallProfile.DEFAULT_ID,
-)
+    /** M5 (D3): off until the user turns it on; then lists are checked every [updateIntervalHours]. */
+    val autoUpdate: Boolean = false,
+    val updateIntervalHours: Long = DEFAULT_UPDATE_INTERVAL_HOURS,
+    /** M5: automatic checks only on an unmetered network (Wi-Fi). */
+    val updateUnmeteredOnly: Boolean = true,
+    /** M5 (D6): wall clock, ms; a manual profile choice holds until then (the next schedule boundary). 0: no hold. */
+    val manualProfileUntil: Long = 0,
+) {
+    companion object {
+        /** Weekly (D3). */
+        const val DEFAULT_UPDATE_INTERVAL_HOURS = 24L * 7
+    }
+}
 
 @Singleton
 class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
@@ -42,6 +54,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             firewallEnabled = prefs[FIREWALL_ENABLED] ?: false,
             blockUnknownTraffic = prefs[BLOCK_UNKNOWN_TRAFFIC] ?: false,
             activeProfileId = prefs[ACTIVE_PROFILE_ID] ?: FirewallProfile.DEFAULT_ID,
+            autoUpdate = prefs[AUTO_UPDATE] ?: false,
+            updateIntervalHours = prefs[UPDATE_INTERVAL_HOURS] ?: Settings.DEFAULT_UPDATE_INTERVAL_HOURS,
+            updateUnmeteredOnly = prefs[UPDATE_UNMETERED_ONLY] ?: true,
+            manualProfileUntil = prefs[MANUAL_PROFILE_UNTIL] ?: 0,
         )
     }
 
@@ -77,6 +93,22 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[ACTIVE_PROFILE_ID] = id }
     }
 
+    suspend fun setAutoUpdate(enabled: Boolean) {
+        store.edit { it[AUTO_UPDATE] = enabled }
+    }
+
+    suspend fun setUpdateIntervalHours(hours: Long) {
+        store.edit { it[UPDATE_INTERVAL_HOURS] = hours }
+    }
+
+    suspend fun setUpdateUnmeteredOnly(unmeteredOnly: Boolean) {
+        store.edit { it[UPDATE_UNMETERED_ONLY] = unmeteredOnly }
+    }
+
+    suspend fun setManualProfileUntil(until: Long) {
+        store.edit { it[MANUAL_PROFILE_UNTIL] = until }
+    }
+
     internal companion object {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -86,5 +118,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val FIREWALL_ENABLED = booleanPreferencesKey("firewall_enabled")
         val BLOCK_UNKNOWN_TRAFFIC = booleanPreferencesKey("block_unknown_traffic")
         val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
+        val AUTO_UPDATE = booleanPreferencesKey("auto_update")
+        val UPDATE_INTERVAL_HOURS = longPreferencesKey("update_interval_hours")
+        val UPDATE_UNMETERED_ONLY = booleanPreferencesKey("update_unmetered_only")
+        val MANUAL_PROFILE_UNTIL = longPreferencesKey("manual_profile_until")
     }
 }
