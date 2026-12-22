@@ -17,12 +17,39 @@ android {
         applicationId = "app.adzero"
         minSdk = AndroidVersions.MIN
         targetSdk = AndroidVersions.TARGET
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 5000
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // libadzfwd (:firewall) is built for these two only. Without this filter, libraries from
+        // dependencies would add armeabi-v7a and x86 folders and a 32-bit phone could install an app
+        // that cannot load its firewall engine.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+    }
+    // Release signing comes from the environment only (docs/m5/release-guide.md). The key and its
+    // passwords never enter the repository. Without ADZERO_KEYSTORE the release stays unsigned, as
+    // testing/bench.sh and testing/dns-latency.sh expect; with it, every other variable is required.
+    val releaseKeystore = providers.environmentVariable("ADZERO_KEYSTORE").orNull
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.environmentVariable("ADZERO_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("ADZERO_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("ADZERO_KEY_PASSWORD").get()
+            }
+        }
+    }
+    // No dependency list encrypted with Google's key in the APK signing block or the bundle:
+    // F-Droid rejects it, and it is not needed outside Google Play.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

@@ -1,0 +1,42 @@
+AdZero
+Copyright (C) 2026 The AdZero authors
+
+AdZero is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version (SPDX-License-Identifier: GPL-3.0-or-later). See LICENSE.
+
+AdZero is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Third-party content bundled in the source and the APK
+-----------------------------------------------------
+
+lwIP 2.2.1 (native forwarding engine, :firewall)
+  BSD-3-Clause. Copyright (c) 2001, 2002 Swedish Institute of Computer Science.
+  firewall/src/main/cpp/third_party/lwip/COPYING; local patches in
+  firewall/src/main/cpp/third_party/PATCHES.md.
+
+StevenBlack/hosts (default blocklist, core/data/src/main/assets/stevenblack_hosts.txt)
+  MIT. Copyright (c) 2026 Steven Black. docs/licenses/StevenBlack-hosts-MIT.txt.
+
+Hanken Grotesk (typeface, core/design/src/main/res/font/hanken_grotesk.ttf)
+  SIL Open Font License 1.1. Copyright 2021 The Hanken Grotesk Project Authors.
+  docs/licenses/HankenGrotesk-OFL.txt.
+
+Library dependencies (downloaded at build time, not in this repository)
+  AndroidX, Jetpack Compose, Room, DataStore, Dagger/Hilt, Kotlin standard
+  library and kotlinx.coroutines, OkHttp and Okio: Apache-2.0. The APK carries
+  their licence files under META-INF/.
+
+Referenced, not bundled
+-----------------------
+
+HaGeZi DNS blocklists (https://github.com/hagezi/dns-blocklists), GPL-3.0:
+  offered as presets by URL; the user's phone downloads them, they are not in
+  the source or the APK.
+
+Ad network catalog (engine/src/main/kotlin/app/adzero/engine/AdNetworks.kt):
+  host names written by hand from vendor documentation and public catalogues,
+  with each source linked in the file (among them AdGuard Filters, GPL-3.0).

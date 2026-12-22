@@ -1,0 +1,7 @@
+First public release (0.5.0).
+- DNS blocking of ads, trackers and malware with encrypted DNS (Cloudflare or Quad9).
+- Blocklist categories, your own domain rules and a bounded on-device activity log.
+- Per-app firewall for Wi-Fi and mobile data.
+- Profiles with a Quick Settings tile; privacy diagnostics.
+- Ads and rewards: see which ad network was blocked for an app and allow its ads for a few minutes.
+64-bit devices only.
