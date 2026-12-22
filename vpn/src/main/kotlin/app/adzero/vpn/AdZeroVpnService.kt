@@ -45,9 +45,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -74,6 +76,8 @@ class AdZeroVpnService : VpnService() {
     private var session: Job? = null
     private var stopping: Job? = null
     private var lastStartId = 0
+    /** Lockdown as last read from a running tunnel: Android answers false until one is established. */
+    @Volatile private var lockdownSeen = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
@@ -159,8 +163,16 @@ class AdZeroVpnService : VpnService() {
     /** Runs until cancelled or broken. Returns false if Android refuses the tunnel for lack of consent. */
     private suspend fun runTunnel(): Boolean {
         val firewallOn = settings.settings.first().firewallEnabled
+        // Lockdown blocks whatever the tunnel does not carry, so M1's DNS-only routes would cut every app
+        // off. Under lockdown the full tunnel runs, and with the firewall off it allows every app.
+        // The first tunnel after lockdown is turned on is DNS-only and gets rebuilt within moments.
+        val lockdown = lockdownSeen
         // The firewall's rules are loaded before the tunnel opens, so no flow is decided without them.
-        val firstPolicy = if (firewallOn) firewall.policy.first() else null
+        val firstPolicy = when {
+            firewallOn -> firewall.policy.first()
+            lockdown -> FirewallPolicy.OPEN
+            else -> null
+        }
         val provider = settings.settings.map { it.dnsProvider }.distinctUntilChanged()
         val sockets = ProtectedSocketFactory(this)
         // Everything is loaded before the tunnel opens, so no lookup slips through unfiltered.
@@ -176,7 +188,7 @@ class AdZeroVpnService : VpnService() {
             override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) =
                 protection.setPrivateDns(link.privateDnsServerName)
         }
-        val tun = establish(full = firewallOn) ?: return false
+        val tun = establish(full = firstPolicy != null) ?: return false
         try {
             tun.use {
                 coroutineScope {
@@ -199,6 +211,13 @@ class AdZeroVpnService : VpnService() {
                         settings.settings.map { it.firewallEnabled }.distinctUntilChanged().drop(1).first()
                         throw ModeChanged()
                     }
+                    // ponytail: polled, as Android gives no callback or start command when lockdown changes
+                    // (seen on Android 15). Use a VPN-network callback if the 5 s delay ever matters.
+                    if (!firewallOn) launch {
+                        while (isLockdownEnabled == lockdown) delay(5_000)
+                        lockdownSeen = !lockdown
+                        throw ModeChanged()
+                    }
                     val write: (ByteArray) -> Unit = { packet ->
                         try {
                             Os.write(tun.fileDescriptor, packet, 0, packet.size)
@@ -209,7 +228,13 @@ class AdZeroVpnService : VpnService() {
                     // Queries are children of this scope, so all of them finish before the descriptor closes.
                     val processor = TunnelProcessor(this, engine, SystemClock::elapsedRealtime, write)
                     protection.set(ProtectionState.ON)
-                    if (firstPolicy != null) runFirewall(tun, processor, write, firstPolicy) else pumpPackets(tun, processor)
+                    lockdownSeen = isLockdownEnabled
+                    protection.setAlwaysOn(isAlwaysOn, lockdownSeen)
+                    when {
+                        firewallOn -> runFirewall(tun, processor, write, firewall.policy, firstPolicy!!)
+                        lockdown -> runFirewall(tun, processor, write, emptyFlow(), firstPolicy!!)
+                        else -> pumpPackets(tun, processor)
+                    }
                 }
             }
         } finally {
@@ -224,9 +249,10 @@ class AdZeroVpnService : VpnService() {
         tun: ParcelFileDescriptor,
         processor: TunnelProcessor,
         write: (ByteArray) -> Unit,
+        rules: Flow<FirewallPolicy>,
         firstPolicy: FirewallPolicy,
     ) {
-        val policy = firewall.policy.stateIn(this, SharingStarted.Eagerly, firstPolicy)
+        val policy = rules.stateIn(this, SharingStarted.Eagerly, firstPolicy)
         val interactive = screenOn(this@AdZeroVpnService)
             .stateIn(this, SharingStarted.Eagerly, getSystemService(PowerManager::class.java).isInteractive)
         launch { packageChanges(this@AdZeroVpnService).collect { apps.refresh() } }

@@ -91,8 +91,15 @@ fun FirewallDefaultsScreen(
         SectionTitle(stringResource(R.string.firewall_section_keep_on))
         Body(stringResource(R.string.firewall_keep_on_body))
         Body(stringResource(R.string.firewall_keep_on_steps), Modifier.padding(top = Space.s))
-        // ponytail: the "Always-on ✓ · Block connections ✗" line needs the running service to report
-        // isAlwaysOn/isLockdownEnabled in ProtectionStatus; until then it is hidden, never guessed.
+        // Only the running service can read these, so the line is hidden rather than guessed while it is off.
+        if (status.alwaysOn != null && status.lockdown != null) {
+            val on = stringResource(R.string.firewall_setting_on)
+            val off = stringResource(R.string.firewall_setting_off)
+            Body(
+                stringResource(R.string.firewall_keep_on_status, if (status.alwaysOn == true) on else off, if (status.lockdown == true) on else off),
+                Modifier.padding(top = Space.s),
+            )
+        }
         TextButton(onOpenVpnSettings, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.firewall_open_vpn_settings)) }
         Body(stringResource(R.string.firewall_keep_on_note))
 

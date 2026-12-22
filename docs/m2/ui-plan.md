@@ -142,7 +142,7 @@ With both on, nothing connects while AdZero is off, including AdZero's own updat
 
 - The status comes from `VpnService.isAlwaysOn()` and `isLockdownEnabled()` (API 29), which only the running service can read ([VpnService](https://developer.android.com/reference/android/net/VpnService#isLockdownEnabled())). When protection is off, the status line is hidden rather than guessed.
 - The deep link is [`Settings.ACTION_VPN_SETTINGS`](https://developer.android.com/reference/android/provider/Settings#ACTION_VPN_SETTINGS). Apps cannot turn either setting on themselves.
-- Prerequisite: M2 must remove `SUPPORTS_ALWAYS_ON=false` from the `:vpn` manifest. The spike showed that a full tunnel works under lockdown. That is an integration task, and the `ARCHITECTURE.md` note says to revisit it in M2.
+- Prerequisite, done in I5: `SUPPORTS_ALWAYS_ON=false` is removed from the `:vpn` manifest, and the service runs the full tunnel under lockdown even with the firewall off (see `ARCHITECTURE.md`).
 
 ## Honest limitation copy (shown in an "About the firewall" sheet, and inline where relevant)
 

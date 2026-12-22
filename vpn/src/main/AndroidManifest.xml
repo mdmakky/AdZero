@@ -30,13 +30,6 @@
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
-            <!--
-              Always-on brings "Block connections without VPN", which cuts off everything a DNS-only
-              tunnel does not carry. RestoreReceiver and WatchdogJob restart protection instead.
-            -->
-            <meta-data
-                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
-                android:value="false" />
         </service>
         <service
             android:name=".WatchdogJob"

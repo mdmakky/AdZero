@@ -50,7 +50,7 @@ app -> Android resolver -> TUN (virtual DNS address)
 - **TCP 53:** a minimal TCP endpoint that serves only the virtual address, with a connection limit and idle timeout.
 - **Any other port on the virtual address:** actively refused (TCP RST or ICMP unreachable). Port 853 matters: Android's automatic Private DNS probes it and must fail fast. **[verified M1]**
 - **Traffic outside the two routes** falls through to the underlying network. **[verified M1]**
-- **"Block connections without VPN" is incompatible with a DNS-only tunnel.** It cuts off all traffic the tunnel does not carry. **[verified M1]** AdZero therefore declares `SUPPORTS_ALWAYS_ON=false`, which disables both always-on switches. Revisit if M2 adds a full tunnel.
+- **"Block connections without VPN" is incompatible with a DNS-only tunnel.** It cuts off all traffic the tunnel does not carry. **[verified M1]** M1 declared `SUPPORTS_ALWAYS_ON=false` for that reason. M2 removes it: under lockdown the service always runs the full tunnel, and with the firewall off that tunnel allows every app. `VpnService.isLockdownEnabled()` answers false until a tunnel is established, so the first tunnel after lockdown is turned on is DNS-only and is rebuilt within 5 s (the service polls, because Android sends no event). **[verified M2, Android 15 emulator]**
 - **A Private DNS hostname** makes Android send lookups to that host through the tunnel, where they fail. **[verified M1]** The home screen says so.
 
 ### Verdicts

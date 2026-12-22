@@ -84,6 +84,9 @@
     <string name="firewall_keep_on_body">If AdZero stops, another VPN starts, or Android ends it, blocked apps get their connection back. To prevent that, turn on both settings in Android’s VPN settings:</string>
     <string name="firewall_keep_on_steps">• Always-on VPN\n• Block connections without VPN</string>
     <string name="firewall_open_vpn_settings">Open VPN settings</string>
+    <string name="firewall_keep_on_status">Now: Always-on VPN %1$s · Block connections without VPN %2$s</string>
+    <string name="firewall_setting_on">on</string>
+    <string name="firewall_setting_off">off</string>
     <string name="firewall_keep_on_note">With both on, nothing connects while AdZero is off, including AdZero’s own updates.</string>
 
     <string name="firewall_limit_one_vpn">Android runs one VPN at a time. Starting another VPN turns AdZero, and the firewall, off.</string>
