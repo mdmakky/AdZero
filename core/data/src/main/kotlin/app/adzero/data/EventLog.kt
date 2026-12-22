@@ -33,7 +33,8 @@ class EventLog @Inject constructor(private val dao: EventDao, private val settin
         }
     }
 
-    suspend fun clear() = dao.clear()
+    /** Clears every activity table: lookups, connections and [PrivacyStats]. */
+    suspend fun clear() = dao.clearActivity()
 
     companion object {
         const val MAX_ROWS = 5_000

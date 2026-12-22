@@ -66,6 +66,20 @@ interface EventDao {
 
     @Query("DELETE FROM event")
     suspend fun clear()
+
+    @Query("DELETE FROM flow_event")
+    suspend fun clearFlows()
+
+    @Query("DELETE FROM domain_stat")
+    suspend fun clearStats()
+
+    /** "Clear activity": the lookup log, the connection log and the statistics (decision D2). */
+    @Transaction
+    suspend fun clearActivity() {
+        clear()
+        clearFlows()
+        clearStats()
+    }
 }
 
 @Dao
@@ -116,6 +130,7 @@ abstract class AdZeroDatabase : RoomDatabase() {
     abstract fun firewall(): FirewallDao
     abstract fun flowEvents(): FlowEventDao
     abstract fun profiles(): ProfileDao
+    abstract fun stats(): StatDao
 }
 
 /** Registers the list bundled in assets, so protection works before anything is downloaded. */
