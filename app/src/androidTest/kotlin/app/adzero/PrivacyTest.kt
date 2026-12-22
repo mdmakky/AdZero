@@ -96,11 +96,13 @@ class PrivacyTest {
         val name = "x.$zone"
         assertTrue(probe(B, "--es op resolve --es host $name").contains("addrs=0.0.0.0"))
         eventually(describe = { rows(name).toString() }) { rows(name).isNotEmpty() }
-        // Blocked by AdZero itself, so the UID may be "not recorded" (spike S1); the category may not be missing.
-        val (category, blocked, uid) = rows(name).single()
-        assertEquals("TRACKERS", category)
-        assertEquals(1, blocked)
-        assertTrue("uid $uid", uid == uidB || uid == DomainStat.NO_UID)
+        // Blocked by AdZero itself, so the UID may be "not recorded" (spike S1), and the A and AAAA lookups can land
+        // in two rows (probe B and not recorded). The category may never be missing.
+        for ((category, blocked, uid) in rows(name)) {
+            assertEquals("TRACKERS", category)
+            assertEquals(1, blocked)
+            assertTrue("uid $uid", uid == uidB || uid == DomainStat.NO_UID)
+        }
     }
 
     @Test fun dashboardNumbersEqualTheStoredRows() {
