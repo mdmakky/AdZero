@@ -19,7 +19,11 @@ if(ANDROID)
     set_source_files_properties(jni.c PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
     add_library(adzfwd SHARED ${ADZ_SRCS} jni.c ${LWIP_SRCS})
     target_include_directories(adzfwd PRIVATE ${ADZ_INCLUDES})
-    target_compile_options(adzfwd PRIVATE -O2)
+    # Reproducible builds (docs/m5/lane-lr.md): lwIP's asserts embed __FILE__, and the debug info and
+    # build ID would otherwise carry the checkout's absolute path.
+    target_compile_options(adzfwd PRIVATE -O2
+        "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=."
+        "-ffile-prefix-map=${CMAKE_BINARY_DIR}=build")
     target_link_libraries(adzfwd android log)
 endif()
 
