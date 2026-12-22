@@ -7,7 +7,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(LWIP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lwip/src)
 # Disabled modules (DHCP, PPP, ...) compile to nothing under port/lwipopts.h.
 file(GLOB LWIP_SRCS ${LWIP_DIR}/core/*.c ${LWIP_DIR}/core/ipv4/*.c ${LWIP_DIR}/core/ipv6/*.c)
-set(ADZ_SRCS engine.c)
+set(ADZ_SRCS engine.c tcp.c udp.c ip.c)
 set(ADZ_INCLUDES ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/port ${LWIP_DIR}/include)
 
 # -Werror applies to AdZero's own files only, never to lwIP.

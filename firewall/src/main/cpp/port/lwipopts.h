@@ -48,6 +48,7 @@
 #define IP_REASS_MAX_PBUFS 64
 #define IP_REASS_MAXAGE 5
 #define IPV6_REASS_MAXAGE 5
+#define IPV6_FRAG_COPYHEADER 1 /* 64-bit pointers do not fit in the Fragment header lwIP reuses */
 
 /* The tun is local and the kernel's checksums are valid: generate, do not verify. */
 #define CHECKSUM_CHECK_IP 0

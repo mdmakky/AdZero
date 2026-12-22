@@ -8,4 +8,6 @@
 #define LWIP_PLATFORM_ASSERT(x) do { fprintf(stderr, "lwip assert: %s (%s:%d)\n", x, __FILE__, __LINE__); abort(); } while (0)
 #define LWIP_RAND() ((u32_t)arc4random())
 #define LWIP_TIMEVAL_PRIVATE 0
+/* Our files include the system's htons and friends; lwIP uses its lwip_htons internally. */
+#define LWIP_DONT_PROVIDE_BYTEORDER_FUNCTIONS 1
 #endif
