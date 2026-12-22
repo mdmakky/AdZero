@@ -66,18 +66,24 @@ class FirewallRepository @Inject constructor(
     /** A new snapshot whenever rules, the profile, installed apps or firewall settings change; [FirewallPolicy.OPEN] while the firewall is off. */
     val policy: Flow<FirewallPolicy> = combine(groups, activeProfile, settings.settings, ::policyOf).flowOn(Dispatchers.Default)
 
-    /** Writes [mask] to every package of [uid]'s group; 0 clears the rule. No-op for a UID with no visible package. */
+    /**
+     * Writes [mask] to every package of [uid]'s group. 0 is an explicit "allow", which beats a blocking
+     * profile default; [clearRule] makes the group follow the default again. No-op for a UID with no visible package.
+     */
     suspend fun setRule(uid: Int, mask: Int) {
-        val names = apps.packages.value.filter { it.uid == uid }.map { it.packageName }
+        val names = packagesOf(uid)
         if (names.isEmpty()) return
-        val profile = activeProfile.first().id
-        if (mask == 0) {
-            dao.clear(profile, names)
-        } else {
-            val now = System.currentTimeMillis()
-            dao.put(names.map { AppRule.of(profile, it, mask, now) })
-        }
+        val now = System.currentTimeMillis()
+        dao.put(names.map { AppRule.of(activeProfile.first().id, it, mask, now) })
     }
+
+    /** Removes [uid]'s rule, so its group follows the profile default. */
+    suspend fun clearRule(uid: Int) {
+        val names = packagesOf(uid)
+        if (names.isNotEmpty()) dao.clear(activeProfile.first().id, names)
+    }
+
+    private fun packagesOf(uid: Int) = apps.packages.value.filter { it.uid == uid }.map { it.packageName }
 
     /** The block mask for apps without their own rule, in the active profile. Includes apps installed later. */
     suspend fun setUnruledDefault(mask: Int) = dao.setUnruledDefault(activeProfile.first().id, mask)
