@@ -74,6 +74,11 @@ AdZero never skips an ad, fakes a reward or claims to know that a reward was gra
 - M1–M3 behaviour is preserved. Migration is tested from a real M3 install. The 45 MB target stays recorded as unmet.
 - Commit incrementally; no push, deployment or merge into `main`.
 
+## Spike S2 result (2026-12-22, `spike-s2.md`)
+
+- **R2(a): NO-GO, so R2(b) applies.** Sequential lookups passed on both devices. Bursts failed the 5 ms p95 limit on both, and on the emulator the burst also falsely blocked 11 % of the allowed app's lookups. With the firewall off, an allowance therefore applies to all apps. With the firewall on, it stays per app.
+- **R9: GO.** Android's DNS cache is shared by all apps. TTL-0 answers were never served to another app: 0 of 160 cross-app lookups and 0 of 20 concurrent pairs, on each device. Liftable blocks also get TTL 0 while an allowance is active, so the allowed app is not stuck behind another app's cached block.
+
 ## Spike S2 (before E4-3)
 
 Half a day on the S20 and the emulator, throwaway code. It answers:
