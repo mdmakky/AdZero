@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,9 +37,26 @@ import app.adzero.data.ThemeMode
 import app.adzero.design.AdZeroTheme
 import app.adzero.feature.activity.ActivityScreen
 import app.adzero.feature.filters.FiltersScreen
+import app.adzero.feature.filters.ListPreset
 import app.adzero.feature.firewall.AppDetailScreen
 import app.adzero.feature.firewall.FirewallDefaultsScreen
 import app.adzero.feature.firewall.FirewallScreen
+import app.adzero.feature.firewall.ProfileChip
+import app.adzero.feature.firewall.ProfileEditorScreen
+import app.adzero.feature.firewall.ProfilesScreen
+import app.adzero.feature.privacy.AppPrivacyScreen
+import app.adzero.feature.privacy.ChecksScreen
+import app.adzero.feature.privacy.DomainScreen
+import app.adzero.feature.privacy.FirewallNow
+import app.adzero.feature.privacy.PrivacyScreen
+import app.adzero.data.FilterRepository
+import app.adzero.engine.Category
+import app.adzero.engine.CheckId
+import app.adzero.engine.CheckResult
+import app.adzero.engine.ScoreResult
+import app.adzero.vpn.Fix
+import app.adzero.vpn.ProtectionState
+import android.net.Uri
 import app.adzero.feature.home.HomeScreen
 import app.adzero.feature.onboarding.OnboardingScreen
 import app.adzero.feature.settings.SettingsScreen
@@ -92,10 +110,23 @@ class MainActivity : ComponentActivity() {
             composable(ACTIVITY) { Activity(settings, back) }
             composable(FILTERS) { Filters(back) }
             composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = back) }
-            // Firewall sub-screens go back to the app list, not home.
-            composable(FIREWALL_APP, listOf(navArgument("uid") { type = NavType.IntType })) {
-                AppDetail(it.arguments!!.getInt("uid"), settings, onBack = { nav.popBackStack() })
+            // Sub-screens go back one step, not home.
+            val pop: () -> Unit = { nav.popBackStack() }
+            val uid = navArgument("uid") { type = NavType.IntType }
+            val id = navArgument(FirewallViewModel.PROFILE_ARG) { type = NavType.LongType }
+            composable(FIREWALL_APP, listOf(uid)) { AppDetail(it.arguments!!.getInt("uid"), settings, onBack = pop) }
+            composable(PRIVACY) { Privacy(settings, onOpen = ::open, onBack = back) }
+            composable(PRIVACY_DOMAIN, listOf(navArgument("name") { type = NavType.StringType })) {
+                Domain(it.arguments!!.getString("name")!!, settings, onOpen = ::open, onBack = pop)
             }
+            composable(PRIVACY_APP, listOf(uid)) { AppPrivacy(it.arguments!!.getInt("uid"), settings, onOpen = ::open, onBack = pop) }
+            composable(PRIVACY_CHECKS) { Checks(onOpen = ::open, onBack = pop) }
+            composable(PROFILES) { Profiles(onOpen = ::open, onBack = pop) }
+            composable(PROFILE, listOf(id)) { ProfileEditor(it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG), onOpen = ::open, onBack = pop) }
+            composable(PROFILE_APPS, listOf(id)) {
+                Firewall(settings, onOpen = ::open, onBack = pop, editing = it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG))
+            }
+            composable(PROFILE_APP, listOf(id, uid)) { AppDetail(it.arguments!!.getInt("uid"), settings, onBack = pop) }
             composable(FIREWALL_DEFAULTS) { FirewallDefaults(settings, onOpen = ::open, onBack = { nav.popBackStack() }) }
             composable(SETTINGS) {
                 SettingsScreen(
@@ -109,6 +140,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        // The profile tile's long press (QS_TILE_PREFERENCES) opens the profile list, after the graph is set.
+        val fromTile = intent?.action == TileService.ACTION_QS_TILE_PREFERENCES
+        LaunchedEffect(fromTile) { if (fromTile) open(PROFILES) }
     }
 
     @Composable
@@ -132,6 +166,8 @@ class MainActivity : ComponentActivity() {
         // Protection runs either way; without this permission its notification is hidden.
         val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { turnOn() }
 
+        val profiles: ProfilesViewModel = hiltViewModel()
+        val all by profiles.all.collectAsStateWithLifecycle()
         HomeScreen(
             status = status,
             consentDenied = consentDenied,
@@ -150,6 +186,10 @@ class MainActivity : ComponentActivity() {
             onOpenFilters = { onOpen(FILTERS) },
             onOpenFirewall = { onOpen(FIREWALL) },
             onOpenSettings = { onOpen(SETTINGS) },
+            profileChip = { snackbar ->
+                ProfileChip(all.orEmpty(), profiles::setActive, onManage = { onOpen(PROFILES) }, snackbar = snackbar)
+            },
+            onOpenPrivacy = { onOpen(PRIVACY) },
         )
     }
 
@@ -176,8 +216,9 @@ class MainActivity : ComponentActivity() {
         val rules by model.rules.collectAsStateWithLifecycle()
         val working by model.working.collectAsStateWithLifecycle()
         val error by model.error.collectAsStateWithLifecycle()
+        var category by rememberSaveable { mutableStateOf(Category.GENERAL) }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-            it?.let(model::addFile)
+            it?.let { uri -> model.addFile(uri, category) }
         }
         FiltersScreen(
             blocklists = blocklists,
@@ -187,17 +228,25 @@ class MainActivity : ComponentActivity() {
             onToggleList = model::setListEnabled,
             onUpdateList = model::updateList,
             onRemoveList = model::removeList,
-            onAddUrl = model::addUrl,
-            onAddFile = { picker.launch(arrayOf("*/*")) },
+            onAddUrlAs = model::addUrl,
+            onAddFileAs = {
+                category = it
+                picker.launch(arrayOf("*/*"))
+            },
             onSetRule = model::setRule,
             onDeleteRule = model::deleteRule,
             onBack = onBack,
+            presets = PRESETS,
+            onAddPreset = { model.addPreset(it.url) },
         )
     }
 
+    /** The app list; with [editing], profile [editing]'s rules instead of the active profile's. */
     @Composable
-    private fun Firewall(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+    private fun Firewall(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit, editing: Long? = null) {
         val model: FirewallViewModel = hiltViewModel()
+        val profiles: ProfilesViewModel = hiltViewModel()
+        val all by profiles.all.collectAsStateWithLifecycle()
         val groups by model.groups.collectAsStateWithLifecycle()
         val orphans by model.orphans.collectAsStateWithLifecycle()
         val unruled by model.unruled.collectAsStateWithLifecycle()
@@ -211,12 +260,17 @@ class MainActivity : ComponentActivity() {
             firewallEnabled = settings.firewallEnabled,
             status = status,
             icon = model::icon,
-            onOpenApp = { onOpen("$FIREWALL/app/$it") },
+            onOpenApp = { onOpen(if (editing == null) "$FIREWALL/app/$it" else "$PROFILES/$editing/apps/$it") },
             onSetRule = model::setRule,
             onRemoveOrphan = model::removeOrphan,
             onFirewallEnabledChange = model::setFirewallEnabled,
-            onOpenDefaults = { onOpen(FIREWALL_DEFAULTS) },
+            // The profile editor holds that profile's default, so its app list goes back there.
+            onOpenDefaults = { if (editing == null) onOpen(FIREWALL_DEFAULTS) else onBack() },
             onBack = onBack,
+            profiles = all.orEmpty(),
+            editing = editing?.let { e -> all?.find { it.id == e } },
+            onSwitchProfile = profiles::setActive,
+            onOpenProfiles = { onOpen(PROFILES) },
         )
     }
 
@@ -235,6 +289,149 @@ class MainActivity : ComponentActivity() {
             icon = model::icon,
             onSetRule = { model.setRule(uid, it) },
             onUseDefault = { model.clearRule(uid) },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun Privacy(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: PrivacyViewModel = hiltViewModel()
+        val data by model.data.collectAsStateWithLifecycle()
+        val range by model.range.collectAsStateWithLifecycle()
+        val checklist by model.checklist.collectAsStateWithLifecycle()
+        val packages by model.packages.collectAsStateWithLifecycle()
+        val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { model.ensureChecks() }
+        PrivacyScreen(
+            data = data,
+            range = range,
+            activityOn = settings.logActivity,
+            protectionOn = status.state == ProtectionState.ON,
+            checklist = checklist,
+            firewall = status.firewall?.let { FirewallNow(it.openFlows, it.allowed, it.refused, it.unknownUid) },
+            appName = { uid -> packages.privacyApp(uid)?.label },
+            onRangeChange = { model.range.value = it },
+            onOpenDomain = { onOpen("$PRIVACY/domain/${Uri.encode(it)}") },
+            onOpenApp = { onOpen("$PRIVACY/app/$it") },
+            onOpenChecks = { onOpen(PRIVACY_CHECKS) },
+            onFix = { fix(checklist, it, onOpen) },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun Domain(name: String, settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: PrivacyViewModel = hiltViewModel()
+        val verdict by remember(name) { model.verdict(name) }.collectAsStateWithLifecycle(null)
+        val days by remember(name) { model.domainDays(name) }.collectAsStateWithLifecycle(null)
+        val range by model.range.collectAsStateWithLifecycle()
+        val profile by model.activeProfile.collectAsStateWithLifecycle()
+        val packages by model.packages.collectAsStateWithLifecycle()
+        DomainScreen(
+            domain = name,
+            // ponytail: the list category only shows while a list decides the name; a user rule hides it. Ask the
+            // filter for the list match separately if that matters.
+            category = verdict?.category,
+            verdict = verdict,
+            days = days,
+            range = range,
+            activityOn = settings.logActivity,
+            activeProfile = profile,
+            appName = { uid -> packages.privacyApp(uid)?.label },
+            onRangeChange = { model.range.value = it },
+            onOpenApp = { onOpen("$PRIVACY/app/$it") },
+            onSetRule = { allow, profileOnly -> model.setDomainRule(name, allow, profileOnly) },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun AppPrivacy(uid: Int, settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: PrivacyViewModel = hiltViewModel()
+        val icons: FirewallViewModel = hiltViewModel()
+        val packages by model.packages.collectAsStateWithLifecycle()
+        val domains by remember(uid) { model.appDomains(uid) }.collectAsStateWithLifecycle(null)
+        val connections by remember(uid) { model.connections(uid) }.collectAsStateWithLifecycle(null)
+        val ownDns by remember(uid) { model.ownDns(uid) }.collectAsStateWithLifecycle(null)
+        val range by model.range.collectAsStateWithLifecycle()
+        val app = packages.privacyApp(uid)
+        AppPrivacyScreen(
+            uid = uid,
+            app = app,
+            domains = domains,
+            range = range,
+            activityOn = settings.logActivity,
+            connections = connections.takeIf { settings.firewallEnabled },
+            ownDns = ownDns.takeIf { settings.firewallEnabled },
+            icon = icons::icon,
+            onRangeChange = { model.range.value = it },
+            onOpenDomain = { onOpen("$PRIVACY/domain/${Uri.encode(it)}") },
+            onOpenFirewallRule = app?.let { { onOpen("$FIREWALL/app/$uid") } },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun Checks(onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: PrivacyViewModel = hiltViewModel()
+        val checklist by model.checklist.collectAsStateWithLifecycle()
+        val running by model.running.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { model.ensureChecks() }
+        ChecksScreen(
+            checklist = checklist,
+            running = running,
+            onRunAgain = model::runChecks,
+            onFix = { fix(checklist, it, onOpen) },
+            onBack = onBack,
+        )
+    }
+
+    /** Opens what a failed check's fix names: Android's settings, or AdZero's own screens. */
+    private fun fix(checklist: ScoreResult?, id: CheckId, onOpen: (String) -> Unit) {
+        val failed = checklist?.checks?.find { it.id == id } as? CheckResult.Failed ?: return
+        when (failed.fix) {
+            Fix.VPN_SETTINGS -> startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
+            // ponytail: Android has no public intent for the Private DNS page; it sits under network settings.
+            Fix.PRIVATE_DNS_SETTINGS -> startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))
+            Fix.DNS_PROVIDER -> onOpen(SETTINGS)
+            Fix.UPDATE_LISTS, Fix.ADD_TRACKER_LIST -> onOpen(FILTERS)
+            // The check's detail names the apps; the fix is in each app's own settings.
+            Fix.APP_SECURE_DNS -> onOpen(PRIVACY_CHECKS)
+        }
+    }
+
+    @Composable
+    private fun Profiles(onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: ProfilesViewModel = hiltViewModel()
+        val all by model.all.collectAsStateWithLifecycle()
+        ProfilesScreen(
+            profiles = all,
+            onSwitch = model::setActive,
+            onOpen = { onOpen("$PROFILES/$it") },
+            onCreate = model::create,
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun ProfileEditor(id: Long, onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: ProfilesViewModel = hiltViewModel()
+        val all by model.all.collectAsStateWithLifecycle()
+        val rules by remember(id) { model.domainRules(id) }.collectAsStateWithLifecycle(emptyList())
+        val profile = all?.find { it.id == id }
+        ProfileEditorScreen(
+            profile = profile,
+            domainRules = rules,
+            onRename = { model.rename(id, it) },
+            onUnruledChange = { model.setUnruledDefault(id, it) },
+            onOpenAppRules = { onOpen("$PROFILES/$id/apps") },
+            onSetDomainRule = { domain, allow -> model.putDomainRule(id, domain, allow) },
+            onDeleteDomainRule = { model.removeDomainRule(id, it) },
+            onDuplicate = { profile?.let { model.duplicate(id, getString(R.string.profile_copy_name, it.name)) } },
+            onDelete = {
+                model.delete(id)
+                onBack()
+            },
             onBack = onBack,
         )
     }
@@ -277,5 +474,15 @@ class MainActivity : ComponentActivity() {
         const val FIREWALL = "firewall"
         const val FIREWALL_APP = "firewall/app/{uid}"
         const val FIREWALL_DEFAULTS = "firewall/defaults"
+        const val PRIVACY = "privacy"
+        const val PRIVACY_DOMAIN = "privacy/domain/{name}"
+        const val PRIVACY_APP = "privacy/app/{uid}"
+        const val PRIVACY_CHECKS = "privacy/checks"
+        const val PROFILES = "profiles"
+        const val PROFILE = "profiles/{id}"
+        const val PROFILE_APPS = "profiles/{id}/apps"
+        const val PROFILE_APP = "profiles/{id}/apps/{uid}"
+
+        val PRESETS = FilterRepository.PRESETS.map { ListPreset(it.name, it.url, it.category, it.source, it.licence) }
     }
 }

@@ -68,7 +68,6 @@ data class ListPreset(val name: String, val url: String, val category: Category,
  * @param presets downloadable lists; a preset whose URL is already a list is not offered again.
  * @param onAddUrlAs and [onAddFileAs] carry the category picked for the new list.
  */
-// ponytail: the category-less onAddUrl/onAddFile stay as defaults so :app compiles unchanged; drop them once it passes the category.
 @Composable
 fun FiltersScreen(
     blocklists: List<Blocklist>,
@@ -78,15 +77,13 @@ fun FiltersScreen(
     onToggleList: (id: Long, enabled: Boolean) -> Unit,
     onUpdateList: (id: Long) -> Unit,
     onRemoveList: (id: Long) -> Unit,
-    onAddUrl: (String) -> Unit,
-    onAddFile: () -> Unit,
+    onAddUrlAs: (url: String, category: Category) -> Unit,
+    onAddFileAs: (category: Category) -> Unit,
     onSetRule: (domain: String, allow: Boolean) -> Unit,
     onDeleteRule: (domain: String) -> Unit,
     onBack: () -> Unit,
     presets: List<ListPreset> = emptyList(),
     onAddPreset: (ListPreset) -> Unit = {},
-    onAddUrlAs: (url: String, category: Category) -> Unit = { url, _ -> onAddUrl(url) },
-    onAddFileAs: (category: Category) -> Unit = { onAddFile() },
 ) {
     var askUrl by rememberSaveable { mutableStateOf(false) }
     var category by rememberSaveable { mutableStateOf(Category.GENERAL) }
