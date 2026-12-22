@@ -1,6 +1,6 @@
 # M5 execution plan
 
-Status: proposal, waiting for the owner's decisions D1–D18 (`README.md`). **M4 post-merge validation must finish before any M5 implementation starts.** Spikes may start earlier only if they do not use the emulator or the S20 while M4 validation runs on them.
+Status: proposal, waiting for the owner's decisions D1–D19 (`README.md`). **M4 post-merge validation must finish before any M5 implementation starts.** Spikes may start earlier only if they do not use the emulator or the S20 while M4 validation runs on them.
 
 Working model, as in M3 and M4:
 - `main` is the integration target; `m5/main` is the integration branch, in its own worktree.
