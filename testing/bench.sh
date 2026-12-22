@@ -50,3 +50,7 @@ echo "mtu=65535 download:$t  cpu_ms=$((c1-c0)) per_MiB=$(( (c1-c0) / (64*RUNS) )
 # Idle: 20 s with nothing transferring.
 c0=$(cpu); sleep 20; c1=$(cpu)
 echo "idle_20s cpu_ms=$((c1-c0)) pct=$(python3 -c "print(round(($c1-$c0)/200,2))")"
+# The targets are for the service, so also measure with AdZero in the background (no UI drawing).
+adb shell input keyevent KEYCODE_HOME; sleep 15
+for i in 1 2 3; do c0=$(cpu); sleep 20; c1=$(cpu); echo "background idle_20s cpu_ms=$((c1-c0)) pct=$(python3 -c "print(round(($c1-$c0)/200,2))")"; done
+echo "background pss_kb=$(pss)"

@@ -48,11 +48,41 @@ Emulator, toggled by hand in Android's VPN settings, with the checks scripted th
 
 The defaults screen showed "Now: Always-on VPN on · Block connections without VPN on". After the switch, the tunnel was rebuilt once and then stayed up (0 rebuilds in 20 s).
 
-S20: not run. Samsung asks for the screen-lock PIN to open VPN settings, so this check needs the phone's owner to toggle the two settings.
+### S20 (Android 13): prepared, waiting for the owner
+
+Device: Samsung Galaxy S20 (SM-G981W), Android 13, build `samsung/x1qcsx/x1q:13/TP1A.220624.014/G981WVLSCHYC1:user/release-keys`. Wi-Fi only (IPv4), no mobile data.
+
+Samsung asks for the screen-lock PIN to open Settings › Connections › More connection settings › VPN, so only the owner can switch "Always-on VPN" and "Block connections without VPN". They are not changed through `adb` either: Android only applies them through that screen, and doing it around the owner would change a protected setting without their consent. Everything else is scripted in `testing/lockdown-s20.sh`, which checks each phase against its expected result.
+
+Phone settings recorded before this validation (22 December 2026), to be restored at the end:
+
+| Setting | Value |
+|---|---|
+| `global private_dns_mode` | `opportunistic` (earlier device tests set this; the stored `private_dns_specifier` is `dns.google`, so the owner may have used "dns.google" before; to be confirmed by the owner) |
+| `secure always_on_vpn_app` / `always_on_vpn_lockdown` | `null` / `0` |
+| `global wifi_on` / `mobile_data` | `1` / `0` |
+| `system screen_off_timeout` | 600000 |
+| Other VPN apps installed | ProtonVPN (`ch.protonvpn.android`), not started by these tests |
+
+Preparation done (no protected setting touched): release build installed with `testing/bench.sh`, probes installed, `testing/lockdown-s20.sh … setup` passed (probe A blocked on every network, firewall on, full tunnel up). Dry run of the `fw-on` checks without lockdown: all 8 network checks passed, and only "lockdown on" failed, as expected.
+
+Results: not run yet.
 
 ## Performance (S20, release build, firewall on, MTU 65535)
 
-Measured before the last two fixes (the engine's close lock and the unknown-network rule). Neither touches the per-byte path, and they were not re-measured. Measured from outside the process with `testing/bench.sh` (CPU is `utime + stime` of the app process, which includes the UI).
+Re-measured on `c544886` (after every fix), 22 December 2026, with `testing/bench.sh RFCN2001MLV 192.168.0.144 3`:
+
+| Metric | Target | Result |
+|---|---|---|
+| CPU per MiB, bulk TCP download, 3 × 64 MiB | ≤ 20 ms/MiB | **9 ms/MiB, met** (1,850 ms for 192 MiB; downloads of 3.9, 4.0 and 4.2 s) |
+| Idle CPU, app in the background, 3 × 20 s | ≤ 0.5 % of a core | **0.40–0.45 %, met** (90, 80 and 80 ms) |
+| Idle CPU, app in the foreground, right after the transfer | — | 340 ms (1.7 %) |
+| PSS, app in the background | ≤ 45 MB | **55 MB, not met** |
+| PSS, app in the foreground, right after the transfer | — | 141 MB |
+
+The first measurement, before the last two fixes, is kept below for comparison. The download rate and CPU per MiB depend on the Wi-Fi link, which varies between runs.
+
+Measured from outside the process with `testing/bench.sh` (CPU is `utime + stime` of the app process, which includes the UI).
 
 | Metric | Target | Result |
 |---|---|---|
@@ -65,6 +95,14 @@ Notes:
 - MTU 1500 is not recorded: the production tunnel's MTU is fixed at 65535, and there is no switch to change it.
 - **Idle:** the engine thread used under 10 ms in 20 s. The rest is Kotlin work driven by the phone's own background traffic (new flows, DNS lookups, flow-log writes), not timers. The firewall adds about 0.1–0.3 % of a core over M1.
 - **PSS:** the 45 MB target came from the spike, whose process had no UI. The production process holds Compose, Room and the app icons the firewall screens load. After those screens were opened, PSS in M1 mode was 160 MB, so PSS here tracks the UI rather than the engine. Not investigated further in M2.
+
+## Native engine on the host (re-run on `c544886`)
+
+Apple clang, `cmake -S firewall/src/main/cpp -B /tmp/adzfwd-host -DADZ_HOST_TESTS=ON -DADZ_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug`:
+
+- `adzfwd_host_tests`: 34 passed, 0 failed, under ASan and UBSan.
+- `adzfwd_fuzz 500000 7`: exit 0, no sanitizer report (500,000 packets, 500 liveness echoes, 230,952 rejected as malformed).
+- Not covered: leak detection (LeakSanitizer is not available with Apple clang), and coverage-guided fuzzing (no libFuzzer). The fuzzer is a seeded mutation loop.
 
 ## Bugs found by this validation
 
