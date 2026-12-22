@@ -17,7 +17,7 @@ Can a background foreground service read the current Wi-Fi SSID with only `ACCES
 - Background reads come from a 30 s timer inside the foreground service. No broadcast is involved. The app is sent home, and each case runs about 70 s with the screen on, then 65 s with the screen off.
 - Reads without a foreground service use a shell broadcast at two moments: 70 s after the app went to the background with its process alive, and after a force-stop, as a cold receiver.
 - Permissions were granted and revoked with `pm grant` and `pm revoke`. The dialogs were opened once through `requestPermissions` and captured with `screencap` and `uiautomator dump`.
-- Raw logs are in `testing/alarmspike/results/ssid3/` (log.txt, appops.txt, marks.txt, dialog-*.png/xml). We also ran `ssid` and `ssid2`. Their foreground-service cases did not run (the bug is explained below), but their other rows agree with run 3.
+- Raw logs are in `testing/alarmspike/results/ssid3/` (log.txt, appops.txt, marks.txt, dialog-*.png/xml). We also ran `ssid` and `ssid2`. Their foreground-service cases did not run: `am start` brought the existing task to the front without delivering the intent, so the service never started. Run 3 fixed this with clear-task flags. Their other rows agree with run 3.
 
 ## Results (run 3; SSID "AndroidWifi")
 
