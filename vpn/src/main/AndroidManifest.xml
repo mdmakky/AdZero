@@ -4,6 +4,16 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Firewall mode: requestNetwork() follows the real network under the tunnel. -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <!--
+      Firewall mode names every app that sends traffic, including apps without a launcher icon.
+      Approved for the sideloaded APK. A Play build would drop it and fall back to <queries> for
+      launcher apps; the rest then show as "Unknown app" (docs/m2/data-model.md, package visibility).
+    -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -20,13 +30,6 @@
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
-            <!--
-              Always-on brings "Block connections without VPN", which cuts off everything a DNS-only
-              tunnel does not carry. RestoreReceiver and WatchdogJob restart protection instead.
-            -->
-            <meta-data
-                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
-                android:value="false" />
         </service>
         <service
             android:name=".WatchdogJob"

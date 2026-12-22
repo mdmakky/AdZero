@@ -1,5 +1,7 @@
 package app.adzero.vpn
 
+import app.adzero.firewall.FirewallStatus
+
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -40,6 +42,11 @@ data class ProtectionStatus(
     val failuresInARow: Int = 0,
     /** Set when Android's Private DNS points at a named host, which makes lookups fail while the tunnel is up. */
     val privateDnsHost: String? = null,
+    /** Live firewall numbers while firewall mode runs; null in M1's DNS-only mode. */
+    val firewall: FirewallStatus? = null,
+    /** Android's "Always-on VPN" and "Block connections without VPN" for AdZero; null while not running. */
+    val alwaysOn: Boolean? = null,
+    val lockdown: Boolean? = null,
 )
 
 @Singleton
@@ -80,9 +87,14 @@ class Protection @Inject constructor(
         }
     }
 
+    internal fun setAlwaysOn(alwaysOn: Boolean, lockdown: Boolean) =
+        mutable.update { it.copy(alwaysOn = alwaysOn, lockdown = lockdown) }
+
     internal fun set(state: ProtectionState) = mutable.update {
         if (state == ProtectionState.STARTING) ProtectionStatus(state) else it.copy(state = state)
     }
+
+    internal fun setFirewall(status: FirewallStatus?) = mutable.update { it.copy(firewall = status) }
 
     internal fun setPrivateDns(host: String?) = mutable.update { it.copy(privateDnsHost = host) }
 

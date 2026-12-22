@@ -46,6 +46,7 @@ dependencies {
     implementation(project(":core:design"))
     implementation(project(":feature:activity"))
     implementation(project(":feature:filters"))
+    implementation(project(":feature:firewall"))
     implementation(project(":feature:home"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:settings"))
@@ -54,6 +55,7 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    implementation(libs.androidx.core)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.hilt.lifecycle.viewmodel.compose)
@@ -66,4 +68,9 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.runner)
     debugImplementation(libs.compose.ui.test.manifest)
+}
+
+// The firewall device tests drive two probe apps with their own UIDs (testing/probe), so install them first.
+tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+    dependsOn(":testing:probe:installADebug", ":testing:probe:installBDebug")
 }
