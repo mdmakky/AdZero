@@ -1,5 +1,6 @@
 package app.adzero.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -21,6 +22,8 @@ data class Event(
     val domain: String,
     val type: Int,
     val outcome: Outcome,
+    /** The asking app; null for rows written before M2, or until DnsEvent carries the UID. 1051 is the resolver. */
+    val uid: Int? = null,
 )
 
 @Entity(tableName = "rule")
@@ -88,11 +91,17 @@ interface BlocklistDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [Event::class, Rule::class, Blocklist::class], version = 1)
+@Database(
+    entities = [Event::class, Rule::class, Blocklist::class, FirewallProfile::class, AppRule::class, FlowEvent::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = SeedDefaultProfile::class)],
+)
 abstract class AdZeroDatabase : RoomDatabase() {
     abstract fun events(): EventDao
     abstract fun rules(): RuleDao
     abstract fun blocklists(): BlocklistDao
+    abstract fun firewall(): FirewallDao
+    abstract fun flowEvents(): FlowEventDao
 }
 
 /** Registers the list bundled in assets, so protection works before anything is downloaded. */
@@ -108,5 +117,6 @@ internal object DefaultBlocklist : RoomDatabase.Callback() {
             "INSERT INTO blocklist (id, name, url, enabled, domains, updatedAt) VALUES (?, ?, ?, 1, ?, ?)",
             arrayOf<Any>(ID, "StevenBlack hosts", URL, DOMAINS, SNAPSHOT),
         )
+        seedDefaultProfile(db)
     }
 }
