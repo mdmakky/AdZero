@@ -258,6 +258,9 @@ static void input_packet(const uint8_t *b, size_t n) {
         proto = b[9];
         if (b[16] >= 224) goto multicast; /* 224/4 multicast, 240/4 reserved and 255.255.255.255 */
         if (b[12] >= 224) goto bad;       /* lwIP drops these sources */
+        static const uint8_t any4[4];
+        /* An unspecified destination would make lwIP pick its own source after checksumming (fuzz finding). */
+        if (memcmp(b + 16, any4, 4) == 0) goto bad;
     } else if (v == 6) {
         if (n < 40) goto bad;
         l4off = 40;
@@ -266,7 +269,7 @@ static void input_packet(const uint8_t *b, size_t n) {
         proto = b[6];
         if (b[24] == 0xFF) goto multicast;
         static const uint8_t any[16];
-        if (b[8] == 0xFF || memcmp(b + 8, any, 16) == 0) goto bad;
+        if (b[8] == 0xFF || memcmp(b + 8, any, 16) == 0 || memcmp(b + 24, any, 16) == 0) goto bad;
         if (proto == 44) { /* Fragment header: its next header is the datagram's protocol */
             if (len < 48) goto bad;
             frag = 1;

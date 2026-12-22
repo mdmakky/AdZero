@@ -706,6 +706,21 @@ static void counters_match_traffic(void) {
     CHECK(ok); /* the TCP flow closed with its byte counts; the UDP flow is still open */
 }
 
+/* ---- E7: regressions from fuzzing ---- */
+/* lwIP picked its own source address for a reply to :: after checksumming with ::, so the RST had a bad
+ * checksum. Unspecified destinations are malformed now and get no reply. */
+static void unspecified_destination_is_malformed(void) {
+    CHECK(start_default() == 0);
+    static const uint8_t any[16];
+    uint8_t pkt[128], b[2048];
+    size_t n = pkt_tcp(pkt, 6, APP6, any, 44001, 9, 1, 2, F_ACK, NULL, 0);
+    CHECK(app_send(T.fds[1], pkt, n) == 0);
+    n = pkt_tcp(pkt, 4, APP4, any, 44002, 9, 1, 2, F_ACK, NULL, 0);
+    CHECK(app_send(T.fds[1], pkt, n) == 0);
+    CHECK(app_recv(T.fds[1], b, sizeof b, 200) == 0);
+    CHECK(counter(ADZ_MALFORMED) == 2);
+}
+
 /* Runs last: every packet any test read from the tun had its checksums verified in app_recv. */
 static void every_reply_has_valid_checksums(void) {
     fprintf(stderr, "  %ld checksums verified\n", csum_checked);
@@ -747,6 +762,7 @@ static const struct { const char *name; void (*fn)(void); } tests[] = {
     TEST(set_network_binds_new_sockets),
     TEST(idle_engine_sleeps),
     TEST(counters_match_traffic),
+    TEST(unspecified_destination_is_malformed),
     TEST(every_reply_has_valid_checksums),
 };
 

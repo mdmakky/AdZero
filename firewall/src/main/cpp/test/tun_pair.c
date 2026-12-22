@@ -253,7 +253,9 @@ static void verify(const uint8_t *b, size_t n) {
         csum_checked++;
         if (l4sum(p.fam, p.src, p.dst, p.proto, b + p.l4off, p.len - p.l4off) != 0) {
             csum_bad++;
-            fprintf(stderr, "  bad L4 checksum, proto %d\n", p.proto);
+            fprintf(stderr, "  bad L4 checksum, proto %d:", p.proto);
+            for (size_t i = 0; i < n && i < 80; i++) fprintf(stderr, " %02x", b[i]);
+            fprintf(stderr, " (%zu bytes)\n", n);
         }
     }
 }
@@ -462,15 +464,22 @@ done:
     return NULL;
 }
 
+/* max_conns 0: unlimited, with detached connection threads (the fuzzer's liveness checks). */
 static void *echo_accept(void *arg) {
     struct echo_server *s = arg;
     pthread_t conns[64];
     int n = 0;
-    while (__atomic_load_n(&s->running, __ATOMIC_ACQUIRE) && n < s->max_conns && n < 64) {
+    while (__atomic_load_n(&s->running, __ATOMIC_ACQUIRE) && (s->max_conns == 0 || (n < s->max_conns && n < 64))) {
         struct pollfd pf = {.fd = s->lfd, .events = POLLIN};
         if (poll(&pf, 1, 50) <= 0) continue;
         int fd = accept(s->lfd, NULL, NULL);
         if (fd < 0) continue;
+        if (s->max_conns == 0) {
+            pthread_t t;
+            if (pthread_create(&t, NULL, echo_conn, (void *)(intptr_t)fd) == 0) pthread_detach(t);
+            else close(fd);
+            continue;
+        }
         pthread_create(&conns[n++], NULL, echo_conn, (void *)(intptr_t)fd);
     }
     for (int i = 0; i < n; i++) pthread_join(conns[i], NULL);

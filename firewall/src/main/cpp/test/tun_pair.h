@@ -83,7 +83,7 @@ struct echo_server {
     int max_conns;
 };
 int echo_listen(struct echo_server *s, int fam);
-void echo_start(struct echo_server *s, int max_conns); /* accepts and echoes in a thread until max_conns closed */
+void echo_start(struct echo_server *s, int max_conns); /* accepts and echoes in a thread until max_conns closed; 0 = unlimited */
 void echo_close(struct echo_server *s);
 
 /* ---- a loopback UDP echo server ---- */

@@ -78,6 +78,7 @@ struct adz_engine {
 
 extern struct adz_engine *E;     /* lwIP is one global stack, so there is one engine */
 
+/* Count before sending the reply a count describes, so whoever sees the reply also sees the count. */
 #define COUNT(i) __atomic_fetch_add(&E->ctr[i], 1, __ATOMIC_RELAXED)
 #define COUNT_N(i, n) __atomic_fetch_add(&E->ctr[i], (n), __ATOMIC_RELAXED)
 
