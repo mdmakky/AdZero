@@ -1,9 +1,11 @@
 package app.adzero.data
 
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
@@ -11,11 +13,12 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.adzero.engine.Category
 import app.adzero.engine.Outcome
 import kotlinx.coroutines.flow.Flow
 
-/** One DNS lookup. Domain, type, verdict and time are all that is ever stored. */
-@Entity(tableName = "event")
+/** One DNS lookup. Domain, type, verdict, list category, app and time are all that is ever stored. */
+@Entity(tableName = "event", indices = [Index("time")])
 data class Event(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val time: Long,
@@ -24,6 +27,8 @@ data class Event(
     val outcome: Outcome,
     /** The asking app; null for rows written before M2, or until DnsEvent carries the UID. 1051 is the resolver. */
     val uid: Int? = null,
+    /** The list category that decided it; null for old rows, user rules and unlisted names. */
+    val category: Category? = null,
 )
 
 @Entity(tableName = "rule")
@@ -38,6 +43,8 @@ data class Blocklist(
     val enabled: Boolean,
     val domains: Int,
     val updatedAt: Long,
+    /** Lists from before M3 are GENERAL, which keeps their behaviour. */
+    @ColumnInfo(defaultValue = "GENERAL") val category: Category = Category.GENERAL,
 )
 
 @Dao
@@ -59,6 +66,20 @@ interface EventDao {
 
     @Query("DELETE FROM event")
     suspend fun clear()
+
+    @Query("DELETE FROM flow_event")
+    suspend fun clearFlows()
+
+    @Query("DELETE FROM domain_stat")
+    suspend fun clearStats()
+
+    /** "Clear activity": the lookup log, the connection log and the statistics (decision D2). */
+    @Transaction
+    suspend fun clearActivity() {
+        clear()
+        clearFlows()
+        clearStats()
+    }
 }
 
 @Dao
@@ -92,9 +113,15 @@ interface BlocklistDao {
 }
 
 @Database(
-    entities = [Event::class, Rule::class, Blocklist::class, FirewallProfile::class, AppRule::class, FlowEvent::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = SeedDefaultProfile::class)],
+    entities = [
+        Event::class, Rule::class, Blocklist::class, FirewallProfile::class, AppRule::class, FlowEvent::class,
+        ProfileRule::class, DomainStat::class,
+    ],
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2, spec = SeedDefaultProfile::class),
+        AutoMigration(from = 2, to = 3),
+    ],
 )
 abstract class AdZeroDatabase : RoomDatabase() {
     abstract fun events(): EventDao
@@ -102,6 +129,8 @@ abstract class AdZeroDatabase : RoomDatabase() {
     abstract fun blocklists(): BlocklistDao
     abstract fun firewall(): FirewallDao
     abstract fun flowEvents(): FlowEventDao
+    abstract fun profiles(): ProfileDao
+    abstract fun stats(): StatDao
 }
 
 /** Registers the list bundled in assets, so protection works before anything is downloaded. */

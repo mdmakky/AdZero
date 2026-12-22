@@ -85,6 +85,7 @@ private class RecordingFlowEventDao : FlowEventDao {
 
     override fun recentFor(uid: Int): Flow<List<FlowEvent>> = emptyFlow()
     override fun lastActive(): Flow<List<UidActivity>> = flowOf(listOf(UidActivity(10_001, 9)))
+    override suspend fun toResolvers(since: Long, addresses: List<String>) = emptyList<FlowEvent>()
     override suspend fun count() = batches.sumOf { it.size }
     override suspend fun insert(events: List<FlowEvent>) {
         batches += events

@@ -1,5 +1,6 @@
 package app.adzero.firewall
 
+import app.adzero.engine.Asker
 import app.adzero.engine.IpPacket
 import app.adzero.engine.Protocol
 import app.adzero.engine.TunnelProcessor
@@ -61,9 +62,12 @@ class DnsGate(
     private fun handle(packet: ByteArray) {
         val ip = IpPacket.parse(packet, packet.size) ?: return
         val s = ip.payload
+        var asker: Asker? = null
         when {
             ip.protocol == Protocol.UDP && s.size >= 8 + HEADER -> {
-                if (blocked(uid(ip))) {
+                val uid = uid(ip)
+                asker = Asker(uid)
+                if (blocked(uid)) {
                     refused.incrementAndGet()
                     return write(udpReply(ip, answer(s, rcode = REFUSED)))
                 }
@@ -78,7 +82,7 @@ class DnsGate(
                 return write(rst(ip))
             }
         }
-        processor.onPacket(packet, packet.size)
+        processor.onPacket(packet, packet.size, asker)
     }
 
     private fun uid(ip: IpPacket): Int = try {

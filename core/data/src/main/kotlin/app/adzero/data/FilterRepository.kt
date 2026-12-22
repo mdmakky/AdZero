@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
+import app.adzero.engine.Category
 import app.adzero.engine.DomainSet
 import app.adzero.engine.Domains
 import app.adzero.engine.Filter
@@ -33,12 +34,19 @@ enum class ImportError { BAD_URL, DOWNLOAD_FAILED, UNREADABLE, TOO_LARGE, NO_DOM
 
 class ImportException(val error: ImportError, cause: Throwable? = null) : Exception(error.name, cause)
 
-/** User rules and blocklists, and the [Filter] compiled from them. */
+/**
+ * A list the user can add with one tap. Data only: nothing is bundled, the list is downloaded when added (D1).
+ * [licence] and [source] are shown beside it.
+ */
+data class BlocklistPreset(val name: String, val url: String, val category: Category, val licence: String, val source: String)
+
+/** User rules, the active profile's domain rules and blocklists, and the [Filter] compiled from them. */
 @Singleton
 class FilterRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val ruleDao: RuleDao,
     private val listDao: BlocklistDao,
+    private val profiles: ProfileRepository,
 ) {
     private val http by lazy { OkHttpClient.Builder().callTimeout(60, TimeUnit.SECONDS).build() }
     private val dir get() = File(context.filesDir, "blocklists").apply { mkdirs() }
@@ -46,13 +54,21 @@ class FilterRepository @Inject constructor(
     val rules: Flow<List<Rule>> = ruleDao.all()
     val blocklists: Flow<List<Blocklist>> = listDao.all()
 
-    /** Emits a new filter whenever a rule or an enabled list changes. */
+    /**
+     * Emits a new filter whenever a rule, the active profile or an enabled list changes. Lists are compiled again
+     * only when the enabled lists change; a profile switch reuses the compiled sets.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     val filter: Flow<Filter> = combine(
+        profiles.activeDomainRules,
         rules.map { all -> all.associate { it.domain to it.allow } },
-        blocklists.map { all -> all.filter(Blocklist::enabled).map { it.id to it.updatedAt } }
+        blocklists.map { all -> all.filter(Blocklist::enabled).map { Triple(it.id, it.updatedAt, it.category) } }
             .distinctUntilChanged()
-            .mapLatest { lists -> compile(lists.map { it.first }) },
+            .mapLatest { lists ->
+                lists.groupBy({ it.third }, { it.first }).mapValues { (category, ids) ->
+                    compile(ids).also { Log.i("AdZero", "Compiled $category: ${it.size} domains from ${ids.size} lists") }
+                }
+            },
         ::Filter,
     ).flowOn(Dispatchers.IO)
 
@@ -67,16 +83,19 @@ class FilterRepository @Inject constructor(
         withContext(Dispatchers.IO) { file(id).delete() }
     }
 
-    suspend fun addFromUrl(url: String) {
+    suspend fun addFromUrl(url: String, category: Category = Category.GENERAL) {
         val full = url.trim().let { if ("://" in it) it else "https://$it" }
         val parsed = full.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: throw ImportException(ImportError.BAD_URL)
         val name = parsed.host + "/" + parsed.pathSegments.last { it.isNotEmpty() || parsed.pathSegments.size == 1 }
-        add(name.trimEnd('/'), parsed.toString()) { download(parsed.toString()) }
+        add(name.trimEnd('/'), parsed.toString(), category) { download(parsed.toString()) }
     }
 
-    suspend fun addFromFile(uri: Uri) = add(displayName(uri), null) {
+    suspend fun addFromFile(uri: Uri, category: Category = Category.GENERAL) = add(displayName(uri), null, category) {
         stage { context.contentResolver.openInputStream(uri) ?: throw IOException("no stream") }
     }
+
+    /** Downloads [preset] now. As with any add, a failed download leaves no list behind. */
+    suspend fun addPreset(preset: BlocklistPreset) = add(preset.name, preset.url, preset.category) { download(preset.url) }
 
     /** Downloads the list again. On any failure the current copy stays in use. */
     suspend fun update(id: Long) {
@@ -86,11 +105,11 @@ class FilterRepository @Inject constructor(
         listDao.setContent(id, count, System.currentTimeMillis())
     }
 
-    private suspend fun add(name: String, url: String?, fetch: suspend () -> Pair<File, Int>) {
+    private suspend fun add(name: String, url: String?, category: Category, fetch: suspend () -> Pair<File, Int>) {
         val (file, count) = fetch()
         // Inserted disabled, so the list is never compiled before its file is in place.
         val id = listDao.insert(
-            Blocklist(name = name, url = url, enabled = false, domains = count, updatedAt = System.currentTimeMillis()),
+            Blocklist(name = name, url = url, enabled = false, domains = count, updatedAt = System.currentTimeMillis(), category = category),
         )
         install(file, id)
         listDao.setEnabled(id, true)
@@ -173,7 +192,31 @@ class FilterRepository @Inject constructor(
         }.getOrNull() ?: uri.lastPathSegment ?: "Imported list"
     }
 
-    private companion object {
-        const val MAX_BYTES = 32L * 1024 * 1024
+    companion object {
+        private const val MAX_BYTES = 32L * 1024 * 1024
+
+        private const val HAGEZI = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/"
+        private const val HAGEZI_LICENCE = "GPL-3.0, HaGeZi"
+        private const val HAGEZI_SOURCE = "https://github.com/hagezi/dns-blocklists"
+
+        private fun hagezi(name: String, file: String, category: Category) =
+            BlocklistPreset(name, "$HAGEZI$file-onlydomains.txt", category, HAGEZI_LICENCE, HAGEZI_SOURCE)
+
+        /** Licence checked 2026-12-22 (docs/m3/README.md, D1); every URL answered 200 that day. */
+        val PRESETS = listOf(
+            hagezi("HaGeZi Light", "light", Category.ADS),
+            hagezi("HaGeZi Threat Intelligence Feeds (mini)", "tif.mini", Category.MALWARE),
+            hagezi("HaGeZi Native Tracker: Samsung", "native.samsung", Category.TRACKERS),
+            hagezi("HaGeZi Native Tracker: Xiaomi", "native.xiaomi", Category.TRACKERS),
+            hagezi("HaGeZi Native Tracker: Huawei", "native.huawei", Category.TRACKERS),
+            hagezi("HaGeZi Native Tracker: Oppo and Realme", "native.oppo-realme", Category.TRACKERS),
+            hagezi("HaGeZi Native Tracker: Vivo", "native.vivo", Category.TRACKERS),
+            hagezi("HaGeZi Native Tracker: Apple", "native.apple", Category.TRACKERS),
+            hagezi("HaGeZi Native Tracker: Amazon", "native.amazon", Category.TRACKERS),
+            hagezi("HaGeZi Native Tracker: Windows and Office", "native.winoffice", Category.TRACKERS),
+            hagezi("HaGeZi Native Tracker: TikTok", "native.tiktok", Category.TRACKERS),
+            hagezi("HaGeZi Native Tracker: LG webOS", "native.lgwebos", Category.TRACKERS),
+            hagezi("HaGeZi Native Tracker: Roku", "native.roku", Category.TRACKERS),
+        )
     }
 }

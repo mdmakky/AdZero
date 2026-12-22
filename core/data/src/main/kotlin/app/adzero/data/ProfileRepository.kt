@@ -1,0 +1,54 @@
+package app.adzero.data
+
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+
+/**
+ * Profiles: list, create, rename, duplicate, delete, switch, and their domain rules. Which profile is active
+ * comes from [FirewallRepository.activeProfile] (stored `activeProfileId`, falling back to profile 1).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@Singleton
+class ProfileRepository @Inject constructor(
+    private val dao: ProfileDao,
+    private val firewall: FirewallRepository,
+    private val settings: SettingsRepository,
+) {
+    private val activeId = firewall.activeProfile.map { it.id }.distinctUntilChanged()
+
+    /** Every profile, oldest first, with the active one marked. */
+    fun profiles(): Flow<List<ProfileSummary>> = activeId.flatMapLatest(dao::summaries)
+
+    /** The active profile's domain rules: domain to true (allow) or false (block). Beats the global rules. */
+    val activeDomainRules: Flow<Map<String, Boolean>> = activeId.flatMapLatest(dao::domainRules)
+        .map { rules -> rules.associate { it.domain to it.allow } }
+
+    suspend fun create(name: String, template: ProfileTemplate): Long =
+        dao.insert(FirewallProfile(name = name, template = template, createdAt = System.currentTimeMillis()))
+
+    suspend fun rename(id: Long, name: String) = dao.rename(id, name)
+
+    /** Copies the profile, its unruled default, app rules and domain rules in one transaction. */
+    suspend fun duplicate(id: Long, name: String): Long = dao.duplicate(id, name, System.currentTimeMillis())
+
+    /** No-op for profile 1. Deleting the active profile switches to profile 1 first. */
+    suspend fun delete(id: Long) {
+        if (id == FirewallProfile.DEFAULT_ID) return
+        if (activeId.first() == id) settings.setActiveProfileId(FirewallProfile.DEFAULT_ID)
+        dao.delete(id)
+    }
+
+    suspend fun setActive(id: Long) = settings.setActiveProfileId(id)
+
+    fun domainRules(profileId: Long): Flow<List<ProfileRule>> = dao.domainRules(profileId)
+
+    suspend fun putDomainRule(profileId: Long, domain: String, allow: Boolean) = dao.putDomainRule(ProfileRule(profileId, domain, allow))
+
+    suspend fun removeDomainRule(profileId: Long, domain: String) = dao.removeDomainRule(profileId, domain)
+}

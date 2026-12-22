@@ -57,21 +57,52 @@ enum class Outcome(val blocked: Boolean = false) {
     FAILED,
 }
 
-/** @param rules user rules: domain to true (allow) or false (block). */
-class Filter(private val rules: Map<String, Boolean> = emptyMap(), private val lists: DomainSet = DomainSet.EMPTY) {
+/** What a blocklist is for. User rules and unlisted names have no category. */
+enum class Category { GENERAL, ADS, TRACKERS, MALWARE }
 
-    /** User rules beat lists. Between user rules, the most specific domain wins. */
-    fun decide(domain: String): Outcome {
-        if (rules.isNotEmpty()) {
-            var d = domain
-            while (true) {
-                rules[d]?.let { return if (it) Outcome.ALLOWED_BY_RULE else Outcome.BLOCKED_BY_RULE }
-                val dot = d.indexOf('.')
-                if (dot < 0) break
-                d = d.substring(dot + 1)
-            }
+/** The [outcome] for a name and, when a list decided it, that list's [category]. */
+data class Verdict(val outcome: Outcome, val category: Category? = null)
+
+/**
+ * @param profileRules the active profile's domain rules: domain to true (allow) or false (block).
+ * @param globalRules the user's rules that apply in every profile.
+ * @param lists one set per category, from the enabled blocklists.
+ */
+class Filter(
+    private val profileRules: Map<String, Boolean> = emptyMap(),
+    private val globalRules: Map<String, Boolean> = emptyMap(),
+    lists: Map<Category, DomainSet> = emptyMap(),
+) {
+    // Most specific label first, so a name in a malware list and a general list is reported as malware.
+    private val lists = ORDER.mapNotNull { c -> lists[c]?.takeIf { it.size > 0 }?.let { c to it } }
+
+    /**
+     * Profile rules beat global rules, and both beat lists. Within one set of rules the most specific domain
+     * wins. A user rule has no category.
+     */
+    fun decide(domain: String): Verdict {
+        rule(profileRules, domain)?.let { return it }
+        rule(globalRules, domain)?.let { return it }
+        for ((category, set) in lists) if (set.covers(domain)) return Verdict(Outcome.BLOCKED_BY_LIST, category)
+        return ALLOWED
+    }
+
+    private fun rule(rules: Map<String, Boolean>, domain: String): Verdict? {
+        if (rules.isEmpty()) return null
+        var d = domain
+        while (true) {
+            rules[d]?.let { return if (it) ALLOWED_BY_RULE else BLOCKED_BY_RULE }
+            val dot = d.indexOf('.')
+            if (dot < 0) return null
+            d = d.substring(dot + 1)
         }
-        return if (lists.covers(domain)) Outcome.BLOCKED_BY_LIST else Outcome.ALLOWED
+    }
+
+    private companion object {
+        val ORDER = listOf(Category.MALWARE, Category.TRACKERS, Category.ADS, Category.GENERAL)
+        val ALLOWED = Verdict(Outcome.ALLOWED)
+        val ALLOWED_BY_RULE = Verdict(Outcome.ALLOWED_BY_RULE)
+        val BLOCKED_BY_RULE = Verdict(Outcome.BLOCKED_BY_RULE)
     }
 }
 

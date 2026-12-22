@@ -30,7 +30,7 @@ class DnsGateTest {
     private val out = LinkedBlockingQueue<ByteArray>()
     private var ipv6 = true
     private val gate = DnsGate(
-        processor = TunnelProcessor(scope, engine, { System.nanoTime() / 1_000_000 }, out::add),
+        processor = TunnelProcessor(scope, engine, { System.nanoTime() / 1_000_000 }, write = out::add),
         ownerUid = { _, src, _ -> if (src.port in 40_000..40_999) blockedUid else 10_100 },
         blocked = { it == blockedUid },
         ipv6Upstream = { ipv6 },

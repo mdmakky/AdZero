@@ -22,14 +22,62 @@ class FilterTest {
 
     @Test fun userRulesBeatListsAndSpecificBeatsGeneral() {
         val f = Filter(
-            mapOf("ads.com" to true, "bad.ads.com" to false, "blocked.net" to false),
-            DomainSet.of(sequenceOf("ads.com", "tracker.io")),
+            globalRules = mapOf("ads.com" to true, "bad.ads.com" to false, "blocked.net" to false),
+            lists = mapOf(Category.GENERAL to DomainSet.of(sequenceOf("ads.com", "tracker.io"))),
         )
-        assertEquals(Outcome.ALLOWED_BY_RULE, f.decide("x.ads.com"))
-        assertEquals(Outcome.BLOCKED_BY_RULE, f.decide("x.bad.ads.com"))
-        assertEquals(Outcome.BLOCKED_BY_RULE, f.decide("blocked.net"))
-        assertEquals(Outcome.BLOCKED_BY_LIST, f.decide("tracker.io"))
-        assertEquals(Outcome.ALLOWED, f.decide("example.com"))
+        assertEquals(Verdict(Outcome.ALLOWED_BY_RULE), f.decide("x.ads.com"))
+        assertEquals(Verdict(Outcome.BLOCKED_BY_RULE), f.decide("x.bad.ads.com"))
+        assertEquals(Verdict(Outcome.BLOCKED_BY_RULE), f.decide("blocked.net"))
+        assertEquals(Verdict(Outcome.BLOCKED_BY_LIST, Category.GENERAL), f.decide("tracker.io"))
+        assertEquals(Verdict(Outcome.ALLOWED), f.decide("example.com"))
+    }
+
+    @Test fun profileRulesBeatGlobalRulesWhichBeatLists() {
+        val f = Filter(
+            profileRules = mapOf("social.com" to false, "ok.ads.com" to true),
+            globalRules = mapOf("social.com" to true, "m.social.com" to true, "ads.com" to false),
+            lists = mapOf(Category.ADS to DomainSet.of(sequenceOf("ads.com"))),
+        )
+        assertEquals(Outcome.BLOCKED_BY_RULE, f.decide("social.com").outcome)
+        // The profile's rule for the parent still beats a more specific global rule.
+        assertEquals(Outcome.BLOCKED_BY_RULE, f.decide("m.social.com").outcome)
+        assertEquals(Verdict(Outcome.ALLOWED_BY_RULE), f.decide("ok.ads.com"))
+        assertEquals(Verdict(Outcome.BLOCKED_BY_RULE), f.decide("x.ads.com"))
+    }
+
+    @Test fun mostSpecificCategoryLabelsANameInSeveralLists() {
+        val all = DomainSet.of(sequenceOf("evil.com", "track.com", "ads.com"))
+        val f = Filter(
+            lists = mapOf(
+                Category.GENERAL to all,
+                Category.ADS to DomainSet.of(sequenceOf("ads.com", "track.com")),
+                Category.TRACKERS to DomainSet.of(sequenceOf("track.com")),
+                Category.MALWARE to DomainSet.of(sequenceOf("evil.com")),
+            ),
+        )
+        assertEquals(Category.MALWARE, f.decide("a.evil.com").category)
+        assertEquals(Category.TRACKERS, f.decide("track.com").category)
+        assertEquals(Category.ADS, f.decide("ads.com").category)
+        assertEquals(Verdict(Outcome.ALLOWED), f.decide("fine.com"))
+        assertEquals(Verdict(Outcome.ALLOWED), Filter().decide("ads.com"))
+    }
+
+    /** Budget from docs/m3/architecture.md: 2 µs per name with 300,000 domains in 4 sets. */
+    @Test fun decideStaysWithinBudget() {
+        val sets = Category.entries.associateWith { c -> DomainSet.of((0 until 75_000).asSequence().map { "d$it.${c.name.lowercase()}.example" }) }
+        val f = Filter(globalRules = mapOf("rule.example" to true), lists = sets)
+        val names = Array(10_000) { if (it % 2 == 0) "x$it.sub.d$it.ads.example" else "miss$it.cdn.example.net" }
+        repeat(200_000) { f.decide(names[it % names.size]) } // warm up
+        val samples = LongArray(21) {
+            val start = System.nanoTime()
+            for (n in names) f.decide(n)
+            (System.nanoTime() - start) / names.size
+        }
+        samples.sort()
+        val median = samples[samples.size / 2]
+        println("Filter.decide median ${median} ns/name, best ${samples[0]}")
+        // The fastest run is asserted, so a busy build machine doesn't fail it; the median is printed.
+        assertTrue("best ${samples[0]} ns", samples[0] < 2_000)
     }
 
     @Test fun parsesHostsLines() {

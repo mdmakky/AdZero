@@ -85,7 +85,7 @@ Every change is additive, so `AutoMigration(from = 2, to = 3)` applies, as for 1
 | `profile_rule` (new) | `profileId INTEGER NOT NULL` FK to `firewall_profile.id` ON DELETE CASCADE; `domain TEXT NOT NULL`; `allow INTEGER NOT NULL`; PK `(profileId, domain)` | A domain rule per profile. The global `rule` table is unchanged. |
 | `firewall_profile.template` | `TEXT NOT NULL DEFAULT 'CUSTOM'` | `HOME`, `WORK` or `CUSTOM`. Used for the icon and the copy only; it never changes behaviour. |
 | `firewall_profile.createdAt` | `INTEGER NOT NULL DEFAULT 0` | Sort order |
-| `domain_stat` (new) | `day INTEGER NOT NULL` (days since epoch, local time); `domain TEXT NOT NULL`; `uid INTEGER NOT NULL` (`-1` = not recorded); `category TEXT NULL`; `blocked INTEGER NOT NULL`; `count INTEGER NOT NULL`; PK `(day, domain, uid, blocked)`; index `(day)`, index `(uid, day)` | Upsert: `INSERT … ON CONFLICT DO UPDATE SET count = count + excluded.count` (SQLite 3.24+, available from API 30; API 29 needs the two-statement fallback, tested on an API 29 emulator) |
+| `domain_stat` (new) | `day INTEGER NOT NULL` (days since epoch, local time); `domain TEXT NOT NULL`; `uid INTEGER NOT NULL` (`-1` = not recorded); `category TEXT NULL`; `blocked INTEGER NOT NULL`; `count INTEGER NOT NULL`; PK `(day, domain, uid, blocked)` (its prefix serves reads by day); index `(uid, day)` | Upsert: `INSERT … ON CONFLICT DO UPDATE SET count = count + excluded.count` (SQLite 3.24+, available from API 30; API 29 needs the two-statement fallback, tested on an API 29 emulator) |
 
 Migration tests (`MigrationTest`, extended):
 - v2 to v3 keeps every row in `event`, `rule`, `blocklist`, `firewall_profile` and `app_rule`.

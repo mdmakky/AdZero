@@ -7,6 +7,7 @@ import app.adzero.data.EventLog
 import app.adzero.data.FilterRepository
 import app.adzero.data.ImportError
 import app.adzero.data.ImportException
+import app.adzero.engine.Category
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,8 +42,9 @@ class FiltersViewModel @Inject constructor(
     fun removeList(id: Long) = run { filters.delete(id) }
 
     fun updateList(id: Long) = import { filters.update(id) }
-    fun addUrl(url: String) = import { filters.addFromUrl(url) }
-    fun addFile(uri: Uri) = import { filters.addFromFile(uri) }
+    fun addUrl(url: String, category: Category) = import { filters.addFromUrl(url, category) }
+    fun addFile(uri: Uri, category: Category) = import { filters.addFromFile(uri, category) }
+    fun addPreset(url: String) = import { FilterRepository.PRESETS.find { it.url == url }?.let { filters.addPreset(it) } }
 
     private fun run(block: suspend () -> Unit) {
         viewModelScope.launch { block() }

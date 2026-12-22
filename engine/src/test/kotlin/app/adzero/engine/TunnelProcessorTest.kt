@@ -24,7 +24,7 @@ class TunnelProcessorTest {
         val out = ArrayDeque<ByteArray>()
         val engine = DnsEngine(
             { q -> reply(q, List(records) { a(Dns.parseQuery(q).name, it) }) },
-            Filter(lists = DomainSet.of(sequenceOf("ads.com"))), { now },
+            Filter(lists = mapOf(Category.GENERAL to DomainSet.of(sequenceOf("ads.com")))), { now },
         )
         val tunnel = TunnelProcessor(scope.backgroundScope, engine, { now }) { out += it }
 

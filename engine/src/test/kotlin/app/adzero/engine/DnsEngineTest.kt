@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -31,7 +32,7 @@ class DnsEngineTest {
     }
 
     @Test fun blockedQueryNeverReachesUpstream() = runTest {
-        engine(Filter(lists = DomainSet.of(sequenceOf("ads.com")))).resolve(query("x.ads.com"))
+        engine(Filter(lists = mapOf(Category.GENERAL to DomainSet.of(sequenceOf("ads.com"))))).resolve(query("x.ads.com"))
         assertEquals(0, calls)
         assertEquals(Outcome.BLOCKED_BY_LIST, events.single().outcome)
     }
@@ -62,17 +63,61 @@ class DnsEngineTest {
     @Test fun cloakedTrackerIsBlockedUnlessUserAllowsTheName() = runTest {
         answer = { reply(it, listOf(cname("m.shop.com", "tracker.io"), a("tracker.io", 1))) }
         val lists = DomainSet.of(sequenceOf("tracker.io"))
-        val e = engine(Filter(lists = lists))
+        val e = engine(Filter(lists = mapOf(Category.GENERAL to lists)))
         repeat(2) { // second pass is served from the cache
             e.resolve(query("m.shop.com"))
             assertEquals(Outcome.BLOCKED_ALIAS, events.last().outcome)
         }
-        e.filter = Filter(mapOf("shop.com" to true), lists)
+        e.filter = Filter(globalRules = mapOf("shop.com" to true), lists = mapOf(Category.GENERAL to lists))
         e.resolve(query("m.shop.com"))
         assertEquals(Outcome.ALLOWED_BY_RULE, events.last().outcome)
     }
 
-    @Test fun failureIsServfailAndNotCached() = runTest {
+    @Test fun eventsCarryCategoryAndUid() = runTest {
+        val e = engine(
+            Filter(lists = mapOf(Category.TRACKERS to DomainSet.of(sequenceOf("tracker.io")), Category.ADS to DomainSet.of(sequenceOf("ads.com")))),
+        )
+        e.resolve(query("x.ads.com"), Asker(10_100))
+        assertEquals(listOf(Outcome.BLOCKED_BY_LIST, Category.ADS, 10_100), events.last().let { listOf(it.outcome, it.category, it.uid) })
+        e.resolve(query("ok.com"))
+        assertEquals(listOf(Outcome.ALLOWED, null, null), events.last().let { listOf(it.outcome, it.category, it.uid) })
+
+        // A cloaked tracker is labelled with its target's category, also when served from the cache.
+        answer = { reply(it, listOf(cname("m.shop.com", "tracker.io"), a("tracker.io", 1))) }
+        repeat(2) {
+            e.resolve(query("m.shop.com"), Asker(10_200))
+            assertEquals(listOf(Outcome.BLOCKED_ALIAS, Category.TRACKERS, 10_200), events.last().let { listOf(it.outcome, it.category, it.uid) })
+        }
+
+        // An app found after the answer still lands on the event, and UID 0 or -1 means "not recorded".
+        val late = Asker()
+        e.resolve(query("ok.com"), late)
+        val event = events.last()
+        assertEquals(null, event.uid)
+        late.uid = 10_250
+        assertEquals(10_250, event.uid)
+        late.uid = 0
+        assertEquals(null, event.uid)
+        late.uid = -1
+        assertEquals(null, event.uid)
+
+        answer = { throw IOException("down") }
+        e.resolve(query("down.com"), Asker(10_300))
+        assertEquals(listOf(Outcome.FAILED, null, 10_300), events.last().let { listOf(it.outcome, it.category, it.uid) })
+    }
+
+    @Test fun selfTestNamesAreAnsweredLocallyAndNeverSentUpstream() = runTest {
+        var upstreamCalls = 0
+        val e = DnsEngine({ upstreamCalls++; answer(it) }, Filter(), { now }) { events += it }
+        val seen = mutableListOf<String>()
+        e.onSelfTest = { seen += it }
+        assertEquals(Rcode.NXDOMAIN, e.resolve(query("r4nd0m.adzero-selftest.invalid"))!!.rcode())
+        assertEquals(listOf("r4nd0m.adzero-selftest.invalid"), seen)
+        assertEquals(0, upstreamCalls)
+        assertTrue(events.isEmpty())
+    }
+
+        @Test fun failureIsServfailAndNotCached() = runTest {
         val good = answer
         answer = { throw IOException("down") }
         val e = engine()

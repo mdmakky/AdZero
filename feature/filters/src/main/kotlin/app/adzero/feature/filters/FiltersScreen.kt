@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -49,12 +51,23 @@ import app.adzero.data.Rule
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.engine.Category
 import app.adzero.engine.Domains
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 import app.adzero.design.R as DesignR
 
+/**
+ * A list the user can download (decision D1). Never bundled: the app fetches [url] only when the user adds it,
+ * and the row shows [source] and [licence] before that.
+ */
+data class ListPreset(val name: String, val url: String, val category: Category, val source: String, val licence: String)
+
+/**
+ * @param presets downloadable lists; a preset whose URL is already a list is not offered again.
+ * @param onAddUrlAs and [onAddFileAs] carry the category picked for the new list.
+ */
 @Composable
 fun FiltersScreen(
     blocklists: List<Blocklist>,
@@ -64,13 +77,17 @@ fun FiltersScreen(
     onToggleList: (id: Long, enabled: Boolean) -> Unit,
     onUpdateList: (id: Long) -> Unit,
     onRemoveList: (id: Long) -> Unit,
-    onAddUrl: (String) -> Unit,
-    onAddFile: () -> Unit,
+    onAddUrlAs: (url: String, category: Category) -> Unit,
+    onAddFileAs: (category: Category) -> Unit,
     onSetRule: (domain: String, allow: Boolean) -> Unit,
     onDeleteRule: (domain: String) -> Unit,
     onBack: () -> Unit,
+    presets: List<ListPreset> = emptyList(),
+    onAddPreset: (ListPreset) -> Unit = {},
 ) {
     var askUrl by rememberSaveable { mutableStateOf(false) }
+    var category by rememberSaveable { mutableStateOf(Category.GENERAL) }
+    val offered = presets.filter { p -> blocklists.none { it.url == p.url } }
 
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item { ScreenHeader(stringResource(R.string.filters_title), onBack) }
@@ -79,9 +96,10 @@ fun FiltersScreen(
             BlocklistRow(list, working, { onToggleList(list.id, it) }, { onUpdateList(list.id) }, { onRemoveList(list.id) })
         }
         item {
+            CategoryPicker(category) { category = it }
             FlowRow(Modifier.padding(horizontal = Space.m)) {
                 TextButton({ askUrl = true }, enabled = !working) { Text(stringResource(R.string.filters_add_url)) }
-                TextButton(onAddFile, enabled = !working) { Text(stringResource(R.string.filters_add_file)) }
+                TextButton({ onAddFileAs(category) }, enabled = !working) { Text(stringResource(R.string.filters_add_file)) }
             }
             val message = if (working) R.string.filters_working else error?.message
             if (message != null) {
@@ -93,14 +111,27 @@ fun FiltersScreen(
                 )
             }
         }
+        // Rules come before the presets, so the rule field stays on the first screen as in M1.
         item {
             SectionTitle(stringResource(R.string.filters_rules))
             RuleEditor(onSetRule)
         }
         items(rules, key = { "rule-${it.domain}" }) { rule -> RuleRow(rule) { onDeleteRule(rule.domain) } }
+        if (offered.isNotEmpty()) {
+            item {
+                SectionTitle(stringResource(R.string.filters_presets))
+                Text(
+                    stringResource(R.string.filters_presets_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Space.l),
+                )
+            }
+            items(offered, key = { "preset-${it.url}" }) { PresetRow(it, working) { onAddPreset(it) } }
+        }
     }
 
-    if (askUrl) UrlDialog(onAdd = { askUrl = false; onAddUrl(it) }, onDismiss = { askUrl = false })
+    if (askUrl) UrlDialog(onAdd = { askUrl = false; onAddUrlAs(it, category) }, onDismiss = { askUrl = false })
 }
 
 @Composable
@@ -123,7 +154,7 @@ private fun BlocklistRow(
             Column(Modifier.weight(1f)) {
                 Text(list.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    pluralStringResource(
+                    stringResource(list.category.label) + " · " + pluralStringResource(
                         R.plurals.filters_domains,
                         list.domains,
                         NumberFormat.getIntegerInstance().format(list.domains),
@@ -141,6 +172,52 @@ private fun BlocklistRow(
         }
     }
 }
+
+/** The category a new list gets, from a URL or a file. It decides what the privacy screens call its matches. */
+@Composable
+private fun CategoryPicker(category: Category, onChange: (Category) -> Unit) {
+    Column(Modifier.padding(horizontal = Space.l).testTag("filters_category")) {
+        Text(
+            stringResource(R.string.filters_category_label),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Space.s),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            Category.entries.forEach {
+                FilterChip(selected = category == it, onClick = { onChange(it) }, label = { Text(stringResource(it.label)) })
+            }
+        }
+    }
+}
+
+/** Name, category, source and licence are all shown before anything is downloaded. */
+@Composable
+private fun PresetRow(preset: ListPreset, working: Boolean, onAdd: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = Space.l, end = Space.s, top = Space.s, bottom = Space.s)
+            .testTag("filters_preset"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            Text(preset.name, style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.filters_preset_detail, stringResource(preset.category.label), preset.source, preset.licence),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(onAdd, enabled = !working) { Text(stringResource(R.string.filters_add)) }
+    }
+}
+
+private val Category.label: Int
+    @StringRes get() = when (this) {
+        Category.GENERAL -> R.string.filters_cat_general
+        Category.ADS -> R.string.filters_cat_ads
+        Category.TRACKERS -> R.string.filters_cat_trackers
+        Category.MALWARE -> R.string.filters_cat_malware
+    }
 
 @Composable
 private fun RuleEditor(onSetRule: (String, Boolean) -> Unit) {

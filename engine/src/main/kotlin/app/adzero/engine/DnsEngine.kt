@@ -8,7 +8,17 @@ fun interface Upstream {
     suspend fun query(message: ByteArray): ByteArray
 }
 
-class DnsEvent(val domain: String, val type: Int, val outcome: Outcome)
+/**
+ * The app behind one query. In DNS-only mode the owner lookup often ends after the answer has gone out
+ * (spike S1), so it is filled in later and read only when the event is stored.
+ */
+class Asker(@Volatile var uid: Int? = null)
+
+/** One answered query. [category] is the matching list's category, when a list decided it. */
+class DnsEvent(val domain: String, val type: Int, val outcome: Outcome, val category: Category? = null, private val asker: Asker? = null) {
+    /** The asking app, or null when Android could not say or has not said yet. 1051 is Android's resolver (Private DNS). */
+    val uid: Int? get() = asker?.uid?.takeIf { it > 0 }
+}
 
 /**
  * Decides and answers DNS queries. Safe to call concurrently.
@@ -21,13 +31,19 @@ class DnsEngine(
     private val clock: () -> Long,
     private val onEvent: (DnsEvent) -> Unit = {},
 ) {
+    /** Called with each name under [SELF_TEST_ZONE] that reached AdZero; the diagnostics' self-test listens. */
+    @Volatile var onSelfTest: (String) -> Unit = {}
+
     private val cache = DnsCache(clock)
     private val inFlight = Semaphore(MAX_IN_FLIGHT)
 
     fun clearCache() = cache.clear()
 
-    /** Null when [message] is not a query and must be ignored. */
-    suspend fun resolve(message: ByteArray): ByteArray? {
+    /**
+     * Null when [message] is not a query and must be ignored.
+     * @param asker the asking app, passed through to the event untouched; null when unknown.
+     */
+    suspend fun resolve(message: ByteArray, asker: Asker? = null): ByteArray? {
         if (message.size < Dns.HEADER || message[2].toInt() and 0x80 != 0) return null
         if (message[2].toInt() and 0x78 != 0) return Dns.headerError(message, Rcode.NOTIMP)
         val query = try {
@@ -38,10 +54,15 @@ class DnsEngine(
 
         // Firefox turns off its own DNS-over-HTTPS when this name does not exist, which keeps it filtered.
         if (query.name == FIREFOX_CANARY) return Dns.answer(query, Rcode.NXDOMAIN)
+        // Answered here and never sent upstream or logged: it only proves lookups pass through AdZero.
+        if (query.name.endsWith(".$SELF_TEST_ZONE")) {
+            onSelfTest(query.name)
+            return Dns.answer(query, Rcode.NXDOMAIN)
+        }
 
         val verdict = filter.decide(query.name)
-        if (verdict.blocked) {
-            report(query, verdict)
+        if (verdict.outcome.blocked) {
+            report(query, verdict.outcome, verdict.category, asker)
             return Dns.blocked(query)
         }
 
@@ -51,14 +72,18 @@ class DnsEngine(
             null
         }
         if (entry == null) {
-            report(query, Outcome.FAILED)
+            report(query, Outcome.FAILED, null, asker)
             return Dns.answer(query, Rcode.SERVFAIL)
         }
-        if (verdict != Outcome.ALLOWED_BY_RULE && entry.reply.cnames.any { filter.decide(it).blocked }) {
-            report(query, Outcome.BLOCKED_ALIAS)
-            return Dns.blocked(query)
+        if (verdict.outcome != Outcome.ALLOWED_BY_RULE) {
+            // An alias is labelled with the category of the list that blocks its target.
+            val alias = entry.reply.cnames.firstNotNullOfOrNull { name -> filter.decide(name).takeIf { it.outcome.blocked } }
+            if (alias != null) {
+                report(query, Outcome.BLOCKED_ALIAS, alias.category, asker)
+                return Dns.blocked(query)
+            }
         }
-        report(query, verdict)
+        report(query, verdict.outcome, verdict.category, asker)
         return entry.replyTo(query, clock())
     }
 
@@ -82,11 +107,14 @@ class DnsEngine(
         }
     }
 
-    private fun report(q: DnsQuery, outcome: Outcome) = onEvent(DnsEvent(q.name, q.type, outcome))
+    private fun report(q: DnsQuery, outcome: Outcome, category: Category?, asker: Asker?) =
+        onEvent(DnsEvent(q.name, q.type, outcome, category, asker))
 
-    private companion object {
-        const val MAX_IN_FLIGHT = 256
-        const val FIREFOX_CANARY = "use-application-dns.net"
+    companion object {
+        /** Spike S1: Android's resolver forwards special-use names like this one to the tunnel. */
+        const val SELF_TEST_ZONE = "adzero-selftest.invalid"
+        private const val MAX_IN_FLIGHT = 256
+        private const val FIREFOX_CANARY = "use-application-dns.net"
     }
 }
 

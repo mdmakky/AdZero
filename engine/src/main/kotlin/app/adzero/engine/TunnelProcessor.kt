@@ -13,6 +13,11 @@ class TunnelProcessor(
     private val scope: CoroutineScope,
     private val engine: DnsEngine,
     clock: () -> Long,
+    /**
+     * Finds the app behind a UDP query that arrived without one, off this thread, and fills in the [Asker].
+     * Must never block: it runs before the query is answered.
+     */
+    private val findAsker: ((IpPacket, Asker) -> Unit)? = null,
     private val write: (ByteArray) -> Unit,
 ) {
     private val tcp = TcpDnsServer(scope, engine, clock, write)
@@ -22,23 +27,26 @@ class TunnelProcessor(
 
     fun tick() = tcp.tick()
 
-    fun onPacket(buffer: ByteArray, length: Int) {
+    /** @param asker the app that sent a UDP query, when the caller knows it. TCP queries are logged without one. */
+    fun onPacket(buffer: ByteArray, length: Int, asker: Asker? = null) {
         val ip = IpPacket.parse(buffer, length) ?: return
         when (ip.protocol) {
+            // ponytail: TCP DNS (truncated answers only) carries no UID; add one per connection if it ever matters.
             Protocol.TCP -> tcp.onSegment(ip)
-            Protocol.UDP -> onUdp(ip)
+            Protocol.UDP -> onUdp(ip, asker)
         }
     }
 
-    private fun onUdp(ip: IpPacket) {
+    private fun onUdp(ip: IpPacket, known: Asker?) {
         val seg = ip.payload
         if (seg.size < 8) return
         val length = u16(seg, 4)
         if (length !in 8..seg.size) return
         if (u16(seg, 2) != DNS_PORT) return write(portUnreachable(ip))
+        val asker = known ?: findAsker?.let { find -> Asker().also { find(ip, it) } }
         scope.launch {
             val message = seg.copyOfRange(8, length)
-            val reply = engine.resolve(message) ?: return@launch
+            val reply = engine.resolve(message, asker) ?: return@launch
             write(udpReply(ip, fitToUdp(message, reply)))
         }
     }
