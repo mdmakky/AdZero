@@ -18,6 +18,7 @@
     <string name="home_checked">Checked</string>
     <string name="home_turn_on">Turn on</string>
     <string name="home_turn_off">Turn off</string>
+    <string name="home_privacy">Privacy</string>
     <string name="home_activity">Activity</string>
     <string name="home_filters">Blocklists and rules</string>
     <!-- "Experimental" until the firewall gate passes on Wi-Fi and mobile data (ui-plan.md). -->

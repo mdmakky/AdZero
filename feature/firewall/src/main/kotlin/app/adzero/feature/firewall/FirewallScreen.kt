@@ -23,6 +23,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.adzero.data.AppGroup
 import app.adzero.data.AppRule
+import app.adzero.data.ProfileSummary
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
@@ -53,6 +56,9 @@ import app.adzero.design.R as DesignR
  * The app list. Everything comes from the repository or the running service; nothing here is sample data.
  *
  * @param groups null until the package catalogue has loaded, so the list never flashes empty.
+ * @param profiles shown as the profile chip; empty hides it (before M3 wiring, or while loading).
+ * @param editing set when the list edits one profile's app rules (from the profile editor): the header names
+ *   it instead of showing the chip, and [groups] and [unruled] must be that profile's.
  */
 @Composable
 fun FirewallScreen(
@@ -69,7 +75,12 @@ fun FirewallScreen(
     onFirewallEnabledChange: (Boolean) -> Unit,
     onOpenDefaults: () -> Unit,
     onBack: () -> Unit,
+    profiles: List<ProfileSummary> = emptyList(),
+    editing: ProfileSummary? = null,
+    onSwitchProfile: (id: Long) -> Unit = {},
+    onOpenProfiles: () -> Unit = {},
 ) {
+    val snackbar = remember { SnackbarHostState() }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(AppFilter.ALL) }
     var sort by rememberSaveable { mutableStateOf(AppSort.NAME) }
@@ -78,51 +89,59 @@ fun FirewallScreen(
         groups?.let { visible(it, unruled, lastActive, query, filter, sort, System.currentTimeMillis()) }
     }
 
-    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
-        item {
-            ScreenHeader(stringResource(R.string.firewall_title), onBack) {
-                IconButton(onOpenDefaults) {
-                    Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.firewall_defaults))
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                ScreenHeader(stringResource(R.string.firewall_title), onBack) {
+                    IconButton(onOpenDefaults) {
+                        Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.firewall_defaults))
+                    }
+                }
+                Row(Modifier.padding(start = Space.l, end = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.firewall_experimental),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    TextButton({ about = true }) { Text(stringResource(R.string.firewall_about)) }
+                }
+                if (editing != null) {
+                    Body(stringResource(R.string.profile_editing, editing.name), Modifier.padding(bottom = Space.s))
+                } else {
+                    ProfileChip(profiles, onSwitchProfile, onOpenProfiles, snackbar, Modifier.padding(horizontal = Space.l))
+                }
+                StatusBanner(firewallEnabled, status, onFirewallEnabledChange)
+            }
+            item { SearchField(query) { query = it } }
+            item {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.l),
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                ) {
+                    AppFilter.entries.forEach {
+                        FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(stringResource(it.label)) })
+                    }
+                }
+                SortButton(sort) { sort = it }
+            }
+            when {
+                rows == null -> item {
+                    Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+                rows.isEmpty() -> item { EmptyState(query, filter) { query = "" } }
+                else -> items(rows, key = { it.uid }) { group ->
+                    AppRow(group, unruled, icon, { onOpenApp(group.uid) }, { onSetRule(group.uid, it) }, Modifier.animateItem())
                 }
             }
-            Row(Modifier.padding(start = Space.l, end = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.firewall_experimental),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                TextButton({ about = true }) { Text(stringResource(R.string.firewall_about)) }
-            }
-            StatusBanner(firewallEnabled, status, onFirewallEnabledChange)
-        }
-        item { SearchField(query) { query = it } }
-        item {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.l),
-                horizontalArrangement = Arrangement.spacedBy(Space.s),
-            ) {
-                AppFilter.entries.forEach {
-                    FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(stringResource(it.label)) })
+            // Orphans are rules, not apps: only shown in the unfiltered and blocked views.
+            if (groups != null && query.isBlank() && filter in setOf(AppFilter.ALL, AppFilter.BLOCKED) && orphans.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.firewall_not_installed)) }
+                items(orphans, key = { "orphan-${it.packageName}" }) { rule ->
+                    OrphanRow(rule) { onRemoveOrphan(rule.packageName) }
                 }
             }
-            SortButton(sort) { sort = it }
         }
-        when {
-            rows == null -> item {
-                Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            }
-            rows.isEmpty() -> item { EmptyState(query, filter) { query = "" } }
-            else -> items(rows, key = { it.uid }) { group ->
-                AppRow(group, unruled, icon, { onOpenApp(group.uid) }, { onSetRule(group.uid, it) }, Modifier.animateItem())
-            }
-        }
-        // Orphans are rules, not apps: only shown in the unfiltered and blocked views.
-        if (groups != null && query.isBlank() && filter in setOf(AppFilter.ALL, AppFilter.BLOCKED) && orphans.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.firewall_not_installed)) }
-            items(orphans, key = { "orphan-${it.packageName}" }) { rule ->
-                OrphanRow(rule) { onRemoveOrphan(rule.packageName) }
-            }
-        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
     if (about) AboutFirewallSheet { about = false }
 }

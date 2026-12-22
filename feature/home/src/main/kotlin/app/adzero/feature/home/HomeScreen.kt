@@ -21,8 +21,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -40,7 +43,13 @@ import app.adzero.vpn.ProtectionStatus
 import java.text.NumberFormat
 import app.adzero.design.R as DesignR
 
-/** Everything shown here is reported by the running VPN service. */
+/**
+ * Everything shown here is reported by the running VPN service.
+ *
+ * @param profileChip the profile chip (`:feature:firewall` ProfileChip), shown under the protection state. It
+ *   gets this screen's snackbar host for the switch notice. Hidden when null.
+ * @param onOpenPrivacy shows the "Privacy" row when set.
+ */
 @Composable
 fun HomeScreen(
     status: ProtectionStatus,
@@ -52,61 +61,72 @@ fun HomeScreen(
     onOpenFilters: () -> Unit,
     onOpenFirewall: () -> Unit,
     onOpenSettings: () -> Unit,
+    profileChip: (@Composable (SnackbarHostState) -> Unit)? = null,
+    onOpenPrivacy: (() -> Unit)? = null,
 ) {
     val on = status.state == ProtectionState.ON
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = Space.l, end = Space.s, top = Space.s),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.home_title), style = MaterialTheme.typography.titleLarge)
-            IconButton(onClick = onOpenSettings) {
-                Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.home_open_settings))
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.l).widthIn(max = 400.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+    val snackbar = remember { SnackbarHostState() }
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = Space.l, end = Space.s, top = Space.s),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                ZeroMark(active = on, modifier = Modifier.height(176.dp))
-                Spacer(Modifier.height(Space.l))
+                Text(stringResource(R.string.home_title), style = MaterialTheme.typography.titleLarge)
+                IconButton(onClick = onOpenSettings) {
+                    Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.home_open_settings))
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
-                    Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.l).widthIn(max = 400.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        stringResource(title(status.state)),
-                        style = MaterialTheme.typography.headlineMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    body(status, consentDenied, dnsProvider)?.let {
-                        Spacer(Modifier.height(Space.s))
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-                if (on) {
+                    ZeroMark(active = on, modifier = Modifier.height(176.dp))
                     Spacer(Modifier.height(Space.l))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
-                        Count(R.string.home_blocked, status.blocked)
-                        Count(R.string.home_checked, status.checked)
+                    Column(
+                        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            stringResource(title(status.state)),
+                            style = MaterialTheme.typography.headlineMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        body(status, consentDenied, dnsProvider)?.let {
+                            Spacer(Modifier.height(Space.s))
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                    if (on) {
+                        Spacer(Modifier.height(Space.l))
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
+                            Count(R.string.home_blocked, status.blocked)
+                            Count(R.string.home_checked, status.checked)
+                        }
+                    }
+                    profileChip?.let {
+                        Spacer(Modifier.height(Space.m))
+                        it(snackbar)
                     }
                 }
             }
+            PowerButton(status.state, onTurnOn, onTurnOff)
+            Spacer(Modifier.height(Space.s))
+            onOpenPrivacy?.let { LinkRow(R.string.home_privacy, it) }
+            LinkRow(R.string.home_activity, onOpenActivity)
+            LinkRow(R.string.home_filters, onOpenFilters)
+            LinkRow(R.string.home_firewall, onOpenFirewall)
+            Spacer(Modifier.height(Space.s))
         }
-        PowerButton(status.state, onTurnOn, onTurnOff)
-        Spacer(Modifier.height(Space.s))
-        LinkRow(R.string.home_activity, onOpenActivity)
-        LinkRow(R.string.home_filters, onOpenFilters)
-        LinkRow(R.string.home_firewall, onOpenFirewall)
-        Spacer(Modifier.height(Space.s))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
