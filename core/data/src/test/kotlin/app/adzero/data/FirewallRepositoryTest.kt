@@ -6,7 +6,12 @@ import app.adzero.engine.FirewallPolicy
 import app.adzero.engine.FlowVerdict
 import app.adzero.engine.Mask
 import app.adzero.engine.NetworkKind
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -142,6 +147,34 @@ class FirewallRepositoryTest {
         settings.setActiveProfileId(42)
         assertEquals(1L, repo.activeProfile.first().id)
         assertEquals(FlowVerdict.BLOCKED_BY_DEFAULT, repo.policy.first().decide(10_001, wifi))
+    }
+
+    @Test fun switchingProfileEmitsExactlyOneNewPolicy() = runTest {
+        val dao = FakeFirewallDao().apply {
+            profiles.value = listOf(FirewallProfile(1, "Default"), FirewallProfile(2, "Strict", blockUnruled = Mask.ALL_NETWORKS))
+            rules.value = listOf(rule("a", Mask.WIFI, profile = 1), rule("a", 0, profile = 2))
+        }
+        val (repo, _, settings) = repo(listOf(pkg("a", 10_001), pkg("b", 10_002)), dao)
+        settings.setFirewallEnabled(true)
+        val seen = java.util.concurrent.CopyOnWriteArrayList<FirewallPolicy>()
+        backgroundScope.launch(Dispatchers.Default) { repo.policy.collect { seen += it } }
+        settle { seen.size == 1 }
+
+        settings.setActiveProfileId(2)
+        settle { seen.size >= 2 }
+        withContext(Dispatchers.Default) { delay(500) } // room for a stray intermediate policy
+
+        assertEquals(2, seen.size)
+        // Profile 2 as a whole: its explicit allow for a and its blocking default for b. No mix of the two profiles.
+        assertEquals(FlowVerdict.ALLOWED, seen.last().decide(10_001, wifi))
+        assertEquals(FlowVerdict.BLOCKED_BY_DEFAULT, seen.last().decide(10_002, wifi))
+        settings.setThemeMode(ThemeMode.DARK) // unrelated settings make no policy
+        withContext(Dispatchers.Default) { delay(300) }
+        assertEquals(2, seen.size)
+    }
+
+    private suspend fun settle(done: () -> Boolean) = withContext(Dispatchers.Default) {
+        withTimeout(5_000) { while (!done()) delay(10) }
     }
 
     @Test fun policyIsOpenUntilFirewallEnabled() = runTest {

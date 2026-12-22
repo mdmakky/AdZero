@@ -52,10 +52,18 @@ class FirewallRepository @Inject constructor(
         all.find { it.id == id } ?: all.find { it.id == FirewallProfile.DEFAULT_ID } ?: FirewallProfile(FirewallProfile.DEFAULT_ID, "Default")
     }.distinctUntilChanged()
 
-    private val rules = activeProfile.map { it.id }.distinctUntilChanged().flatMapLatest { dao.rules(it) }
+    // The profile and its rules arrive as one value, so a switch never pairs one profile's default with
+    // another profile's rules, and emits one policy instead of one per upstream.
+    private val profileRules = activeProfile.flatMapLatest { p -> dao.rules(p.id).map { p to it } }
+    private val rules = profileRules.map { it.second }
 
     /** Installed apps grouped by UID with the active profile's rules, sorted by label. */
     val groups: Flow<List<AppGroup>> = combine(packages, rules, ::groupsOf).flowOn(Dispatchers.Default)
+
+    // Only the settings the policy reads; activeProfileId already arrives through profileRules.
+    private val firewallSettings = settings.settings.distinctUntilChanged { a, b ->
+        a.firewallEnabled == b.firewallEnabled && a.blockUnknownTraffic == b.blockUnknownTraffic
+    }
 
     /** Rules whose package is not installed; shown under "Not installed". */
     val orphans: Flow<List<AppRule>> = combine(packages, rules) { installed, all ->
@@ -64,7 +72,9 @@ class FirewallRepository @Inject constructor(
     }
 
     /** A new snapshot whenever rules, the profile, installed apps or firewall settings change; [FirewallPolicy.OPEN] while the firewall is off. */
-    val policy: Flow<FirewallPolicy> = combine(groups, activeProfile, settings.settings, ::policyOf).flowOn(Dispatchers.Default)
+    val policy: Flow<FirewallPolicy> = combine(packages, profileRules, firewallSettings) { installed, (profile, all), s ->
+        policyOf(groupsOf(installed, all), profile, s)
+    }.flowOn(Dispatchers.Default)
 
     /**
      * Writes [mask] to every package of [uid]'s group. 0 is an explicit "allow", which beats a blocking

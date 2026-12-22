@@ -116,7 +116,7 @@ interface FirewallDao {
     @Query("UPDATE firewall_profile SET blockUnruled = :mask WHERE id = :profileId")
     suspend fun setUnruledDefault(profileId: Long, mask: Int)
 
-    // ponytail: insert and delete exist for the cascade test and M3's profile screen; no repository API uses them yet.
+    // ponytail: used by the cascade test only; ProfileDao owns profile writes.
     @Insert
     suspend fun insert(profile: FirewallProfile): Long
 
@@ -164,3 +164,57 @@ internal class SeedDefaultProfile : AutoMigrationSpec {
 /** Also called from [DefaultBlocklist.onCreate] for fresh installs. */
 internal fun seedDefaultProfile(db: SupportSQLiteDatabase) =
     db.execSQL("INSERT OR IGNORE INTO firewall_profile (id, name, blockUnruled) VALUES (1, 'Default', 0)")
+
+/** Profiles as a whole, and their domain rules. App rules stay in [FirewallDao]. */
+@Dao
+interface ProfileDao {
+    @Query(
+        """SELECT p.id, p.name, p.template, p.blockUnruled,
+            (SELECT COUNT(*) FROM app_rule WHERE profileId = p.id) AS appRules,
+            (SELECT COUNT(*) FROM profile_rule WHERE profileId = p.id) AS domainRules,
+            p.id = :activeId AS active
+        FROM firewall_profile p ORDER BY p.createdAt, p.id""",
+    )
+    fun summaries(activeId: Long): Flow<List<ProfileSummary>>
+
+    @Query("SELECT * FROM firewall_profile WHERE id = :id")
+    suspend fun profile(id: Long): FirewallProfile?
+
+    @Insert
+    suspend fun insert(profile: FirewallProfile): Long
+
+    @Query("UPDATE firewall_profile SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    /** Profile 1 is the default and is never deleted. App and domain rules go with the profile (cascade). */
+    @Query("DELETE FROM firewall_profile WHERE id = :id AND id != 1")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM profile_rule WHERE profileId = :profileId ORDER BY domain")
+    fun domainRules(profileId: Long): Flow<List<ProfileRule>>
+
+    @Upsert
+    suspend fun putDomainRule(rule: ProfileRule)
+
+    @Query("DELETE FROM profile_rule WHERE profileId = :profileId AND domain = :domain")
+    suspend fun removeDomainRule(profileId: Long, domain: String)
+
+    @Query(
+        """INSERT INTO app_rule (profileId, packageName, blockWifi, blockMobile, blockRoaming, blockScreenOff, updatedAt)
+        SELECT :to, packageName, blockWifi, blockMobile, blockRoaming, blockScreenOff, updatedAt FROM app_rule WHERE profileId = :from""",
+    )
+    suspend fun copyAppRules(from: Long, to: Long)
+
+    @Query("INSERT INTO profile_rule (profileId, domain, allow) SELECT :to, domain, allow FROM profile_rule WHERE profileId = :from")
+    suspend fun copyDomainRules(from: Long, to: Long)
+
+    /** A copy of profile [id] with its default, app rules and domain rules, named [name]. */
+    @Transaction
+    suspend fun duplicate(id: Long, name: String, createdAt: Long): Long {
+        val source = requireNotNull(profile(id)) { "No profile $id" }
+        val copy = insert(source.copy(id = 0, name = name, createdAt = createdAt))
+        copyAppRules(id, copy)
+        copyDomainRules(id, copy)
+        return copy
+    }
+}

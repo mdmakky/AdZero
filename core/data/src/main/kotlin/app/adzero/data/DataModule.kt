@@ -44,4 +44,7 @@ internal object DataModule {
 
     @Provides
     fun flowEvents(db: AdZeroDatabase): FlowEventDao = db.flowEvents()
+
+    @Provides
+    fun profiles(db: AdZeroDatabase): ProfileDao = db.profiles()
 }

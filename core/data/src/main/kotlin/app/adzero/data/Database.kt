@@ -115,6 +115,7 @@ abstract class AdZeroDatabase : RoomDatabase() {
     abstract fun blocklists(): BlocklistDao
     abstract fun firewall(): FirewallDao
     abstract fun flowEvents(): FlowEventDao
+    abstract fun profiles(): ProfileDao
 }
 
 /** Registers the list bundled in assets, so protection works before anything is downloaded. */
