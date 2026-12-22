@@ -19,6 +19,7 @@ class ProfileRepository @Inject constructor(
     private val dao: ProfileDao,
     private val firewall: FirewallRepository,
     private val settings: SettingsRepository,
+    private val schedules: ScheduleRepository,
 ) {
     private val activeId = firewall.activeProfile.map { it.id }.distinctUntilChanged()
 
@@ -44,7 +45,15 @@ class ProfileRepository @Inject constructor(
         dao.delete(id)
     }
 
-    suspend fun setActive(id: Long) = settings.setActiveProfileId(id)
+    /**
+     * A [manual] choice (app, Quick Settings tile) holds until the next schedule boundary (D6); with no schedule
+     * there is no hold. The scheduler passes `manual = false` through [ScheduleRepository.apply] instead.
+     */
+    suspend fun setActive(id: Long, manual: Boolean = true) {
+        // The hold first: if the process dies between the writes, the old profile stays rather than being overridden.
+        if (manual) settings.setManualProfileUntil(schedules.state().nextBoundary?.toEpochMilli() ?: 0)
+        settings.setActiveProfileId(id)
+    }
 
     fun domainRules(profileId: Long): Flow<List<ProfileRule>> = dao.domainRules(profileId)
 

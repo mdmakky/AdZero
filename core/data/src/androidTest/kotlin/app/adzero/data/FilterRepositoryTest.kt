@@ -34,7 +34,7 @@ class FilterRepositoryTest {
     private fun TestScope.repos(): Triple<FilterRepository, ProfileRepository, SettingsRepository> {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create { File(dir, "s.preferences_pb") })
         val firewall = FirewallRepository(db.firewall(), InstalledApps({ emptyList() }, backgroundScope), settings)
-        val profiles = ProfileRepository(db.profiles(), firewall, settings)
+        val profiles = ProfileRepository(db.profiles(), firewall, settings, ScheduleRepository(db.schedules(), settings))
         return Triple(FilterRepository(context, db.rules(), db.blocklists(), profiles), profiles, settings)
     }
 

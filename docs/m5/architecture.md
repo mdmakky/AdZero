@@ -59,13 +59,13 @@ Atomic swap and keep-old (unchanged principle, M1): stage in a temp file in the 
 
 | Piece | Module | New or changed | Notes |
 |---|---|---|---|
-| `Schedule`, `activeAt(schedules, manual, now, zone)` | `:engine` | new, pure JVM | A schedule is: profile, days of week, start minute, end minute (may cross midnight). The function returns the profile that should be active and the next boundary. A manual choice holds until the next boundary (D6). Uses `java.time`. |
-| `profile_schedule` table, `ScheduleRepository` | `:core:data` | new | CRUD; a `Flow` for the editor; `nextBoundary()`. |
-| `ScheduleReceiver` | `:vpn` | new | Fires on the alarm. Computes `activeAt`, calls `ProfileRepository.setActive` only if it differs, arms the next alarm with `setWindow(RTC_WAKEUP, t, 10 min)`. No exact-alarm permission (D5). |
-| `RestoreReceiver` | `:vpn` | changed | Also re-arms the schedule alarm on boot and app update. New actions: `TIME_SET`, `TIMEZONE_CHANGED`. |
-| Service screen-on hook | `:vpn` | changed | On screen on, recompute `activeAt`. Cheap: one table read and one comparison. Only when at least one schedule exists. |
-| Manual override | `:core:data` | changed | `ProfileRepository.setActive` records `manualUntil` = next boundary in DataStore. Tile and app both go through it ([code] `ProfileTileService.kt:42`). |
-| Schedule editor | `:feature:firewall` | new screen | Under Profiles. Copy: "Switches within about 10 minutes of the set time, later if the phone is idle." |
+| `ScheduleWindow`, `Schedules.activeAt(schedules, manualUntil, now: ZonedDateTime, outside)` | `:engine` | new, pure JVM | A schedule is: profile, days of week, start minute, end minute (may cross midnight). Returns the profile to switch to (null: leave the current one) and the next boundary. Higher id wins an overlap; Default outside every window; DST and zone rules in `lane-la.md`. A manual choice holds until the next boundary (D6). |
+| `profile_schedule` table, `ScheduleRepository` | `:core:data` | new | CRUD; a `Flow` for the editor; `anyLive`; `state()`; `apply()` switches (no hold) and returns the next boundary. Edits end a manual hold. |
+| `ScheduleReceiver`, `ScheduleAlarm` | `:vpn` | new | Fires on the alarm. `sync()`: `ScheduleRepository.apply()`, then arms the next boundary with `setAndAllowWhileIdle(RTC_WAKEUP, t, pi)` (inexact, no exact-alarm permission, D5). Changed from `setWindow` after spike S-A: `setWindow` waited for an idle exit in deep Doze. Never starts the VPN. |
+| `RestoreReceiver` | `:vpn` | changed | Calls `ScheduleAlarm.sync()` on boot, app update, `TIME_SET` and `TIMEZONE_CHANGED`; restores protection on boot and update only. |
+| Service hook | `:vpn` | changed | `ScheduleAlarm.follow()` in the tunnel scope: `sync()` at tunnel start, then on every screen-on through a runtime receiver registered only while a live schedule exists. Cheap: one table read and one comparison. |
+| Manual override | `:core:data` | changed | `ProfileRepository.setActive(id, manual = true)` records `manualProfileUntil` = next boundary in DataStore (0 without schedules). Tile and app both go through it ([code] `ProfileTileService.kt:42`). The scheduler writes the profile directly and sets no hold. |
+| Schedule editor | `:feature:firewall` | new screen | Under Profiles. Copy: "Switches within a few minutes of the set time, later if the phone is idle." |
 
 Wi-Fi network triggers: not built. Spike S-W only (D7). Location triggers: rejected (D8).
 
