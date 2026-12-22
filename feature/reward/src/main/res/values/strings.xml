@@ -69,4 +69,29 @@
     <string name="reward_lifts_yes">Lifted: blocks from ad lists and general lists.</string>
     <string name="reward_lifts_never">Never lifted: your rules, tracker lists and malware lists.</string>
     <string name="reward_rule_wins">Your rule blocking %1$s still applies.</string>
+
+    <string name="reward_session_title">Ad activity</string>
+    <string name="reward_facts">What AdZero saw</string>
+    <string name="reward_fact_started">Started</string>
+    <string name="reward_fact_last">Last lookup</string>
+    <string name="reward_fact_app">App</string>
+    <string name="reward_fact_networks">Networks</string>
+    <string name="reward_domains">Lookups</string>
+    <plurals name="reward_lookups">
+        <item quantity="one">%1$d lookup</item>
+        <item quantity="other">%1$d lookups</item>
+    </plurals>
+    <string name="reward_domain_line">%1$s · %2$s · %3$s</string>
+    <string name="reward_blocked">Blocked</string>
+    <string name="reward_blocked_by">Blocked by %1$s</string>
+    <string name="reward_allowed">Allowed</string>
+    <string name="reward_inference">What this probably means</string>
+    <string name="reward_inference_not_loaded">The ad probably did not load: AdZero blocked every ad request to %1$s.</string>
+    <string name="reward_inference_partly">The ad probably loaded, perhaps not fully: AdZero blocked some lookups to %1$s and allowed others.</string>
+    <string name="reward_inference_allowed">The ad probably loaded: AdZero allowed every lookup to %1$s.</string>
+    <string name="reward_confidence_chip">%1$s confidence</string>
+    <string name="reward_rules_title">How confidence is set</string>
+    <string name="reward_rule_high">High: Android named the app, AdZero blocked at least 2 ad request or media hosts of one network, and allowed none of that network.</string>
+    <string name="reward_rule_medium">Medium: Android named the app, and some of the network\'s lookups were blocked and some allowed, or only its configuration or tracking hosts were blocked.</string>
+    <string name="reward_rule_low">Low: a single blocked lookup, only unlisted ad hosts, or an app Android did not name.</string>
 </resources>
