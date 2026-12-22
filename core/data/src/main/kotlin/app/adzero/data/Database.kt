@@ -156,6 +156,7 @@ abstract class AdZeroDatabase : RoomDatabase() {
     abstract fun stats(): StatDao
     abstract fun reward(): RewardDao
     abstract fun schedules(): ScheduleDao
+    abstract fun backup(): BackupDao
 }
 
 /** Registers the list bundled in assets, so protection works before anything is downloaded. */
