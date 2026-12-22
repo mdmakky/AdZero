@@ -10,7 +10,7 @@
 #include <time.h>
 #include <unistd.h>
 
-long csum_checked, csum_bad;
+long csum_checked, csum_bad, app_sent, app_received;
 
 int tun_pair_open(int fds[2]) {
     if (socketpair(AF_UNIX, SOCK_DGRAM, 0, fds) < 0) return -1;
@@ -169,7 +169,10 @@ int pkt_fragment(const uint8_t *packet, size_t len, size_t chunk, uint8_t frags[
 int app_send(int fd, const uint8_t *packet, size_t len) {
     for (;;) {
         ssize_t n = send(fd, packet, len, 0);
-        if (n == (ssize_t)len) return 0;
+        if (n == (ssize_t)len) {
+            app_sent++;
+            return 0;
+        }
         if (n < 0 && errno == EINTR) continue;
         perror("app_send");
         return -1;
@@ -260,6 +263,7 @@ size_t app_recv(int fd, uint8_t *buf, size_t cap, int timeout_ms) {
     if (poll(&pf, 1, timeout_ms) <= 0) return 0;
     ssize_t n = recv(fd, buf, cap, 0);
     if (n <= 0) return 0;
+    app_received++;
     verify(buf, (size_t)n);
     return (size_t)n;
 }

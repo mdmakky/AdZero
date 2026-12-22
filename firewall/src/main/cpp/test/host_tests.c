@@ -551,6 +551,161 @@ static void icmp_error_is_never_answered(void) {
     CHECK(counter(ADZ_REFUSED_OTHER) == 3);
 }
 
+/* ---- E6: commands, caps, deadlines, counters ---- */
+/* Opens an allowed, established TCP flow to the echo server (which must be listening and started). */
+static int open_tcp(struct tcpc *c, int fam, uint16_t sport, int32_t uid) {
+    int before = nflows();
+    tcpc_init(c, T.fds[1], fam, app_addr(fam), lo_addr(fam), sport, T.srv.port);
+    if (tcpc_syn(c) < 0) return -1;
+    const struct adz_flow *f = wait_flow(before + 1, 1000);
+    if (f == NULL) return -1;
+    adz_verdict(T.e, f->id, 1, uid);
+    return tcpc_wait_synack(c, 2000) == 1 ? 0 : -1;
+}
+
+/* Reads packets until an RST for each of the given client ports arrives; returns the bitmask seen. */
+static int wait_rsts(const uint16_t *ports, int n, int timeout_ms) {
+    static uint8_t b[65536];
+    int seen = 0;
+    for (long long end = now_ms() + timeout_ms; seen != (1 << n) - 1 && now_ms() < end;) {
+        size_t k = app_recv(T.fds[1], b, sizeof b, 50);
+        struct pkt p;
+        if (k == 0 || pkt_parse(b, k, &p) < 0 || p.proto != 6 || !(p.flags & F_RST)) continue;
+        for (int i = 0; i < n; i++)
+            if (p.dport == ports[i]) seen |= 1 << i;
+    }
+    return seen;
+}
+
+static void reset_upstream_rsts_every_tcp_flow(void) {
+    CHECK(echo_listen(&T.srv, 4) == 0);
+    echo_start(&T.srv, 2);
+    CHECK(udp_echo_start(&T.usrv, 4) == 0);
+    CHECK(start_default() == 0);
+    struct tcpc a, b;
+    CHECK(open_tcp(&a, 4, 43001, 10001) == 0);
+    CHECK(open_tcp(&b, 4, 43002, 10002) == 0);
+    uint8_t pkt[256], reply[2048];
+    CHECK(udp_send(4, LO4, 43003, T.usrv.port, (const uint8_t *)"u", 1, pkt) > 0);
+    const struct adz_flow *f = wait_flow(3, 1000);
+    CHECK(f != NULL);
+    adz_verdict(T.e, f->id, 1, 10003);
+    CHECK(read_whole(reply, 1000) > 0);
+    adz_reset_upstream(T.e);
+    const uint16_t ports[2] = {43001, 43002};
+    CHECK(wait_rsts(ports, 2, 1000) == 3);
+    for (long long end = now_ms() + 500; R.nclosed < 3 && now_ms() < end;) usleep(1000);
+    CHECK(R.nclosed == 3 && counter(ADZ_UPSTREAM_RESET) == 1);
+}
+
+static void abort_uids_touches_only_those_uids(void) {
+    CHECK(echo_listen(&T.srv, 4) == 0);
+    echo_start(&T.srv, 2);
+    CHECK(start_default() == 0);
+    struct tcpc a, b;
+    CHECK(open_tcp(&a, 4, 43101, 10001) == 0);
+    CHECK(open_tcp(&b, 4, 43102, 10002) == 0);
+    const int32_t uids[1] = {10002};
+    adz_abort_uids(T.e, uids, 1);
+    const uint16_t ports[2] = {43102, 43101};
+    CHECK(wait_rsts(ports, 2, 300) == 1); /* only 43102 */
+    CHECK(tcpc_echo(&a, 10000, 2000) == 0);
+}
+
+static void tcp_cap_rsts_new_syn(void) {
+    struct adz_config c = default_config();
+    c.max_tcp = 1;
+    CHECK(start(&c) == 0);
+    struct tcpc a, b;
+    tcpc_init(&a, T.fds[1], 4, APP4, LO4, 43201, 9);
+    tcpc_init(&b, T.fds[1], 4, APP4, LO4, 43202, 9);
+    CHECK(tcpc_syn(&a) == 0);
+    CHECK(wait_flow(1, 1000) != NULL);
+    CHECK(tcpc_syn(&b) == 0);
+    CHECK(tcpc_wait_rst(&b, 500) == 1);
+    CHECK(nflows() == 1 && counter(ADZ_CAP_TCP) == 1);
+}
+
+static void tcp_idle_flow_is_reset(void) {
+    CHECK(echo_listen(&T.srv, 4) == 0);
+    echo_start(&T.srv, 1);
+    CHECK(start_default() == 0);
+    struct tcpc a;
+    CHECK(open_tcp(&a, 4, 43301, 10001) == 0);
+    CHECK(tcpc_echo(&a, 1000, 2000) == 0);
+    __atomic_fetch_add(&adz_test_clock_offset_ms, 9 * 60 * 1000, __ATOMIC_RELAXED);
+    adz_test_kick(T.e);
+    CHECK(tcpc_wait_rst(&a, 200) == 0); /* 9 minutes idle: still open */
+    __atomic_fetch_add(&adz_test_clock_offset_ms, 61 * 1000, __ATOMIC_RELAXED);
+    adz_test_kick(T.e);
+    CHECK(tcpc_wait_rst(&a, 1000) == 1);
+}
+
+static void set_network_binds_new_sockets(void) {
+    CHECK(start_default() == 0);
+    adz_set_network(T.e, 42);
+    uint8_t pkt[256];
+    CHECK(udp_send(4, LO4, 43401, 9999, (const uint8_t *)"n", 1, pkt) > 0);
+    CHECK(wait_flow(1, 1000) != NULL);
+    CHECK(adz_test_bound_network() == 42);
+    adz_set_network(T.e, 0);
+    CHECK(udp_send(4, LO4, 43402, 9999, (const uint8_t *)"n", 1, pkt) > 0);
+    CHECK(wait_flow(2, 1000) != NULL);
+    CHECK(adz_test_bound_network() == 0);
+}
+
+static void idle_engine_sleeps(void) {
+    CHECK(start_default() == 0);
+    usleep(100000);
+    uint64_t before = adz_test_loops(T.e);
+    usleep(2000000);
+    CHECK(adz_test_loops(T.e) == before);
+}
+
+static void counters_match_traffic(void) {
+    CHECK(echo_listen(&T.srv, 4) == 0);
+    echo_start(&T.srv, 1);
+    CHECK(udp_echo_start(&T.usrv, 4) == 0);
+    CHECK(start_default() == 0);
+    long sent0 = app_sent, recv0 = app_received;
+    struct tcpc a;
+    CHECK(open_tcp(&a, 4, 43501, 10001) == 0);
+    CHECK(tcpc_echo(&a, 100000, 5000) == 0);
+    uint8_t data[500], pkt[1024], reply[2048];
+    fill(data, sizeof data, 3);
+    CHECK(udp_send(4, LO4, 43502, T.usrv.port, data, sizeof data, pkt) > 0);
+    const struct adz_flow *f = wait_flow(2, 1000);
+    CHECK(f != NULL);
+    adz_verdict(T.e, f->id, 1, 10002);
+    CHECK(read_whole(reply, 1000) > 0);
+    /* Close the TCP flow from the app: FIN, the echo server's FIN back, final ACK. */
+    uint8_t fin[128], b[65536];
+    size_t n = pkt_tcp(fin, 4, APP4, LO4, 43501, T.srv.port, a.snd_nxt, a.rcv_nxt, F_FIN | F_ACK, NULL, 0);
+    CHECK(app_send(T.fds[1], fin, n) == 0);
+    for (long long end = now_ms() + 1000; !a.got_fin && now_ms() < end;) {
+        size_t k = app_recv(T.fds[1], b, sizeof b, 50);
+        struct pkt p;
+        if (k && pkt_parse(b, k, &p) == 0 && p.proto == 6 && (p.flags & F_FIN)) {
+            a.got_fin = 1;
+            n = pkt_tcp(fin, 4, APP4, LO4, 43501, T.srv.port, a.snd_nxt + 1, p.seq + 1, F_ACK, NULL, 0);
+            CHECK(app_send(T.fds[1], fin, n) == 0);
+        }
+    }
+    CHECK(a.got_fin);
+    for (long long end = now_ms() + 1000; R.nclosed < 1 && now_ms() < end;) usleep(1000);
+    while (app_recv(T.fds[1], b, sizeof b, 100) > 0) {}
+    uint64_t c[ADZ_COUNTERS];
+    adz_counters(T.e, c);
+    CHECK(c[ADZ_TUN_READS] == (uint64_t)(app_sent - sent0));
+    CHECK(c[ADZ_TUN_WRITES] == (uint64_t)(app_received - recv0));
+    CHECK(c[ADZ_SOCK_READ_BYTES] == 100000 + sizeof data);
+    CHECK(c[ADZ_TCP_OPENED] == 1 && c[ADZ_UDP_OPENED] == 1 && c[ADZ_MALFORMED] == 0 && c[ADZ_PENDING_DROPPED] == 0);
+    pthread_mutex_lock(&R.mu);
+    int ok = R.nclosed == 1 && R.closed[0][1] == 100000 && R.closed[0][2] == 100000;
+    pthread_mutex_unlock(&R.mu);
+    CHECK(ok); /* the TCP flow closed with its byte counts; the UDP flow is still open */
+}
+
 /* Runs last: every packet any test read from the tun had its checksums verified in app_recv. */
 static void every_reply_has_valid_checksums(void) {
     fprintf(stderr, "  %ld checksums verified\n", csum_checked);
@@ -585,6 +740,13 @@ static const struct { const char *name; void (*fn)(void); } tests[] = {
     TEST(reply_larger_than_mtu_is_fragmented),
     TEST(icmp_echo_gets_admin_prohibited),
     TEST(icmp_error_is_never_answered),
+    TEST(reset_upstream_rsts_every_tcp_flow),
+    TEST(abort_uids_touches_only_those_uids),
+    TEST(tcp_cap_rsts_new_syn),
+    TEST(tcp_idle_flow_is_reset),
+    TEST(set_network_binds_new_sockets),
+    TEST(idle_engine_sleeps),
+    TEST(counters_match_traffic),
     TEST(every_reply_has_valid_checksums),
 };
 

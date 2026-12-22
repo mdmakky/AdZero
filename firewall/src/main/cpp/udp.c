@@ -57,8 +57,8 @@ u8_t uflow_packet(struct pbuf *p, const uint8_t *head, size_t hlen, size_t l4off
             size_t n = pbuf_copy_partial(p, E->out, p->tot_len, 0);
             if (E->cb.dns) E->cb.dns(E->cb.ctx, E->out, n);
         } else {
-            port_unreachable(head, hlen); /* PD1: DoH3/QUIC to the virtual DNS fails fast */
             COUNT(ADZ_REFUSED_UDP);
+            port_unreachable(head, hlen); /* PD1: DoH3/QUIC to the virtual DNS fails fast */
         }
         pbuf_free(p);
         return 1;
@@ -71,18 +71,18 @@ u8_t uflow_packet(struct pbuf *p, const uint8_t *head, size_t hlen, size_t l4off
     if (f && f->state == F_OPEN) {
         send_up(f, p);
     } else if (f) { /* F_REFUSED: refused again without asking */
-        ipx_prohibited(head, hlen);
         COUNT(ADZ_REFUSED_UDP);
+        ipx_prohibited(head, hlen);
     } else if (E->nudp >= E->cfg.max_udp) {
-        port_unreachable(head, hlen);
         COUNT(ADZ_CAP_UDP);
+        port_unreachable(head, hlen);
     } else {
         int fd = flow_socket(k.family, SOCK_DGRAM);
         f = fd < 0 ? NULL : flow_new(&k, fd);
         if (f == NULL) {
             if (fd >= 0) close(fd);
-            port_unreachable(head, hlen);
             COUNT(ADZ_REFUSED_UDP);
+            port_unreachable(head, hlen);
         } else {
             flow_park(f, p);
             if (E->cb.new_flow) E->cb.new_flow(E->cb.ctx, &f->k);
@@ -98,8 +98,8 @@ static void reply_parked(struct flow *f, uint8_t type4, uint8_t code4, uint8_t t
     for (int i = 0; i < f->nparked; i++) {
         uint8_t head[1280];
         size_t hlen = ipx_head(f->parked[i], head, sizeof head);
-        ipx_icmp(head, hlen, type4, code4, type6, code6);
         COUNT(ADZ_REFUSED_UDP);
+        ipx_icmp(head, hlen, type4, code4, type6, code6);
         pbuf_free(f->parked[i]);
     }
     f->nparked = 0;

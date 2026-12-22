@@ -55,6 +55,7 @@ int pkt_parse(const uint8_t *b, size_t n, struct pkt *p);
 /* Reassembles fragments as they are read: returns the whole datagram's length in out once complete, else 0. */
 size_t reass_add(const uint8_t *b, size_t n, uint8_t *out);
 extern long csum_checked, csum_bad;
+extern long app_sent, app_received; /* packets the app side wrote and read */
 
 /* ---- a minimal TCP client on the app side: lossless channel, no retransmission ---- */
 struct tcpc {

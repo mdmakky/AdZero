@@ -223,8 +223,8 @@ static u8_t icmp_packet(struct pbuf *p, const uint8_t *head, size_t hlen, size_t
         int nd = !v4 && type >= 133 && type <= 137;
         /* ICMP cannot be attributed to an app (getConnectionOwnerUid is TCP and UDP only), so echo and the
          * rest are refused. Errors are never answered with errors, and neighbour discovery has no link here. */
+        COUNT(ADZ_REFUSED_OTHER); /* counted before the reply, so a reader of the reply sees the count */
         if (!error && !nd) ipx_prohibited(head, hlen);
-        COUNT(ADZ_REFUSED_OTHER);
     }
     pbuf_free(p);
     return 1;
@@ -280,8 +280,8 @@ static void input_packet(const uint8_t *b, size_t n) {
         goto bad;
     }
     if (proto != 6 && proto != 17 && proto != (v == 4 ? 1 : 58)) {
-        if (first) ipx_prohibited(b, len);
         COUNT(ADZ_REFUSED_OTHER);
+        if (first) ipx_prohibited(b, len);
         return;
     }
     if (!frag && len < l4off + (proto == 6 ? 20 : 8)) goto bad;
@@ -433,7 +433,7 @@ struct adz_engine *adz_create(int tun_fd, const struct adz_config *config, const
 int adz_run(struct adz_engine *e) {
     int ret = 0;
     while (!__atomic_load_n(&e->stop, __ATOMIC_ACQUIRE)) {
-        run_commands();
+        sweep(); /* before poll: a flow that ended must not wait for the next wakeup to close */
         uint64_t now = adz_now_ms(), next = UINT64_MAX;
         int count = e->nflows;
         e->pfd[0] = (struct pollfd){.fd = e->tun, .events = POLLIN};
@@ -458,6 +458,7 @@ int adz_run(struct adz_engine *e) {
         }
         char drain[64];
         while (read(e->wake[0], drain, sizeof drain) > 0) {}
+        run_commands(); /* before the tun: a command takes effect for every packet read after it was given */
         if (e->pfd[0].revents) {
             /* At most 64 packets per round, so the sockets are served too. */
             for (int k = 0; k < 64; k++) {
@@ -487,7 +488,6 @@ int adz_run(struct adz_engine *e) {
             else if (now >= f->deadline) uflow_expire(f);
         }
         if (tcp_active_pcbs || tcp_tw_pcbs || now < e->reass_until) sys_check_timeouts();
-        sweep();
     }
 out:
     e->closing = 1;

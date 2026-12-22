@@ -185,8 +185,8 @@ u8_t tflow_packet(struct pbuf *p, const uint8_t *head, size_t hlen, size_t l4off
             if (E->cb.dns) E->cb.dns(E->cb.ctx, E->out, n);
         } else {
             /* PD1: the virtual DNS only serves port 53, so Private DNS "Automatic" fails fast and falls back. */
-            ipx_rst(head, hlen);
             COUNT(ADZ_REFUSED_TCP);
+            ipx_rst(head, hlen);
         }
         pbuf_free(p);
         return 1;
@@ -201,8 +201,8 @@ u8_t tflow_packet(struct pbuf *p, const uint8_t *head, size_t hlen, size_t l4off
     }
     if ((flags & (TCP_SYN | TCP_ACK | TCP_RST)) != TCP_SYN) return 0; /* no flow: lwIP answers with an RST */
     if (E->ntcp >= E->cfg.max_tcp) {
-        ipx_rst(head, hlen);
         COUNT(ADZ_CAP_TCP);
+        ipx_rst(head, hlen);
         pbuf_free(p);
         return 1;
     }
@@ -210,8 +210,8 @@ u8_t tflow_packet(struct pbuf *p, const uint8_t *head, size_t hlen, size_t l4off
     f = fd < 0 ? NULL : flow_new(&k, fd);
     if (f == NULL) {
         if (fd >= 0) close(fd);
-        ipx_rst(head, hlen);
         COUNT(ADZ_REFUSED_TCP);
+        ipx_rst(head, hlen);
         pbuf_free(p);
         return 1;
     }
@@ -224,8 +224,8 @@ u8_t tflow_packet(struct pbuf *p, const uint8_t *head, size_t hlen, size_t l4off
 
 void tflow_verdict(struct flow *f, int allow) {
     if (!allow) {
-        refuse(f);
         COUNT(ADZ_REFUSED_TCP);
+        refuse(f);
         return;
     }
     struct sockaddr_storage ss;
