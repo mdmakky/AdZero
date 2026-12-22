@@ -101,13 +101,14 @@ class ListUpdaterTest {
         val id = installed(content, 2, sha256 = sha256(content))
         filters.filter.first { it.decide("a.example").outcome.blocked }
         val compiles = filters.compiles.get()
-        server.enqueue(MockResponse.Builder().body(content).build())
+        server.enqueue(MockResponse.Builder().body(content).addHeader("ETag", "\"v2\"").build())
 
         filters.update(id)
 
         assertNull(server.takeRequest().headers["If-None-Match"])
         val row = filters.row(id)
         assertTrue(row.checkedAt > 0)
+        assertEquals("\"v2\"", row.etag) // kept, so the next check can get a 304
         assertEquals(1_000L, row.updatedAt)
         filters.filter.first()
         assertEquals(compiles, filters.compiles.get())

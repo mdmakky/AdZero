@@ -121,6 +121,10 @@ interface BlocklistDao {
     )
     suspend fun setUpdated(id: Long, domains: Int, at: Long, etag: String?, lastModified: String?, sha256: String?)
 
+    /** M5: a download identical to the file in use still refreshes the validators. [updatedAt] stays: no recompile. */
+    @Query("UPDATE blocklist SET etag = :etag, lastModified = :lastModified WHERE id = :id")
+    suspend fun setValidators(id: Long, etag: String?, lastModified: String?)
+
     /** M5: an attempt that changed no file (not modified, unchanged, or failed). [updatedAt] stays, so nothing recompiles. */
     @Query("UPDATE blocklist SET checkedAt = :at, lastError = :error WHERE id = :id")
     suspend fun setChecked(id: Long, at: Long, error: String?)

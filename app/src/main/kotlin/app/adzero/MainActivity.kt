@@ -44,6 +44,7 @@ import app.adzero.feature.firewall.FirewallScreen
 import app.adzero.feature.firewall.ProfileChip
 import app.adzero.feature.firewall.ProfileEditorScreen
 import app.adzero.feature.firewall.ProfilesScreen
+import app.adzero.feature.firewall.SchedulesScreen
 import app.adzero.feature.privacy.AppPrivacyScreen
 import app.adzero.feature.privacy.ChecksScreen
 import app.adzero.feature.privacy.DomainScreen
@@ -146,23 +147,15 @@ class MainActivity : ComponentActivity() {
                 RewardSession(it.arguments!!.getLong("id"), onBack = pop)
             }
             composable(PROFILES) { Profiles(onOpen = ::open, onBack = pop) }
+            composable(SCHEDULES) { Schedules(onBack = pop) }
             composable(PROFILE, listOf(id)) { ProfileEditor(it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG), onOpen = ::open, onBack = pop) }
             composable(PROFILE_APPS, listOf(id)) {
                 Firewall(settings, onOpen = ::open, onBack = pop, editing = it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG))
             }
             composable(PROFILE_APP, listOf(id, uid)) { AppDetail(it.arguments!!.getInt("uid"), settings, onBack = pop) }
             composable(FIREWALL_DEFAULTS) { FirewallDefaults(settings, onOpen = ::open, onBack = { nav.popBackStack() }) }
-            composable(SETTINGS) {
-                SettingsScreen(
-                    settings = settings,
-                    onDnsProviderChange = viewModel::setDnsProvider,
-                    onLogActivityChange = viewModel::setLogActivity,
-                    onThemeModeChange = viewModel::setThemeMode,
-                    versionName = BuildConfig.VERSION_NAME,
-                    // Also opened from the firewall settings; from home this is the same as `back`.
-                    onBack = { nav.popBackStack() },
-                )
-            }
+            // Also opened from the firewall settings; from home `popBackStack` is the same as `back`.
+            composable(SETTINGS) { Settings(settings, viewModel, onBack = { nav.popBackStack() }) }
         }
         // The profile tile's long press (QS_TILE_PREFERENCES) opens the profile list, after the graph is set.
         val fromTile = intent?.action == TileService.ACTION_QS_TILE_PREFERENCES
@@ -542,6 +535,44 @@ class MainActivity : ComponentActivity() {
             onOpen = { onOpen("$PROFILES/$it") },
             onCreate = model::create,
             onBack = onBack,
+            onOpenSchedules = { onOpen(SCHEDULES) },
+        )
+    }
+
+    @Composable
+    private fun Schedules(onBack: () -> Unit) {
+        val model: ProfilesViewModel = hiltViewModel()
+        val all by model.all.collectAsStateWithLifecycle()
+        val schedules by model.schedules.collectAsStateWithLifecycle()
+        SchedulesScreen(
+            schedules = schedules,
+            profiles = all.orEmpty(),
+            onSave = model::saveSchedule,
+            onDelete = model::deleteSchedule,
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun Settings(settings: Settings, viewModel: AppViewModel, onBack: () -> Unit) {
+        val backup: BackupViewModel = hiltViewModel()
+        val prompt by backup.prompt.collectAsStateWithLifecycle()
+        val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            uri?.let(backup::export)
+        }
+        val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(backup::read) }
+        SettingsScreen(
+            settings = settings,
+            onDnsProviderChange = viewModel::setDnsProvider,
+            onLogActivityChange = viewModel::setLogActivity,
+            onThemeModeChange = viewModel::setThemeMode,
+            versionName = BuildConfig.VERSION_NAME,
+            onBack = onBack,
+            backupPrompt = prompt,
+            onExport = { export.launch("adzero-backup-${java.time.LocalDate.now()}.json") },
+            onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+            onConfirmRestore = backup::restore,
+            onDismissBackup = backup::dismiss,
         )
     }
 
@@ -611,6 +642,7 @@ class MainActivity : ComponentActivity() {
         const val PRIVACY_APP = "privacy/app/{uid}"
         const val PRIVACY_CHECKS = "privacy/checks"
         const val PROFILES = "profiles"
+        const val SCHEDULES = "schedules"
         const val PROFILE = "profiles/{id}"
         const val PROFILE_APPS = "profiles/{id}/apps"
         const val PROFILE_APP = "profiles/{id}/apps/{uid}"

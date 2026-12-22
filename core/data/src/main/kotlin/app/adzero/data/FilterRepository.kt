@@ -155,8 +155,11 @@ class FilterRepository @Inject constructor(
                 throw ImportException(ImportError.BAD_URL, e)
             }
             if (result !is FetchResult.Fetched || (cached && result.sha256 == list.sha256)) {
-                if (result is FetchResult.Fetched) withContext(Dispatchers.IO) { result.file.delete() }
-                // ponytail: an unchanged file with new validators keeps the old ones; the next check downloads again.
+                if (result is FetchResult.Fetched) {
+                    withContext(Dispatchers.IO) { result.file.delete() }
+                    // Same content, but keep the server's new validators so the next check can get a 304.
+                    listDao.setValidators(id, result.etag, result.lastModified)
+                }
                 listDao.setChecked(id, System.currentTimeMillis(), null)
                 return
             }
