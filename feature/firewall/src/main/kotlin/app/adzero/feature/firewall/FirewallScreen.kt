@@ -73,6 +73,7 @@ fun FirewallScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(AppFilter.ALL) }
     var sort by rememberSaveable { mutableStateOf(AppSort.NAME) }
+    var about by rememberSaveable { mutableStateOf(false) }
     val rows = remember(groups, unruled, lastActive, query, filter, sort) {
         groups?.let { visible(it, unruled, lastActive, query, filter, sort, System.currentTimeMillis()) }
     }
@@ -84,12 +85,14 @@ fun FirewallScreen(
                     Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.firewall_defaults))
                 }
             }
-            Text(
-                stringResource(R.string.firewall_experimental),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = Space.l),
-            )
+            Row(Modifier.padding(start = Space.l, end = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.firewall_experimental),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton({ about = true }) { Text(stringResource(R.string.firewall_about)) }
+            }
             StatusBanner(firewallEnabled, status, onFirewallEnabledChange)
         }
         item { SearchField(query) { query = it } }
@@ -121,6 +124,7 @@ fun FirewallScreen(
             }
         }
     }
+    if (about) AboutFirewallSheet { about = false }
 }
 
 /**

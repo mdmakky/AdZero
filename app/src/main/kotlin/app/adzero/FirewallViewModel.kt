@@ -43,6 +43,8 @@ class FirewallViewModel @Inject constructor(
     fun clearRule(uid: Int) = run { firewall.clearRule(uid) }
     fun removeOrphan(packageName: String) = run { firewall.removeUninstalled(packageName) }
     fun setFirewallEnabled(enabled: Boolean) = run { settings.setFirewallEnabled(enabled) }
+    fun setUnruledDefault(mask: Int) = run { firewall.setUnruledDefault(mask) }
+    fun setBlockUnknownTraffic(block: Boolean) = run { settings.setBlockUnknownTraffic(block) }
 
     // ponytail: keyed by package only, so an app update shows the old icon until the process restarts;
     // key by lastUpdateTime if that matters.

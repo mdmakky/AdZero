@@ -185,16 +185,17 @@ private fun Rule(group: AppGroup, unruled: Int, onSetRule: (Int) -> Unit, onUseD
 
 /** The toggleable-row pattern of FiltersScreen.BlocklistRow. */
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     label: String,
     checked: Boolean,
     enabled: Boolean = true,
     indent: Boolean = false,
     supporting: String? = null,
+    modifier: Modifier = Modifier,
     onToggle: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = { onToggle() })
             .heightIn(min = 56.dp)
             .padding(start = if (indent) Space.xl else Space.m, end = Space.m),

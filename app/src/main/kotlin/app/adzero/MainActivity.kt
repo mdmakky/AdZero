@@ -2,6 +2,7 @@ package app.adzero
 
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.UiModeManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.VpnService
@@ -36,6 +37,7 @@ import app.adzero.design.AdZeroTheme
 import app.adzero.feature.activity.ActivityScreen
 import app.adzero.feature.filters.FiltersScreen
 import app.adzero.feature.firewall.AppDetailScreen
+import app.adzero.feature.firewall.FirewallDefaultsScreen
 import app.adzero.feature.firewall.FirewallScreen
 import app.adzero.feature.home.HomeScreen
 import app.adzero.feature.onboarding.OnboardingScreen
@@ -94,6 +96,7 @@ class MainActivity : ComponentActivity() {
             composable(FIREWALL_APP, listOf(navArgument("uid") { type = NavType.IntType })) {
                 AppDetail(it.arguments!!.getInt("uid"), settings, onBack = { nav.popBackStack() })
             }
+            composable(FIREWALL_DEFAULTS) { FirewallDefaults(settings, onOpen = ::open, onBack = { nav.popBackStack() }) }
             composable(SETTINGS) {
                 SettingsScreen(
                     settings = settings,
@@ -101,7 +104,8 @@ class MainActivity : ComponentActivity() {
                     onLogActivityChange = viewModel::setLogActivity,
                     onThemeModeChange = viewModel::setThemeMode,
                     versionName = BuildConfig.VERSION_NAME,
-                    onBack = back,
+                    // Also opened from the firewall settings; from home this is the same as `back`.
+                    onBack = { nav.popBackStack() },
                 )
             }
         }
@@ -231,6 +235,24 @@ class MainActivity : ComponentActivity() {
             icon = model::icon,
             onSetRule = { model.setRule(uid, it) },
             onUseDefault = { model.clearRule(uid) },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun FirewallDefaults(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: FirewallViewModel = hiltViewModel()
+        val unruled by model.unruled.collectAsStateWithLifecycle()
+        val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
+        FirewallDefaultsScreen(
+            settings = settings,
+            unruled = unruled,
+            status = status,
+            onFirewallEnabledChange = model::setFirewallEnabled,
+            onUnruledChange = model::setUnruledDefault,
+            onBlockUnknownChange = model::setBlockUnknownTraffic,
+            onOpenSettings = { onOpen(SETTINGS) },
+            onOpenVpnSettings = { startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS)) },
             onBack = onBack,
         )
     }
