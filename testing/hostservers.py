@@ -2,7 +2,7 @@
 """Servers on the development machine for the firewall device tests.
 
 The Android emulator reaches this machine at 10.0.2.2 (IPv4) and fec0::2 (IPv6).
-  HTTP  [::]:8099  serves 64m.bin (64 MiB of random bytes) from a temp directory
+  HTTP  [::]:8099  serves 64m.bin (64 MiB of random bytes) and creative.bin (1 MiB, deterministic) from a temp directory
   UDP   [::]:8098  echoes every datagram back
 Run: python3 testing/hostservers.py   (Ctrl-C stops both)
 """
@@ -14,6 +14,8 @@ blob = os.path.join(root, "64m.bin")
 if not os.path.exists(blob) or os.path.getsize(blob) != 64 << 20:
     with open(blob, "wb") as f:
         f.write(os.urandom(64 << 20))
+with open(os.path.join(root, "creative.bin"), "wb") as f:
+    f.write(bytes(range(256)) * 4096)  # the probe's adsdk op fetches this as its ad creative
 
 
 def udp_echo():
