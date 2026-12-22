@@ -1,0 +1,233 @@
+package app.adzero.feature.firewall
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import app.adzero.data.ProfileSummary
+import app.adzero.data.ProfileTemplate
+import app.adzero.design.ScreenHeader
+import app.adzero.design.Space
+import kotlinx.coroutines.launch
+import app.adzero.design.R as DesignR
+
+/** Stable tags for Compose UI tests (ui-plan.md "Accessibility and testing hooks"). */
+object ProfileTags {
+    const val CHIP = "profile_chip"
+    const val SHEET = "profile_sheet"
+    const val NEW = "profile_new"
+    const val RENAME = "profile_rename"
+    const val DUPLICATE = "profile_duplicate"
+    const val DELETE = "profile_delete"
+    const val APP_RULES = "profile_app_rules"
+    fun row(id: Long) = "profile_row_$id"
+}
+
+private const val NAME_MAX = 40
+
+/**
+ * The profile list. Tapping a row switches to it; the trailing button opens the editor.
+ *
+ * @param profiles null until loaded, so the list never flashes empty.
+ */
+@Composable
+fun ProfilesScreen(
+    profiles: List<ProfileSummary>?,
+    onSwitch: (id: Long) -> Unit,
+    onOpen: (id: Long) -> Unit,
+    onCreate: (name: String, template: ProfileTemplate) -> Unit,
+    onBack: () -> Unit,
+) {
+    val snackbar = remember { SnackbarHostState() }
+    val switch = switchWithNotice(snackbar, onSwitch)
+    var creating by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        LazyColumn(Modifier.fillMaxSize().selectableGroup()) {
+            item { ScreenHeader(stringResource(R.string.profiles_title), onBack) }
+            if (profiles == null) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+            } else {
+                items(profiles, key = { it.id }) { p -> ProfileRow(p, { switch(p) }, onEdit = { onOpen(p.id) }) }
+                item {
+                    TextButton({ creating = true }, Modifier.padding(horizontal = Space.s).testTag(ProfileTags.NEW)) {
+                        Text(stringResource(R.string.profile_new))
+                    }
+                    Body(stringResource(R.string.profiles_holds), Modifier.padding(top = Space.m))
+                    Body(stringResource(R.string.profiles_global), Modifier.padding(top = Space.s, bottom = Space.l))
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+    if (creating) NewProfileDialog(onCreate = { name, template -> creating = false; onCreate(name, template) }, onDismiss = { creating = false })
+}
+
+/** One profile: name, state and counts in one selectable node, so TalkBack reads the numbers with the name. */
+@Composable
+internal fun ProfileRow(profile: ProfileSummary, onSelect: () -> Unit, onEdit: (() -> Unit)? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag(ProfileTags.row(profile.id))
+            .selectable(profile.active, role = Role.RadioButton, onClick = onSelect)
+            .heightIn(min = 60.dp)
+            .padding(start = Space.l, end = Space.s),
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = profile.active, onClick = null)
+        Icon(painterResource(profile.template.icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f).padding(vertical = Space.s)) {
+            Text(profile.name, style = MaterialTheme.typography.titleMedium)
+            Text(
+                counts(profile),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (profile.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        onEdit?.let {
+            IconButton(it) { Icon(painterResource(DesignR.drawable.ic_next), stringResource(R.string.profile_edit, profile.name)) }
+        }
+    }
+}
+
+/** "Active · 12 app rules · 3 domain rules"; domain rules only when there are some. */
+@Composable
+private fun counts(p: ProfileSummary) = listOfNotNull(
+    if (p.active) stringResource(R.string.profile_active) else null,
+    pluralStringResource(R.plurals.profile_app_rules, p.appRules, p.appRules),
+    if (p.domainRules > 0) pluralStringResource(R.plurals.profile_domain_rules, p.domainRules, p.domainRules) else null,
+).joinToString(" · ")
+
+internal val ProfileTemplate.icon
+    get() = when (this) {
+        ProfileTemplate.HOME -> R.drawable.ic_profile_home
+        ProfileTemplate.WORK -> R.drawable.ic_profile_work
+        ProfileTemplate.CUSTOM -> R.drawable.ic_profile_custom
+    }
+
+private val ProfileTemplate.label
+    get() = when (this) {
+        ProfileTemplate.HOME -> R.string.profile_template_home
+        ProfileTemplate.WORK -> R.string.profile_template_work
+        ProfileTemplate.CUSTOM -> R.string.profile_template_custom
+    }
+
+/** Template only sets the icon and the suggested name; every new profile behaves the same (decision D4). */
+@Composable
+private fun NewProfileDialog(onCreate: (String, ProfileTemplate) -> Unit, onDismiss: () -> Unit) {
+    val res = LocalResources.current
+    var template by rememberSaveable { mutableStateOf(ProfileTemplate.HOME) }
+    var name by rememberSaveable { mutableStateOf(res.getString(R.string.profile_template_home)) }
+    fun suggested(t: ProfileTemplate) = if (t == ProfileTemplate.CUSTOM) "" else res.getString(t.label)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.profile_new)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.selectableGroup()) {
+                    ProfileTemplate.entries.forEach { t ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(t == template, role = Role.RadioButton) {
+                                    // Keep a name the user typed; replace only the previous suggestion.
+                                    if (name.isBlank() || name == suggested(template)) name = suggested(t)
+                                    template = t
+                                }
+                                .heightIn(min = 48.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Space.m),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = t == template, onClick = null)
+                            Icon(painterResource(t.icon), null)
+                            Text(stringResource(t.label), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+                NameField(name) { name = it }
+                Text(
+                    stringResource(R.string.profile_new_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Space.s),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton({ onCreate(name.trim(), template) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.profile_create)) }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.firewall_cancel)) } },
+    )
+}
+
+@Composable
+internal fun NameField(name: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = name,
+        onValueChange = { onChange(it.take(NAME_MAX)) },
+        label = { Text(stringResource(R.string.profile_name)) },
+        singleLine = true,
+        shape = MaterialTheme.shapes.small,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth().padding(top = Space.s),
+    )
+}
+
+/** Calls [onSwitch] for an inactive profile, then explains what happens to open connections (ui-plan.md). */
+@Composable
+internal fun switchWithNotice(snackbar: SnackbarHostState, onSwitch: (Long) -> Unit): (ProfileSummary) -> Unit {
+    val scope = rememberCoroutineScope()
+    val res = LocalResources.current
+    return { p ->
+        if (!p.active) {
+            onSwitch(p.id)
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss() // a single snackbar, even after quick switches
+                snackbar.showSnackbar(res.getString(R.string.profile_switched, p.name))
+            }
+        }
+    }
+}

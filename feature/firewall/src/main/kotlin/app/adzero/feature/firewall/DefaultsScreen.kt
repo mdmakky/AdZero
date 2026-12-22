@@ -64,15 +64,7 @@ fun FirewallDefaultsScreen(
         Body(stringResource(R.string.firewall_mode_body), Modifier.padding(top = Space.s))
 
         SectionTitle(stringResource(R.string.firewall_section_unruled))
-        Choices(
-            listOf(
-                0 to R.string.firewall_unruled_allowed,
-                Mask.MOBILE to R.string.firewall_unruled_mobile,
-                Mask.ALL_NETWORKS to R.string.firewall_unruled_all,
-            ),
-            unruled,
-            onUnruledChange,
-        )
+        Choices(unruledChoices, unruled, onUnruledChange)
         Body(stringResource(R.string.firewall_unruled_body))
 
         SectionTitle(stringResource(R.string.firewall_section_unknown))
@@ -115,9 +107,16 @@ fun FirewallDefaultsScreen(
     if (about) AboutFirewallSheet { about = false }
 }
 
+/** "Apps without their own rule": shared by these defaults and the profile editor. */
+internal val unruledChoices = listOf(
+    0 to R.string.firewall_unruled_allowed,
+    Mask.MOBILE to R.string.firewall_unruled_mobile,
+    Mask.ALL_NETWORKS to R.string.firewall_unruled_all,
+)
+
 /** The radio pattern of SettingsScreen.Choices. */
 @Composable
-private fun <T> Choices(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> Choices(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
     Column(Modifier.selectableGroup()) {
         options.forEach { (value, label) ->
             Row(

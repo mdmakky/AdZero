@@ -98,4 +98,46 @@
     <string name="firewall_limit_os">Android may also cut background apps off by itself. AdZero only shows blocks it made.</string>
     <string name="firewall_limit_unknown">Some connections can’t be matched to an app. You choose whether they’re allowed.</string>
     <string name="firewall_limit_experimental">Per-app blocking is still being tested on real phones. Check that an app you block is really offline.</string>
+    <!-- M3 profiles (docs/m3/ui-plan.md "Profiles"). -->
+    <string name="profiles_title">Profiles</string>
+    <string name="profile_active">Active</string>
+    <plurals name="profile_app_rules">
+        <item quantity="one">%1$d app rule</item>
+        <item quantity="other">%1$d app rules</item>
+    </plurals>
+    <plurals name="profile_domain_rules">
+        <item quantity="one">%1$d domain rule</item>
+        <item quantity="other">%1$d domain rules</item>
+    </plurals>
+    <string name="profiles_holds">What a profile holds: app rules, the default for other apps and domain rules.</string>
+    <string name="profiles_global">Firewall on or off, lists, DNS provider and logging apply to every profile.</string>
+    <string name="profile_new">New profile</string>
+    <string name="profile_template_home">Home</string>
+    <string name="profile_template_work">Work</string>
+    <string name="profile_template_custom">Custom</string>
+    <string name="profile_new_body">A new profile starts with no rules. The template only sets its name and icon.</string>
+    <string name="profile_name">Name</string>
+    <string name="profile_create">Create</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_edit">Edit %1$s</string>
+    <string name="profile_chip">Profile: %1$s</string>
+    <string name="profile_manage">Manage profiles</string>
+    <string name="profile_switched">%1$s is on. Newly blocked apps lose their connections now. Cached lookups can take up to a minute.</string>
+    <string name="profile_rename">Rename</string>
+    <string name="profile_app_rules_link">App rules</string>
+    <string name="profile_domain_rules_title">Domain rules</string>
+    <string name="profile_domain_rules_body">A rule here covers the domain and its subdomains while this profile is on. It beats your rules for all profiles and every blocklist.</string>
+    <string name="profile_domain_label">Domain, like example.com</string>
+    <string name="profile_domain_invalid">Enter a domain like example.com</string>
+    <string name="profile_allow">Allow</string>
+    <string name="profile_block">Block</string>
+    <string name="profile_delete_rule">Delete rule for %1$s</string>
+    <string name="profile_duplicate">Duplicate</string>
+    <string name="profile_delete">Delete profile</string>
+    <string name="profile_default_kept">Default can’t be renamed or deleted. AdZero uses it whenever no other profile is on.</string>
+    <string name="profile_delete_title">Delete %1$s?</string>
+    <string name="profile_delete_body">Its app rules and domain rules are deleted too.</string>
+    <string name="profile_delete_active">%1$s is on now, so AdZero switches to Default first.</string>
+    <string name="profile_delete_confirm">Delete</string>
+    <string name="profile_editing">Rules for %1$s. They apply while %1$s is on.</string>
 </resources>
