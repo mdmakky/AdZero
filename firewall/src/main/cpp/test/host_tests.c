@@ -247,6 +247,13 @@ static void tcp_to_virtual_dns(int fam, uint16_t port, uint16_t sport) {
 static void tcp_to_virtual_dns_853_gets_rst(void) { tcp_to_virtual_dns(4, 853, 40005); }
 static void tcp_to_virtual_dns_53_goes_to_dns_cb(void) { tcp_to_virtual_dns(4, 53, 40006); }
 
+/* E3: the same over IPv6 (::1). */
+static void tcp6_allowed_echoes_1_mib_both_ways(void) { tcp_allowed_echo(6, 40101); }
+static void tcp6_refused_gets_rst_and_never_connects(void) { tcp_refused(6, 40102); }
+static void tcp6_upstream_refused_gives_rst(void) { tcp_upstream_refused(6, 40104); }
+static void tcp6_to_virtual_dns_853_gets_rst(void) { tcp_to_virtual_dns(6, 853, 40105); }
+static void tcp6_to_virtual_dns_53_goes_to_dns_cb(void) { tcp_to_virtual_dns(6, 53, 40106); }
+
 /* Runs last: every packet any test read from the tun had its checksums verified in app_recv. */
 static void every_reply_has_valid_checksums(void) {
     fprintf(stderr, "  %ld checksums verified\n", csum_checked);
@@ -263,6 +270,11 @@ static const struct { const char *name; void (*fn)(void); } tests[] = {
     TEST(tcp_upstream_refused_gives_rst),
     TEST(tcp_to_virtual_dns_853_gets_rst),
     TEST(tcp_to_virtual_dns_53_goes_to_dns_cb),
+    TEST(tcp6_allowed_echoes_1_mib_both_ways),
+    TEST(tcp6_refused_gets_rst_and_never_connects),
+    TEST(tcp6_upstream_refused_gives_rst),
+    TEST(tcp6_to_virtual_dns_853_gets_rst),
+    TEST(tcp6_to_virtual_dns_53_goes_to_dns_cb),
     TEST(every_reply_has_valid_checksums),
 };
 
