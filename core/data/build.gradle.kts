@@ -11,6 +11,8 @@ android {
     }
     // MigrationTestHelper reads the exported schemas from the test APK's assets.
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    // The malformed backup corpus, also run against the platform's org.json.
+    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/src/test/resources")
 }
 
 ksp {

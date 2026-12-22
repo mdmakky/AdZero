@@ -56,4 +56,7 @@ internal object DataModule {
 
     @Provides
     fun schedules(db: AdZeroDatabase): ScheduleDao = db.schedules()
+
+    @Provides
+    fun backup(db: AdZeroDatabase): BackupDao = db.backup()
 }
