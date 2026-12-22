@@ -42,8 +42,8 @@ class FiltersScreenTest {
         onPreset: (ListPreset) -> Unit = {},
     ) = AdZeroTheme {
         FiltersScreen(
-            lists, emptyList(), false, null, { _, _ -> }, {}, {}, {}, {}, { _, _ -> }, {}, {},
-            presets = listOf(trackers, malware), onAddPreset = onPreset, onAddUrlAs = onUrl, onAddFileAs = onFile,
+            lists, emptyList(), false, null, { _, _ -> }, {}, {}, onUrl, onFile, { _, _ -> }, {}, {},
+            presets = listOf(trackers, malware), onAddPreset = onPreset,
         )
     }
 

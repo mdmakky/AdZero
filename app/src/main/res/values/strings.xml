@@ -1,1 +1,6 @@
-<resources><string name="app_name" translatable="false">AdZero</string></resources>
+<resources>
+    <string name="app_name" translatable="false">AdZero</string>
+    <!-- The name a duplicated profile starts with. -->
+    <string name="profile_copy_name">%1$s copy</string>
+    <string name="profile_tile">AdZero profile</string>
+</resources>

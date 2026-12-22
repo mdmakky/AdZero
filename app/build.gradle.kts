@@ -49,6 +49,7 @@ dependencies {
     implementation(project(":feature:firewall"))
     implementation(project(":feature:home"))
     implementation(project(":feature:onboarding"))
+    implementation(project(":feature:privacy"))
     implementation(project(":feature:settings"))
     implementation(project(":vpn"))
 
