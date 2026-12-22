@@ -57,6 +57,12 @@ enum class Outcome(val blocked: Boolean = false) {
     FAILED,
 }
 
+/** What a blocklist is for. User rules and unlisted names have no category. */
+enum class Category { GENERAL, ADS, TRACKERS, MALWARE }
+
+/** The [outcome] for a name and, when a list decided it, that list's [category]. */
+data class Verdict(val outcome: Outcome, val category: Category? = null)
+
 /** @param rules user rules: domain to true (allow) or false (block). */
 class Filter(private val rules: Map<String, Boolean> = emptyMap(), private val lists: DomainSet = DomainSet.EMPTY) {
 

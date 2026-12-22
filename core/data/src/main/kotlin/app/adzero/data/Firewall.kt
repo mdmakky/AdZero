@@ -1,5 +1,6 @@
 package app.adzero.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -22,11 +23,25 @@ data class FirewallProfile(
     val name: String,
     /** Block mask ([Mask] bits) for apps that have no [AppRule] in this profile. */
     val blockUnruled: Int = 0,
+    /** Icon and copy only; never changes behaviour. */
+    @ColumnInfo(defaultValue = "CUSTOM") val template: ProfileTemplate = ProfileTemplate.CUSTOM,
+    /** Wall clock, ms; 0 for the default profile and profiles from before M3. Sort order. */
+    @ColumnInfo(defaultValue = "0") val createdAt: Long = 0,
 ) {
     companion object {
         const val DEFAULT_ID = 1L
     }
 }
+
+enum class ProfileTemplate { HOME, WORK, CUSTOM }
+
+/** A domain rule that applies only while its profile is active. Beats the global [Rule] for the same name. */
+@Entity(
+    tableName = "profile_rule",
+    primaryKeys = ["profileId", "domain"],
+    foreignKeys = [ForeignKey(FirewallProfile::class, ["id"], ["profileId"], onDelete = ForeignKey.CASCADE)],
+)
+data class ProfileRule(val profileId: Long, val domain: String, val allow: Boolean)
 
 /** One app's rule in one profile. A row with no flag set is deleted instead: no row means "follow the profile default". */
 @Entity(

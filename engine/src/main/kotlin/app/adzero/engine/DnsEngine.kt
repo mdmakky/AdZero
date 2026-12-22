@@ -8,7 +8,11 @@ fun interface Upstream {
     suspend fun query(message: ByteArray): ByteArray
 }
 
-class DnsEvent(val domain: String, val type: Int, val outcome: Outcome)
+/**
+ * One answered query. [category] is the matching list's category, when a list decided it.
+ * [uid] is the asking app, or null when Android could not say; 1051 is Android's own resolver (Private DNS).
+ */
+class DnsEvent(val domain: String, val type: Int, val outcome: Outcome, val category: Category? = null, val uid: Int? = null)
 
 /**
  * Decides and answers DNS queries. Safe to call concurrently.
