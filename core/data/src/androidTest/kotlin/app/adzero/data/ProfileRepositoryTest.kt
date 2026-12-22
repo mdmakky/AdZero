@@ -29,7 +29,7 @@ class ProfileRepositoryTest {
     private fun TestScope.repo(): Pair<ProfileRepository, SettingsRepository> {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create { File(dir, "s.preferences_pb") })
         val firewall = FirewallRepository(db.firewall(), InstalledApps({ emptyList() }, backgroundScope), settings)
-        return ProfileRepository(db.profiles(), firewall, settings) to settings
+        return ProfileRepository(db.profiles(), firewall, settings, ScheduleRepository(db.schedules(), settings)) to settings
     }
 
     @Test fun duplicateCopiesEveryRow() = runTest {

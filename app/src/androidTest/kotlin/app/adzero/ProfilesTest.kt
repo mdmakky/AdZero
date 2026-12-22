@@ -20,6 +20,8 @@ import app.adzero.data.FirewallProfile
 import app.adzero.data.ProfileTemplate
 import app.adzero.engine.Mask
 import app.adzero.vpn.ProtectionState
+import app.adzero.vpn.ScheduleAlarm
+import java.time.LocalTime
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
@@ -128,6 +130,43 @@ class ProfilesTest {
 
         profiles.setActive(FirewallProfile.DEFAULT_ID)
         eventually(5_000) { probe(B, "--es op resolve --es host c${k++}.$zone").contains("UnknownHostException") }
+    }
+
+    /** M5 lane LA (test-plan A3): the alarm, not a screen or a tap, switches the profile; the tunnel stays. */
+    @Test fun aScheduleAlarmSwitchesTheProfileWithoutANewTunnel() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val id = create()
+        val scoped = scopedFirewall(id)
+        scoped.setRule(uidA, Mask.ALL_NETWORKS)
+        awaitGroups(scoped) { it.first { g -> g.uid == uidA }.mask == Mask.ALL_NETWORKS || false.also { scoped.setRule(uidA, Mask.ALL_NETWORKS) } }
+        assertTrue(online(A))
+
+        // Every day, from the minute after next (60-120 s ahead) for 10 min. Written beside Room, as no editor route exists yet.
+        val start = LocalTime.now().plusMinutes(2).let { it.hour * 60 + it.minute }
+        Device.query(
+            "INSERT INTO profile_schedule (profileId, days, startMinute, endMinute, enabled) VALUES (?, 127, ?, ?, 1)",
+            "$id", "$start", "${(start + 10) % 1440}",
+        ) { }
+        // A tunnel start is a trigger: it applies Default (outside the window) and arms the alarm.
+        app.stopProtection()
+        eventually { app.protectionStatus.value.state == ProtectionState.OFF }
+        turnOn()
+        eventually { ScheduleAlarm.armed(context) }
+        assertEquals(FirewallProfile.DEFAULT_ID, all().single { it.active }.id)
+        Device.shell("input keyevent KEYCODE_WAKEUP")
+
+        val tunnel = vpnNetwork()
+        assertTrue("a VPN network", tunnel != null)
+        val states = CopyOnWriteArrayList<ProtectionState>()
+        val watch = CoroutineScope(Dispatchers.Default).apply { launch { app.protectionStatus.collect { states += it.state } } }
+        // Inexact: up to about 75 % of the 1-2 min delay late on the emulator (spike S-A), so allow 5 min.
+        eventually(300_000) { app.protectionStatus.value.activeProfile == name }
+        Log.i(TAG, "scheduled switch at ${LocalTime.now()}, boundary minute $start")
+        eventually(5_000) { !online(A) }
+        watch.cancel()
+        assertTrue(online(B))
+        assertEquals("same tunnel", tunnel, vpnNetwork())
+        assertTrue("never restarted: $states", states.all { it == ProtectionState.ON })
     }
 
     // ---- helpers ----

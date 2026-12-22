@@ -45,7 +45,7 @@ class BackupRepositoryTest {
         val store = PreferenceDataStoreFactory.create { File(dir, "$name.preferences_pb") }
         val settings = SettingsRepository(store)
         val firewall = FirewallRepository(db.firewall(), InstalledApps({ emptyList() }, scope), settings)
-        val profiles = ProfileRepository(db.profiles(), firewall, settings)
+        val profiles = ProfileRepository(db.profiles(), firewall, settings, ScheduleRepository(db.schedules(), settings))
         val filters = FilterRepository(context, db.rules(), db.blocklists(), profiles)
         val backups = BackupRepository(context, db.backup(), settings, store, filters, db.blocklists())
 

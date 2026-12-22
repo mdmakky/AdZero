@@ -82,6 +82,7 @@ class AdZeroVpnService : VpnService() {
     @Inject lateinit var adActivity: AdActivity
     @Inject lateinit var allowances: AllowanceRepository
     @Inject lateinit var rewardApps: RewardAppSettings
+    @Inject lateinit var schedule: ScheduleAlarm
     private val notices by lazy { AdNotices(this) }
     private val noticeGate = NoticeGate(SystemClock::elapsedRealtime)
 
@@ -242,6 +243,8 @@ class AdZeroVpnService : VpnService() {
                             }
                         }
                     }
+                    // M5 schedules: recompute at tunnel start and at every screen-on (spike S-A conditions 2 and 3).
+                    launch { schedule.follow() }
                     launch {
                         firewall.activeProfile.collect { p ->
                             val name = p.name.takeIf { p.id != FirewallProfile.DEFAULT_ID }
