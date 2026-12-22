@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.adzero.engine.DnsProvider
 import javax.inject.Inject
@@ -20,6 +21,12 @@ data class Settings(
     val logActivity: Boolean = true,
     /** The user turned protection on and has not turned it off; restored after a reboot. */
     val protectionWanted: Boolean = false,
+    /** Off: the service runs M1's DNS-only tunnel. Changing it rebuilds the tunnel and resets open connections. */
+    val firewallEnabled: Boolean = false,
+    /** Traffic Android cannot attribute to an app (UID -1). Allowed by default so no app breaks for no visible reason. */
+    val blockUnknownTraffic: Boolean = false,
+    /** A stored ID with no profile row falls back to profile 1 in FirewallRepository. */
+    val activeProfileId: Long = FirewallProfile.DEFAULT_ID,
 )
 
 @Singleton
@@ -32,6 +39,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             dnsProvider = DnsProvider.entries.find { it.name == prefs[DNS_PROVIDER] } ?: DnsProvider.CLOUDFLARE,
             logActivity = prefs[LOG_ACTIVITY] ?: true,
             protectionWanted = prefs[PROTECTION_WANTED] ?: false,
+            firewallEnabled = prefs[FIREWALL_ENABLED] ?: false,
+            blockUnknownTraffic = prefs[BLOCK_UNKNOWN_TRAFFIC] ?: false,
+            activeProfileId = prefs[ACTIVE_PROFILE_ID] ?: FirewallProfile.DEFAULT_ID,
         )
     }
 
@@ -55,11 +65,26 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[PROTECTION_WANTED] = wanted }
     }
 
+    suspend fun setFirewallEnabled(enabled: Boolean) {
+        store.edit { it[FIREWALL_ENABLED] = enabled }
+    }
+
+    suspend fun setBlockUnknownTraffic(block: Boolean) {
+        store.edit { it[BLOCK_UNKNOWN_TRAFFIC] = block }
+    }
+
+    suspend fun setActiveProfileId(id: Long) {
+        store.edit { it[ACTIVE_PROFILE_ID] = id }
+    }
+
     internal companion object {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DNS_PROVIDER = stringPreferencesKey("dns_provider")
         val LOG_ACTIVITY = booleanPreferencesKey("log_activity")
         val PROTECTION_WANTED = booleanPreferencesKey("protection_wanted")
+        val FIREWALL_ENABLED = booleanPreferencesKey("firewall_enabled")
+        val BLOCK_UNKNOWN_TRAFFIC = booleanPreferencesKey("block_unknown_traffic")
+        val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
     }
 }

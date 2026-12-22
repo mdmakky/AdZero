@@ -28,5 +28,23 @@ class SettingsRepositoryTest {
         assertEquals(ThemeMode.SYSTEM, SettingsRepository(store).settings.first().themeMode)
     }
 
+    @Test fun firewallDefaultsThenRoundTrip() = runTest {
+        val repo = SettingsRepository(store())
+        repo.settings.first().let {
+            assertEquals(false, it.firewallEnabled)
+            assertEquals(false, it.blockUnknownTraffic)
+            assertEquals(1L, it.activeProfileId)
+        }
+
+        repo.setFirewallEnabled(true)
+        repo.setBlockUnknownTraffic(true)
+        repo.setActiveProfileId(3)
+
+        assertEquals(
+            Settings(firewallEnabled = true, blockUnknownTraffic = true, activeProfileId = 3),
+            repo.settings.first(),
+        )
+    }
+
     private fun store() = PreferenceDataStoreFactory.create { tmp.root.resolve("s.preferences_pb") }
 }
