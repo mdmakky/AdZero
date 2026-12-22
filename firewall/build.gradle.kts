@@ -9,4 +9,6 @@ android {
 
 dependencies {
     implementation(project(":engine"))
+
+    testImplementation(libs.junit)
 }
