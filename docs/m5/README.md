@@ -1,6 +1,26 @@
 # M5: automation, backup and release
 
-Status: **research and proposal only**, 23 December 2026. Nothing is built. Base: `m5/research` at `b5419f8` (`main` with M1–M4). M4 post-merge validation must finish before M5 implementation starts.
+Status: **approved for implementation** by the owner on 23 December 2026. Implementation runs on `m5/main` (from `b5419f8`, with this research merged). The research branch `m5/research` is kept as written. M4 post-merge validation finished before implementation started.
+
+## Approval (23 December 2026)
+
+All decisions D1–D19 below are approved as recommended, with these choices and changes:
+
+| Decision | Approved direction |
+|---|---|
+| D4 | Reject an update when the new domain count is below 50 % of the previous count. **Added:** a safe manual recovery path for a legitimate reduction (the user can accept a smaller list for that one list, explicitly). |
+| D13 | Licence: **GPL-3.0-or-later**. |
+| D14 | The owner creates and stores the offline release key and completes Google developer verification. Engineering never generates, requests, stores or commits the key or its passwords. A step-by-step guide is prepared once release signing is ready. |
+| D19 | **Changed:** investigate F-Droid reproducible-build requirements first, then decide the distribution route. |
+
+Conditions:
+- Phase order: spikes S-M, S-F, S-A (S-W optional, emulator only) with published reports; Task 0 (additive v4 to v5 migration, tested from real M4 data); the compile fix (LP) before automatic updates are enabled; then lanes LU, LA, LB, LR in parallel worktrees.
+- If S-F is a no-go for one compile in the service, LP follows the documented safe alternative. No tunnel-start regression to save a compile.
+- Budgets are not relaxed. 45 MB: not met. 60 MB ceiling: must not be exceeded. Idle CPU ≤ 0.5 % and upstream DNS ±1 ms: not proven in M4. The 64 MiB firewall CPU comparison is pending.
+- No automatic update without opt-in. No unbounded queues or state. No blocking network on the main thread.
+- `ProfilesTest.defaultForOtherAppsAppRulesAndDomainRules` is a known pre-existing M3 failure, tracked separately.
+- The M4 pending checklist stays open: Google test ads (R7), S20 ad notice test, Quick Settings tile test, DNS latency with an allowance active, 64 MiB firewall CPU and idle CPU on faster Wi-Fi.
+- No push, no merge into `main` without approval, no branch or worktree deletion.
 
 ## Summary
 
