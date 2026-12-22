@@ -28,6 +28,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.org.json)
 
     androidTestImplementation(libs.room.testing)
     androidTestImplementation(libs.androidx.junit)
