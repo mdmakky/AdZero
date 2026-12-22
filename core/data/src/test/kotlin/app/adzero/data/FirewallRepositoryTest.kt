@@ -105,13 +105,24 @@ class FirewallRepositoryTest {
         return Triple(FirewallRepository(dao, apps, settings), dao, settings)
     }
 
-    @Test fun setRuleWritesEveryPackageOfTheGroupAndZeroClears() = runTest {
+    @Test fun setRuleWritesEveryPackageOfTheGroupAndClearRuleRemovesIt() = runTest {
         val (repo, dao) = repo(listOf(pkg("s1", 10_050), pkg("s2", 10_050), pkg("other", 10_051)))
         repo.setRule(10_050, Mask.WIFI)
         assertEquals(mapOf("s1" to Mask.WIFI, "s2" to Mask.WIFI), dao.rules.value.associate { it.packageName to it.mask })
 
-        repo.setRule(10_050, 0)
+        repo.clearRule(10_050)
         assertEquals(emptyList<AppRule>(), dao.rules.value)
+    }
+
+    @Test fun maskZeroIsAnExplicitAllowThatBeatsABlockingDefault() = runTest {
+        val (repo, _, settings) = repo(listOf(pkg("allowed", 10_060), pkg("unruled", 10_061)))
+        settings.setFirewallEnabled(true)
+        repo.setUnruledDefault(Mask.ALL_NETWORKS)
+        repo.setRule(10_060, 0)
+        val policy = repo.policy.first { it.decide(10_061, wifi).blocked }
+        assertEquals(FlowVerdict.ALLOWED, policy.decide(10_060, wifi))
+        assertEquals(FlowVerdict.BLOCKED_BY_DEFAULT, policy.decide(10_061, wifi))
+        assertEquals(0, repo.groups.first().first { it.uid == 10_060 }.mask)
     }
 
     @Test fun orphanRulesAreKeptAndListed() = runTest {
