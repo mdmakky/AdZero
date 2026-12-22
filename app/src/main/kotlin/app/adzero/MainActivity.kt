@@ -32,6 +32,7 @@ import app.adzero.data.ThemeMode
 import app.adzero.design.AdZeroTheme
 import app.adzero.feature.activity.ActivityScreen
 import app.adzero.feature.filters.FiltersScreen
+import app.adzero.feature.firewall.FirewallScreen
 import app.adzero.feature.home.HomeScreen
 import app.adzero.feature.onboarding.OnboardingScreen
 import app.adzero.feature.settings.SettingsScreen
@@ -84,6 +85,7 @@ class MainActivity : ComponentActivity() {
             composable(HOME) { Home(settings, onOpen = ::open) }
             composable(ACTIVITY) { Activity(settings, back) }
             composable(FILTERS) { Filters(back) }
+            composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = back) }
             composable(SETTINGS) {
                 SettingsScreen(
                     settings = settings,
@@ -134,6 +136,7 @@ class MainActivity : ComponentActivity() {
             onTurnOff = viewModel::stopProtection,
             onOpenActivity = { onOpen(ACTIVITY) },
             onOpenFilters = { onOpen(FILTERS) },
+            onOpenFirewall = { onOpen(FIREWALL) },
             onOpenSettings = { onOpen(SETTINGS) },
         )
     }
@@ -180,6 +183,31 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    @Composable
+    private fun Firewall(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: FirewallViewModel = hiltViewModel()
+        val groups by model.groups.collectAsStateWithLifecycle()
+        val orphans by model.orphans.collectAsStateWithLifecycle()
+        val unruled by model.unruled.collectAsStateWithLifecycle()
+        val lastActive by model.lastActive.collectAsStateWithLifecycle()
+        val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
+        FirewallScreen(
+            groups = groups,
+            orphans = orphans,
+            unruled = unruled,
+            lastActive = lastActive,
+            firewallEnabled = settings.firewallEnabled,
+            status = status,
+            icon = model::icon,
+            onOpenApp = { onOpen("$FIREWALL/app/$it") },
+            onSetRule = model::setRule,
+            onRemoveOrphan = model::removeOrphan,
+            onFirewallEnabledChange = model::setFirewallEnabled,
+            onOpenDefaults = { onOpen(FIREWALL_DEFAULTS) },
+            onBack = onBack,
+        )
+    }
+
     /** Makes the system splash match the chosen theme on the next cold start (Android 12+). */
     private fun applyToLaunchWindow(mode: ThemeMode) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -197,5 +225,7 @@ class MainActivity : ComponentActivity() {
         const val ACTIVITY = "activity"
         const val FILTERS = "filters"
         const val SETTINGS = "settings"
+        const val FIREWALL = "firewall"
+        const val FIREWALL_DEFAULTS = "firewall/defaults"
     }
 }

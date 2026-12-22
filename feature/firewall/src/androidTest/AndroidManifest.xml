@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Comes with :vpn (for ProtectionStatus). It needs the Hilt app, which this test APK does not have,
+             and it fires on install (MY_PACKAGE_REPLACED). -->
+        <receiver android:name="app.adzero.vpn.RestoreReceiver" tools:node="remove" />
+    </application>
+</manifest>

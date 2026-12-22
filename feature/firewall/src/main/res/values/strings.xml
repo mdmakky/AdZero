@@ -1,0 +1,42 @@
+<resources>
+    <string name="firewall_title">App firewall</string>
+    <string name="firewall_experimental">Experimental</string>
+    <string name="firewall_defaults">Firewall settings</string>
+    <string name="firewall_about">About the firewall</string>
+    <string name="firewall_off">Firewall is off. Rules are saved, but every app can connect.</string>
+    <string name="firewall_turn_on">Turn on</string>
+    <string name="firewall_not_running">Firewall is not running: these rules apply only while AdZero is on.</string>
+    <string name="firewall_search">Search apps</string>
+    <string name="firewall_filter_all">All</string>
+    <string name="firewall_filter_blocked">Blocked</string>
+    <string name="firewall_filter_active">Recently active</string>
+    <string name="firewall_filter_system">System</string>
+    <string name="firewall_sort">Sort: %1$s</string>
+    <string name="firewall_sort_name">Name</string>
+    <string name="firewall_sort_active">Recently active</string>
+    <string name="firewall_sort_blocked">Blocked first</string>
+    <string name="firewall_empty_search">No apps match “%1$s”</string>
+    <string name="firewall_clear_search">Clear search</string>
+    <string name="firewall_empty_blocked">No blocked apps</string>
+    <string name="firewall_empty_active">No connections in the last day</string>
+    <string name="firewall_empty_all">No apps to show</string>
+    <string name="firewall_not_installed">Not installed</string>
+    <string name="firewall_remove_rule">Remove rule for %1$s</string>
+    <string name="firewall_shared">%1$s (+%2$d)</string>
+
+    <string name="firewall_allowed">Allowed</string>
+    <string name="firewall_blocked">Blocked</string>
+    <string name="firewall_wifi_only">Wi-Fi only</string>
+    <string name="firewall_mobile_only">Mobile only</string>
+    <string name="firewall_blocked_roaming">Blocked when roaming</string>
+    <string name="firewall_blocked_screen_off">Blocked when screen off</string>
+    <string name="firewall_by_default">%1$s (default)</string>
+    <string name="firewall_system_allowed">Always allowed (system)</string>
+    <string name="firewall_block_all">Block on all networks</string>
+    <string name="firewall_allow_all">Allow on all networks</string>
+
+    <string name="firewall_mode_title">Restart protection?</string>
+    <string name="firewall_mode_body">Turning the firewall on or off restarts protection. Open connections will reconnect.</string>
+    <string name="firewall_mode_confirm">Continue</string>
+    <string name="firewall_cancel">Cancel</string>
+</resources>

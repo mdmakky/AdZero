@@ -50,6 +50,7 @@ fun HomeScreen(
     onTurnOff: () -> Unit,
     onOpenActivity: () -> Unit,
     onOpenFilters: () -> Unit,
+    onOpenFirewall: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val on = status.state == ProtectionState.ON
@@ -104,6 +105,7 @@ fun HomeScreen(
         Spacer(Modifier.height(Space.s))
         LinkRow(R.string.home_activity, onOpenActivity)
         LinkRow(R.string.home_filters, onOpenFilters)
+        LinkRow(R.string.home_firewall, onOpenFirewall)
         Spacer(Modifier.height(Space.s))
     }
 }
