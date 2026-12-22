@@ -20,6 +20,8 @@ import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
 import app.adzero.data.EventLog
+import app.adzero.data.FirewallProfile
+import app.adzero.data.PrivacyStats
 import app.adzero.data.FilterRepository
 import app.adzero.data.FirewallRepository
 import app.adzero.data.FlowEvent
@@ -66,6 +68,7 @@ class AdZeroVpnService : VpnService() {
     @Inject lateinit var filters: FilterRepository
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var events: EventLog
+    @Inject lateinit var stats: PrivacyStats
     @Inject lateinit var firewall: FirewallRepository
     @Inject lateinit var flows: FlowLog
     @Inject lateinit var apps: InstalledApps
@@ -179,8 +182,10 @@ class AdZeroVpnService : VpnService() {
         val engine = DnsEngine(upstream.get(), filters.filter.first(), SystemClock::elapsedRealtime) {
             protection.count(it)
             events.record(it)
+            stats.record(it)
         }
         val connectivity = getSystemService(ConnectivityManager::class.java)
+        val askers = Askers(connectivity)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = upstream.get().reset()
             override fun onLost(network: Network) = upstream.get().reset()
@@ -193,6 +198,14 @@ class AdZeroVpnService : VpnService() {
                 coroutineScope {
                     launch { filters.filter.collect { engine.filter = it } }
                     launch { events.writeQueued() }
+                    launch { stats.writeQueued() }
+                    launch {
+                        firewall.activeProfile.collect { p ->
+                            val name = p.name.takeIf { p.id != FirewallProfile.DEFAULT_ID }
+                            protection.setProfile(name)
+                            showNotification(name)
+                        }
+                    }
                     launch {
                         var current = provider.first()
                         provider.collect {
@@ -226,7 +239,7 @@ class AdZeroVpnService : VpnService() {
                         }
                     }
                     // Queries are children of this scope, so all of them finish before the descriptor closes.
-                    val processor = TunnelProcessor(this, engine, SystemClock::elapsedRealtime, write)
+                    val processor = TunnelProcessor(this, engine, SystemClock::elapsedRealtime, askers::find, write)
                     protection.set(ProtectionState.ON)
                     lockdownSeen = isLockdownEnabled
                     protection.setAlwaysOn(isAlwaysOn, lockdownSeen)
@@ -316,21 +329,29 @@ class AdZeroVpnService : VpnService() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.vpn_channel), NotificationManager.IMPORTANCE_LOW),
         )
+        val notification = notification(null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    /** Re-posts the ongoing notification, with " · <profile>" when a profile other than Default is active. */
+    private fun showNotification(profile: String?) =
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(profile))
+
+    private fun notification(profile: String?): Notification {
         val stop = PendingIntent.getService(this, 1, stopIntent(this), PendingIntent.FLAG_IMMUTABLE)
-        val notification = Notification.Builder(this, CHANNEL)
+        return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_protection)
-            .setContentTitle(getString(R.string.vpn_notification_title))
+            .setContentTitle(getString(R.string.vpn_notification_title) + (profile?.let { " · $it" } ?: ""))
             .setContentText(getString(R.string.vpn_notification_text))
             .setContentIntent(openApp())
             .setOngoing(true)
             .setShowWhen(false)
             .addAction(Notification.Action.Builder(null, getString(R.string.vpn_notification_stop), stop).build())
             .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
     }
 
     /** Firewall mode was switched while the tunnel ran. */

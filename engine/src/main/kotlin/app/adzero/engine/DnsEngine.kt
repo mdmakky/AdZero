@@ -9,10 +9,16 @@ fun interface Upstream {
 }
 
 /**
- * One answered query. [category] is the matching list's category, when a list decided it.
- * [uid] is the asking app, or null when Android could not say; 1051 is Android's own resolver (Private DNS).
+ * The app behind one query. In DNS-only mode the owner lookup often ends after the answer has gone out
+ * (spike S1), so it is filled in later and read only when the event is stored.
  */
-class DnsEvent(val domain: String, val type: Int, val outcome: Outcome, val category: Category? = null, val uid: Int? = null)
+class Asker(@Volatile var uid: Int? = null)
+
+/** One answered query. [category] is the matching list's category, when a list decided it. */
+class DnsEvent(val domain: String, val type: Int, val outcome: Outcome, val category: Category? = null, private val asker: Asker? = null) {
+    /** The asking app, or null when Android could not say or has not said yet. 1051 is Android's resolver (Private DNS). */
+    val uid: Int? get() = asker?.uid?.takeIf { it > 0 }
+}
 
 /**
  * Decides and answers DNS queries. Safe to call concurrently.
@@ -32,9 +38,9 @@ class DnsEngine(
 
     /**
      * Null when [message] is not a query and must be ignored.
-     * @param uid the asking app, passed through to the event untouched; null when unknown.
+     * @param asker the asking app, passed through to the event untouched; null when unknown.
      */
-    suspend fun resolve(message: ByteArray, uid: Int? = null): ByteArray? {
+    suspend fun resolve(message: ByteArray, asker: Asker? = null): ByteArray? {
         if (message.size < Dns.HEADER || message[2].toInt() and 0x80 != 0) return null
         if (message[2].toInt() and 0x78 != 0) return Dns.headerError(message, Rcode.NOTIMP)
         val query = try {
@@ -48,7 +54,7 @@ class DnsEngine(
 
         val verdict = filter.decide(query.name)
         if (verdict.outcome.blocked) {
-            report(query, verdict.outcome, verdict.category, uid)
+            report(query, verdict.outcome, verdict.category, asker)
             return Dns.blocked(query)
         }
 
@@ -58,18 +64,18 @@ class DnsEngine(
             null
         }
         if (entry == null) {
-            report(query, Outcome.FAILED, null, uid)
+            report(query, Outcome.FAILED, null, asker)
             return Dns.answer(query, Rcode.SERVFAIL)
         }
         if (verdict.outcome != Outcome.ALLOWED_BY_RULE) {
             // An alias is labelled with the category of the list that blocks its target.
             val alias = entry.reply.cnames.firstNotNullOfOrNull { name -> filter.decide(name).takeIf { it.outcome.blocked } }
             if (alias != null) {
-                report(query, Outcome.BLOCKED_ALIAS, alias.category, uid)
+                report(query, Outcome.BLOCKED_ALIAS, alias.category, asker)
                 return Dns.blocked(query)
             }
         }
-        report(query, verdict.outcome, verdict.category, uid)
+        report(query, verdict.outcome, verdict.category, asker)
         return entry.replyTo(query, clock())
     }
 
@@ -93,8 +99,8 @@ class DnsEngine(
         }
     }
 
-    private fun report(q: DnsQuery, outcome: Outcome, category: Category?, uid: Int?) =
-        onEvent(DnsEvent(q.name, q.type, outcome, category, uid))
+    private fun report(q: DnsQuery, outcome: Outcome, category: Category?, asker: Asker?) =
+        onEvent(DnsEvent(q.name, q.type, outcome, category, asker))
 
     private companion object {
         const val MAX_IN_FLIGHT = 256

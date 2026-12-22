@@ -14,12 +14,12 @@ import kotlinx.coroutines.flow.first
 @Singleton
 class EventLog @Inject constructor(private val dao: EventDao, private val settings: SettingsRepository) {
     // Under extreme load the oldest unsaved events are dropped; DNS answers never wait for the disk.
-    private val queue = Channel<Event>(1024, BufferOverflow.DROP_OLDEST)
+    private val queue = Channel<Pair<Long, DnsEvent>>(1024, BufferOverflow.DROP_OLDEST)
 
     fun recent(blockedOnly: Boolean): Flow<List<Event>> = dao.recent(blockedOnly)
 
     fun record(event: DnsEvent) {
-        queue.trySend(Event(time = System.currentTimeMillis(), domain = event.domain, type = event.type, outcome = event.outcome))
+        queue.trySend(System.currentTimeMillis() to event)
     }
 
     /** Writes queued events in batches until cancelled. */
@@ -29,7 +29,9 @@ class EventLog @Inject constructor(private val dao: EventDao, private val settin
             delay(BATCH_MS)
             while (batch.size < 1024) batch += queue.tryReceive().getOrNull() ?: break
             if (!settings.settings.first().logActivity) continue
-            dao.insertAndTrim(batch, System.currentTimeMillis() - TimeUnit.DAYS.toMillis(MAX_AGE_DAYS), MAX_ROWS)
+            // The UID is read now, not when queued: in DNS-only mode the app is often known only after the answer.
+            val rows = batch.map { (time, e) -> Event(time = time, domain = e.domain, type = e.type, outcome = e.outcome, uid = e.uid, category = e.category) }
+            dao.insertAndTrim(rows, System.currentTimeMillis() - TimeUnit.DAYS.toMillis(MAX_AGE_DAYS), MAX_ROWS)
         }
     }
 

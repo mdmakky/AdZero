@@ -1,6 +1,7 @@
 package app.adzero.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import app.adzero.engine.Asker
 import app.adzero.engine.Category
 import app.adzero.engine.DnsEvent
 import app.adzero.engine.Outcome
@@ -33,7 +34,7 @@ class PrivacyStatsTest {
         PrivacyStats(dao, settings, { now }, { tokyo }, legacy)
 
     private fun event(domain: String, outcome: Outcome = Outcome.BLOCKED_BY_LIST, uid: Int? = 10_001, category: Category? = Category.ADS) =
-        DnsEvent(domain, 1, outcome, category, uid)
+        DnsEvent(domain, 1, outcome, category, Asker(uid))
 
     @Test fun aBatchIsSummedPerDayDomainAppAndVerdict() = runTest {
         val dao = RecordingStatDao()

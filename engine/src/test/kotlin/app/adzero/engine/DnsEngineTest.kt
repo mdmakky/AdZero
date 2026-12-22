@@ -76,7 +76,7 @@ class DnsEngineTest {
         val e = engine(
             Filter(lists = mapOf(Category.TRACKERS to DomainSet.of(sequenceOf("tracker.io")), Category.ADS to DomainSet.of(sequenceOf("ads.com")))),
         )
-        e.resolve(query("x.ads.com"), uid = 10_100)
+        e.resolve(query("x.ads.com"), Asker(10_100))
         assertEquals(listOf(Outcome.BLOCKED_BY_LIST, Category.ADS, 10_100), events.last().let { listOf(it.outcome, it.category, it.uid) })
         e.resolve(query("ok.com"))
         assertEquals(listOf(Outcome.ALLOWED, null, null), events.last().let { listOf(it.outcome, it.category, it.uid) })
@@ -84,12 +84,24 @@ class DnsEngineTest {
         // A cloaked tracker is labelled with its target's category, also when served from the cache.
         answer = { reply(it, listOf(cname("m.shop.com", "tracker.io"), a("tracker.io", 1))) }
         repeat(2) {
-            e.resolve(query("m.shop.com"), uid = 10_200)
+            e.resolve(query("m.shop.com"), Asker(10_200))
             assertEquals(listOf(Outcome.BLOCKED_ALIAS, Category.TRACKERS, 10_200), events.last().let { listOf(it.outcome, it.category, it.uid) })
         }
 
+        // An app found after the answer still lands on the event, and UID 0 or -1 means "not recorded".
+        val late = Asker()
+        e.resolve(query("ok.com"), late)
+        val event = events.last()
+        assertEquals(null, event.uid)
+        late.uid = 10_250
+        assertEquals(10_250, event.uid)
+        late.uid = 0
+        assertEquals(null, event.uid)
+        late.uid = -1
+        assertEquals(null, event.uid)
+
         answer = { throw IOException("down") }
-        e.resolve(query("down.com"), uid = 10_300)
+        e.resolve(query("down.com"), Asker(10_300))
         assertEquals(listOf(Outcome.FAILED, null, 10_300), events.last().let { listOf(it.outcome, it.category, it.uid) })
     }
 

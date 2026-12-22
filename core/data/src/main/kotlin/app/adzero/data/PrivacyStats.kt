@@ -110,7 +110,8 @@ class PrivacyStats internal constructor(
     @Inject constructor(dao: StatDao, settings: SettingsRepository) :
         this(dao, settings, System::currentTimeMillis, ZoneId::systemDefault, Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
 
-    private class Lookup(val time: Long, val domain: String, val uid: Int, val category: Category?, val blocked: Boolean)
+    /** The event is kept, not its UID: in DNS-only mode the app is often known only after the answer. */
+    private class Lookup(val time: Long, val event: DnsEvent)
 
     private data class Key(val day: Int, val domain: String, val uid: Int, val blocked: Boolean)
 
@@ -120,7 +121,7 @@ class PrivacyStats internal constructor(
     /** Never blocks. FAILED lookups got no answer from AdZero, so they are neither allowed nor blocked and are not counted. */
     fun record(event: DnsEvent) {
         if (event.outcome == Outcome.FAILED) return
-        queue.trySend(Lookup(clock(), event.domain, event.uid ?: DomainStat.NO_UID, event.category, event.outcome.blocked))
+        queue.trySend(Lookup(clock(), event))
     }
 
     /** Writes queued lookups every [BATCH_MS] as summed rows until cancelled. */
@@ -131,8 +132,8 @@ class PrivacyStats internal constructor(
             while (batch.size < CAPACITY) batch += queue.tryReceive().getOrNull() ?: break
             if (!settings.settings.first().logActivity) continue
             val zone = zone()
-            val rows = batch.groupBy { Key(dayOf(it.time, zone), it.domain, it.uid, it.blocked) }.map { (k, all) ->
-                DomainStat(k.day, k.domain, k.uid, all.last().category, k.blocked, all.size)
+            val rows = batch.groupBy { Key(dayOf(it.time, zone), it.event.domain, it.event.uid ?: DomainStat.NO_UID, it.event.outcome.blocked) }.map { (k, all) ->
+                DomainStat(k.day, k.domain, k.uid, all.last().event.category, k.blocked, all.size)
             }
             dao.addAndTrim(rows, legacyUpsert, today() - MAX_AGE_DAYS + 1, MAX_ROWS)
         }

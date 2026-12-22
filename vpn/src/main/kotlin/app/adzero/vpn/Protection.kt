@@ -47,6 +47,8 @@ data class ProtectionStatus(
     /** Android's "Always-on VPN" and "Block connections without VPN" for AdZero; null while not running. */
     val alwaysOn: Boolean? = null,
     val lockdown: Boolean? = null,
+    /** The active profile's name; null for Default or while not running. */
+    val activeProfile: String? = null,
 )
 
 @Singleton
@@ -95,6 +97,8 @@ class Protection @Inject constructor(
     }
 
     internal fun setFirewall(status: FirewallStatus?) = mutable.update { it.copy(firewall = status) }
+
+    internal fun setProfile(name: String?) = mutable.update { it.copy(activeProfile = name) }
 
     internal fun setPrivateDns(host: String?) = mutable.update { it.copy(privateDnsHost = host) }
 
