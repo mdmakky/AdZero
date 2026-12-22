@@ -37,6 +37,8 @@ class FirewallViewModel @Inject constructor(
     val unruled = firewall.activeProfile.map { it.blockUnruled }.stateIn(viewModelScope, whileShown, 0)
     val lastActive = flows.lastActive().stateIn(viewModelScope, whileShown, emptyMap())
 
+    fun recentFor(uid: Int) = flows.recentFor(uid)
+
     fun setRule(uid: Int, mask: Int) = run { firewall.setRule(uid, mask) }
     fun clearRule(uid: Int) = run { firewall.clearRule(uid) }
     fun removeOrphan(packageName: String) = run { firewall.removeUninstalled(packageName) }

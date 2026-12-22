@@ -20,18 +20,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import app.adzero.data.Settings
 import app.adzero.data.ThemeMode
 import app.adzero.design.AdZeroTheme
 import app.adzero.feature.activity.ActivityScreen
 import app.adzero.feature.filters.FiltersScreen
+import app.adzero.feature.firewall.AppDetailScreen
 import app.adzero.feature.firewall.FirewallScreen
 import app.adzero.feature.home.HomeScreen
 import app.adzero.feature.onboarding.OnboardingScreen
@@ -86,6 +90,10 @@ class MainActivity : ComponentActivity() {
             composable(ACTIVITY) { Activity(settings, back) }
             composable(FILTERS) { Filters(back) }
             composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = back) }
+            // Firewall sub-screens go back to the app list, not home.
+            composable(FIREWALL_APP, listOf(navArgument("uid") { type = NavType.IntType })) {
+                AppDetail(it.arguments!!.getInt("uid"), settings, onBack = { nav.popBackStack() })
+            }
             composable(SETTINGS) {
                 SettingsScreen(
                     settings = settings,
@@ -208,6 +216,25 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    @Composable
+    private fun AppDetail(uid: Int, settings: Settings, onBack: () -> Unit) {
+        val model: FirewallViewModel = hiltViewModel()
+        val groups by model.groups.collectAsStateWithLifecycle()
+        val unruled by model.unruled.collectAsStateWithLifecycle()
+        val flows by remember(uid) { model.recentFor(uid) }.collectAsStateWithLifecycle(emptyList())
+        AppDetailScreen(
+            group = groups?.find { it.uid == uid },
+            loading = groups == null,
+            unruled = unruled,
+            flows = flows,
+            loggingEnabled = settings.logActivity,
+            icon = model::icon,
+            onSetRule = { model.setRule(uid, it) },
+            onUseDefault = { model.clearRule(uid) },
+            onBack = onBack,
+        )
+    }
+
     /** Makes the system splash match the chosen theme on the next cold start (Android 12+). */
     private fun applyToLaunchWindow(mode: ThemeMode) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -226,6 +253,7 @@ class MainActivity : ComponentActivity() {
         const val FILTERS = "filters"
         const val SETTINGS = "settings"
         const val FIREWALL = "firewall"
+        const val FIREWALL_APP = "firewall/app/{uid}"
         const val FIREWALL_DEFAULTS = "firewall/defaults"
     }
 }

@@ -39,4 +39,29 @@
     <string name="firewall_mode_body">Turning the firewall on or off restarts protection. Open connections will reconnect.</string>
     <string name="firewall_mode_confirm">Continue</string>
     <string name="firewall_cancel">Cancel</string>
+
+    <string name="firewall_gone">This app is no longer installed.</string>
+    <string name="firewall_network_access">Network access</string>
+    <string name="firewall_net_wifi">Wi-Fi and other networks</string>
+    <string name="firewall_net_mobile">Mobile data</string>
+    <string name="firewall_net_roaming">While roaming</string>
+    <string name="firewall_net_roaming_off">Mobile data is already blocked</string>
+    <string name="firewall_net_screen_off">When the screen is off</string>
+    <string name="firewall_takes_effect">Blocking takes effect for new and open connections.</string>
+    <string name="firewall_conflicting">Rules differ inside this group. The strictest one applies to every app in it until you change a setting here.</string>
+    <string name="firewall_follows_default">Follows the default for apps without a rule.</string>
+    <string name="firewall_use_default">Use the default for apps without a rule</string>
+    <string name="firewall_system_note">AdZero never blocks Android system components, because that can break the phone.</string>
+    <string name="firewall_recent">Recent connections</string>
+    <string name="firewall_recent_empty">No connections recorded yet.</string>
+    <string name="firewall_recent_off">Logging is off in Settings.</string>
+    <string name="firewall_kind_wifi">Wi-Fi</string>
+    <string name="firewall_kind_mobile">Mobile</string>
+    <string name="firewall_kind_other">Other network</string>
+    <string name="firewall_kind_none">No network</string>
+    <plurals name="firewall_shared_notice">
+        <item quantity="one">Shares network access with %1$d other package:</item>
+        <item quantity="other">Shares network access with %1$d other packages:</item>
+    </plurals>
+    <string name="firewall_shared_why">Android gives them one identity, so AdZero can only allow or block them together.</string>
 </resources>
