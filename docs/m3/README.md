@@ -67,6 +67,7 @@ The spec rows M3 must close (`PRODUCT_SPEC.md`):
 
 All eight recommendations were **approved by the owner on 2026-12-22**, with these additions:
 - D1: verify HaGeZi's actual LICENSE file before implementing presets, and never bundle HaGeZi lists in the APK.
+- **D1 licence check, done 2026-12-22.** `hagezi/dns-blocklists/LICENSE` is the full GNU GPL v3 text (GitHub reports SPDX `GPL-3.0`), and every list header links to it. Presets point to `https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/<name>-onlydomains.txt` (one domain per line, which the M1 parser already reads): `native.<vendor>` for TRACKERS, `tif.mini` for MALWARE, `light` for ADS. The app downloads them only when the user adds one, and shows the licence and source beside the list.
 - DNS lookup performance must not regress.
 - The 45 MB PSS target stays documented as unmet. 60 MB is a no-regression budget, not a replacement target.
 
