@@ -191,6 +191,28 @@ class FirewallRepositoryTest {
         assertEquals(Mask.MOBILE, dao.profiles.value.single().blockUnruled)
     }
 
+    @Test fun profileScopedEditsLeaveTheActiveProfileAndItsPolicyAlone() = runTest {
+        val dao = FakeFirewallDao().apply {
+            profiles.value = listOf(FirewallProfile(1, "Default"), FirewallProfile(2, "Work"))
+            rules.value = listOf(rule("gone", Mask.WIFI, profile = 2))
+        }
+        val (repo, _, settings) = repo(listOf(pkg("a", 10_001)), dao)
+        settings.setFirewallEnabled(true)
+        repo.setRule(10_001, Mask.ALL_NETWORKS, profileId = 2)
+        repo.setUnruledDefault(Mask.MOBILE, profileId = 2)
+
+        assertEquals(Mask.ALL_NETWORKS, repo.groupsIn(2).first().single().mask)
+        assertEquals(listOf("gone"), repo.orphansIn(2).first().map { it.packageName })
+        assertEquals(Mask.MOBILE, repo.unruledIn(2).first())
+        // Profile 1 is active and untouched.
+        assertEquals(null, repo.groups.first().single().mask)
+        assertEquals(0, dao.profiles.value.first { it.id == 1L }.blockUnruled)
+        assertEquals(FlowVerdict.ALLOWED, repo.policy.first().decide(10_001, wifi))
+
+        repo.clearRule(10_001, profileId = 2)
+        assertEquals(null, repo.groupsIn(2).first().single().mask)
+    }
+
     @Test fun installedAppsRefreshReplacesTheList() = runTest {
         var list = listOf(pkg("a", 10_001))
         val apps = InstalledApps({ list }, backgroundScope)

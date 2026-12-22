@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -32,7 +33,7 @@ data class AppGroup(
     val system get() = packages.all { it.system }
 }
 
-/** Per-app rules of the active profile, and the [FirewallPolicy] compiled from them. Mirrors [FilterRepository]. */
+/** Per-app rules of the active profile (or of one named profile, for the editor), and the [FirewallPolicy] compiled from them. Mirrors [FilterRepository]. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class FirewallRepository @Inject constructor(
@@ -66,10 +67,17 @@ class FirewallRepository @Inject constructor(
     }
 
     /** Rules whose package is not installed; shown under "Not installed". */
-    val orphans: Flow<List<AppRule>> = combine(packages, rules) { installed, all ->
-        val names = installed.mapTo(HashSet()) { it.packageName }
-        all.filter { it.packageName !in names }
-    }
+    val orphans: Flow<List<AppRule>> = combine(packages, rules, ::orphansOf)
+
+    /** [groups] of profile [profileId], which need not be the active one (the profile editor's app list). */
+    fun groupsIn(profileId: Long): Flow<List<AppGroup>> = combine(packages, dao.rules(profileId), ::groupsOf).flowOn(Dispatchers.Default)
+
+    /** [orphans] of profile [profileId]. */
+    fun orphansIn(profileId: Long): Flow<List<AppRule>> = combine(packages, dao.rules(profileId), ::orphansOf)
+
+    /** The unruled default of profile [profileId]; emits nothing while that profile does not exist. */
+    fun unruledIn(profileId: Long): Flow<Int> =
+        dao.profiles().map { all -> all.find { it.id == profileId }?.blockUnruled }.filterNotNull().distinctUntilChanged()
 
     /** A new snapshot whenever rules, the profile, installed apps or firewall settings change; [FirewallPolicy.OPEN] while the firewall is off. */
     val policy: Flow<FirewallPolicy> = combine(packages, profileRules, firewallSettings) { installed, (profile, all), s ->
@@ -80,23 +88,25 @@ class FirewallRepository @Inject constructor(
      * Writes [mask] to every package of [uid]'s group. 0 is an explicit "allow", which beats a blocking
      * profile default; [clearRule] makes the group follow the default again. No-op for a UID with no visible package.
      */
-    suspend fun setRule(uid: Int, mask: Int) {
+    suspend fun setRule(uid: Int, mask: Int, profileId: Long? = null) {
         val names = packagesOf(uid)
         if (names.isEmpty()) return
         val now = System.currentTimeMillis()
-        dao.put(names.map { AppRule.of(activeProfile.first().id, it, mask, now) })
+        val id = profileId ?: activeProfile.first().id
+        dao.put(names.map { AppRule.of(id, it, mask, now) })
     }
 
     /** Removes [uid]'s rule, so its group follows the profile default. */
-    suspend fun clearRule(uid: Int) {
+    suspend fun clearRule(uid: Int, profileId: Long? = null) {
         val names = packagesOf(uid)
-        if (names.isNotEmpty()) dao.clear(activeProfile.first().id, names)
+        if (names.isNotEmpty()) dao.clear(profileId ?: activeProfile.first().id, names)
     }
 
     private fun packagesOf(uid: Int) = apps.packages.value.filter { it.uid == uid }.map { it.packageName }
 
-    /** The block mask for apps without their own rule, in the active profile. Includes apps installed later. */
-    suspend fun setUnruledDefault(mask: Int) = dao.setUnruledDefault(activeProfile.first().id, mask)
+    /** The block mask for apps without their own rule, in [profileId] or the active profile. Includes apps installed later. */
+    suspend fun setUnruledDefault(mask: Int, profileId: Long? = null) =
+        dao.setUnruledDefault(profileId ?: activeProfile.first().id, mask)
 
     /** Forgets an uninstalled package's rules in every profile. */
     suspend fun removeUninstalled(packageName: String) = dao.forget(packageName)
@@ -115,6 +125,11 @@ internal fun groupsOf(packages: List<InstalledPackage>, rules: List<AppRule>): L
             conflicting = own.distinct().size > 1,
         )
     }.sortedBy { it.label.lowercase() }
+}
+
+internal fun orphansOf(installed: List<InstalledPackage>, rules: List<AppRule>): List<AppRule> {
+    val names = installed.mapTo(HashSet()) { it.packageName }
+    return rules.filter { it.packageName !in names }
 }
 
 internal fun policyOf(groups: List<AppGroup>, profile: FirewallProfile, settings: Settings): FirewallPolicy {
