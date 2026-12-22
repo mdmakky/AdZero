@@ -22,6 +22,7 @@ import kotlin.random.Random
  *
  * `am broadcast -f 32 -n app.adzero.probe.a/app.adzero.probe.Probe --es op tcp --es host 1.1.1.1 --ei port 443`
  * prints `data="uid=10234 port=41532 ok ms=12"` or `data="uid=... err=ConnectException:..."`.
+ * `--es op adsdk --es host 192.168.0.144 [--es zone sdk-a.adzero-lab.test]` prints `data="uid=... loaded=true lookups=5 ok ms=..."`.
  */
 class Probe : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -96,8 +97,27 @@ class Probe : BroadcastReceiver() {
                 }.sorted()
                 out.append(" median_us=${times[n / 2]} p90_us=${times[n * 9 / 10]}")
             }
+            "adsdk" -> adsdk(host, i.getStringExtra("zone") ?: "sdk-a.adzero-lab.test", out)
             else -> error("unknown op $op")
         }
+    }
+
+    /** The network shape of an ad SDK: ad request, creative, tracking. No reward logic, never a real ad network. */
+    private fun adsdk(host: String, zone: String, out: StringBuilder) {
+        var lookups = 0
+        fun lookup(name: String): List<InetAddress>? {
+            lookups++
+            return try { InetAddress.getAllByName(name).toList() } catch (e: java.net.UnknownHostException) { null }
+        }
+        // Only AdZero's blocked answer means blocked; NXDOMAIN got past AdZero, as .test names do not exist upstream.
+        val blocked = lookup("req.$zone")?.all { it.isAnyLocalAddress } == true
+        val loaded = !blocked && runCatching { download("http://$host:8099/creative.bin", Int.MAX_VALUE) }.getOrNull() == 1L shl 20
+        repeat(3) {
+            if (it > 0) Thread.sleep(5_000)
+            lookup("trk.$zone")
+        }
+        if (loaded) lookup("cdn.$zone")
+        out.append(" loaded=$loaded lookups=$lookups")
     }
 
     private fun download(url: String, limit: Int): Long {
