@@ -85,6 +85,16 @@ int echo_listen(struct echo_server *s, int fam);
 void echo_start(struct echo_server *s, int max_conns); /* accepts and echoes in a thread until max_conns closed */
 void echo_close(struct echo_server *s);
 
+/* ---- a loopback UDP echo server ---- */
+struct udp_echo {
+    int fd, fam;
+    uint16_t port;
+    pthread_t thread;
+    int running;
+};
+int udp_echo_start(struct udp_echo *s, int fam);
+void udp_echo_stop(struct udp_echo *s);
+
 /* ---- engine test hooks (engine.c, ADZ_HOST_TESTS only) ---- */
 extern int64_t adz_test_clock_offset_ms;
 uint64_t adz_test_loops(struct adz_engine *e);

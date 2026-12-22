@@ -26,6 +26,7 @@ static struct {
     pthread_t thread;
     int run_result;
     struct echo_server srv;
+    struct udp_echo usrv;
 } T;
 
 /* What the engine told us, written on the engine thread. */
@@ -127,6 +128,7 @@ static void finish(void) {
         T.e = NULL;
     }
     echo_close(&T.srv);
+    udp_echo_stop(&T.usrv);
     close(T.fds[0]);
     close(T.fds[1]);
 }
@@ -254,6 +256,176 @@ static void tcp6_upstream_refused_gives_rst(void) { tcp_upstream_refused(6, 4010
 static void tcp6_to_virtual_dns_853_gets_rst(void) { tcp_to_virtual_dns(6, 853, 40105); }
 static void tcp6_to_virtual_dns_53_goes_to_dns_cb(void) { tcp_to_virtual_dns(6, 53, 40106); }
 
+/* ---- E4: UDP ---- */
+static size_t udp_send(int fam, const uint8_t *dst, uint16_t sport, uint16_t dport, const uint8_t *data, size_t len, uint8_t *pkt) {
+    size_t n = pkt_udp(pkt, fam, app_addr(fam), dst, sport, dport, data, len);
+    return app_send(T.fds[1], pkt, n) == 0 ? n : 0;
+}
+
+/* Reads the next packet, reassembling fragments; 0 on timeout. */
+static size_t read_whole(uint8_t *out, int timeout_ms) {
+    static uint8_t b[65536];
+    for (long long end = now_ms() + timeout_ms;;) {
+        int left = (int)(end - now_ms());
+        size_t n = app_recv(T.fds[1], b, sizeof b, left < 0 ? 0 : left);
+        if (n == 0) return 0;
+        struct pkt p;
+        if (pkt_parse(b, n, &p) < 0) continue;
+        if (!p.frag) {
+            memcpy(out, b, n);
+            return n;
+        }
+        size_t whole = reass_add(b, n, out);
+        if (whole) return whole;
+    }
+}
+
+static void fill(uint8_t *b, size_t n, unsigned seed) {
+    for (size_t i = 0; i < n; i++) b[i] = (uint8_t)(i * 13 + seed);
+}
+
+static void udp_echo_case(int fam, uint16_t sport, size_t size) {
+    static uint8_t data[9000], pkt[65536], reply[65536];
+    fill(data, size, sport);
+    int before = nflows();
+    CHECK(udp_send(fam, lo_addr(fam), sport, T.usrv.port, data, size, pkt) > 0);
+    const struct adz_flow *f = wait_flow(before + 1, 1000);
+    CHECK(f != NULL && f->proto == 17 && f->family == fam && f->dport == T.usrv.port && f->fd >= 0);
+    adz_verdict(T.e, f->id, 1, 10010);
+    size_t n = read_whole(reply, 2000);
+    struct pkt p;
+    CHECK(n > 0 && pkt_parse(reply, n, &p) == 0);
+    CHECK(p.proto == 17 && p.sport == T.usrv.port && p.dport == sport && p.plen == size);
+    CHECK(memcmp(p.payload, data, size) == 0);
+    /* The flow is open now: a second datagram goes straight through. */
+    fill(data, size, sport + 1);
+    CHECK(udp_send(fam, lo_addr(fam), sport, T.usrv.port, data, size, pkt) > 0);
+    n = read_whole(reply, 2000);
+    CHECK(n > 0 && pkt_parse(reply, n, &p) == 0 && p.plen == size && memcmp(p.payload, data, size) == 0);
+}
+
+static void udp_allowed_echo_v4_and_v6(void) {
+    struct adz_config c = default_config();
+    c.mtu = 16000; /* replies larger than the MTU are E5's test */
+    CHECK(start(&c) == 0);
+    long before = csum_checked;
+    for (int fam = 4; fam <= 6; fam += 2) {
+        CHECK(udp_echo_start(&T.usrv, fam) == 0);
+        udp_echo_case(fam, (uint16_t)(41000 + fam), 100);
+        if (cur_failed) return;
+        udp_echo_case(fam, (uint16_t)(41100 + fam), 8000);
+        if (cur_failed) return;
+        udp_echo_stop(&T.usrv);
+    }
+    CHECK(csum_checked > before && csum_bad == 0);
+    CHECK(counter(ADZ_UDP_OPENED) == 4 && nflows() == 4);
+}
+
+static void udp_refused_gets_icmp_admin_prohibited(void) {
+    CHECK(start_default() == 0);
+    for (int fam = 4; fam <= 6; fam += 2) {
+        uint8_t pkt[256], reply[2048];
+        size_t sent = udp_send(fam, lo_addr(fam), (uint16_t)(41200 + fam), 9999, (const uint8_t *)"hello", 5, pkt);
+        CHECK(sent > 0);
+        const struct adz_flow *f = wait_flow(fam == 4 ? 1 : 2, 1000);
+        CHECK(f != NULL);
+        adz_verdict(T.e, f->id, 0, 10011);
+        size_t n = read_whole(reply, 1000);
+        struct pkt p;
+        CHECK(n > 0 && pkt_parse(reply, n, &p) == 0);
+        CHECK(p.proto == (fam == 4 ? 1 : 58));
+        CHECK(fam == 4 ? (p.icmp_type == 3 && p.icmp_code == 13) : (p.icmp_type == 1 && p.icmp_code == 1));
+        CHECK(memcmp(p.src, lo_addr(fam), fam == 4 ? 4 : 16) == 0 && memcmp(p.dst, app_addr(fam), fam == 4 ? 4 : 16) == 0);
+        /* The quote starts with the refused datagram: its IP header and its UDP header. */
+        CHECK(p.plen >= (fam == 4 ? 28u : 48u) && memcmp(p.payload, pkt, fam == 4 ? 28 : 48) == 0);
+    }
+}
+
+static void udp_refused_flow_asks_only_once(void) {
+    CHECK(start_default() == 0);
+    uint8_t pkt[256], reply[2048];
+    CHECK(udp_send(4, LO4, 41300, 9999, (const uint8_t *)"a", 1, pkt) > 0);
+    const struct adz_flow *f = wait_flow(1, 1000);
+    CHECK(f != NULL);
+    adz_verdict(T.e, f->id, 0, 10012);
+    int icmp = 0;
+    for (int i = 0; i < 3; i++) {
+        if (i > 0) CHECK(udp_send(4, LO4, 41300, 9999, (const uint8_t *)"b", 1, pkt) > 0);
+        size_t n = read_whole(reply, 1000);
+        struct pkt p;
+        if (n > 0 && pkt_parse(reply, n, &p) == 0 && p.proto == 1 && p.icmp_type == 3 && p.icmp_code == 13) icmp++;
+    }
+    CHECK(icmp == 3);
+    CHECK(nflows() == 1);
+}
+
+static void udp_idle_flow_is_closed(void) {
+    CHECK(udp_echo_start(&T.usrv, 4) == 0);
+    CHECK(start_default() == 0);
+    uint8_t data[100], pkt[256], reply[2048];
+    fill(data, sizeof data, 1);
+    CHECK(udp_send(4, LO4, 41400, T.usrv.port, data, sizeof data, pkt) > 0);
+    const struct adz_flow *f = wait_flow(1, 1000);
+    CHECK(f != NULL);
+    uint64_t id = f->id;
+    adz_verdict(T.e, id, 1, 10013);
+    CHECK(read_whole(reply, 1000) > 0);
+    usleep(50000);
+    CHECK(R.nclosed == 0);
+    __atomic_fetch_add(&adz_test_clock_offset_ms, 121000, __ATOMIC_RELAXED);
+    adz_test_kick(T.e);
+    for (long long end = now_ms() + 1000; R.nclosed == 0 && now_ms() < end;) usleep(1000);
+    pthread_mutex_lock(&R.mu);
+    int ok = R.nclosed == 1 && R.closed[0][0] == id && R.closed[0][1] == 100 && R.closed[0][2] == 100;
+    pthread_mutex_unlock(&R.mu);
+    CHECK(ok);
+}
+
+static void udp_cap_gives_port_unreachable(void) {
+    struct adz_config c = default_config();
+    c.max_udp = 2;
+    CHECK(start(&c) == 0);
+    uint8_t pkt[256], reply[2048];
+    for (int i = 0; i < 3; i++) CHECK(udp_send(4, LO4, (uint16_t)(41500 + i), 9999, (const uint8_t *)"x", 1, pkt) > 0);
+    size_t n = read_whole(reply, 1000);
+    struct pkt p;
+    CHECK(n > 0 && pkt_parse(reply, n, &p) == 0 && p.proto == 1 && p.icmp_type == 3 && p.icmp_code == 3);
+    CHECK(nflows() == 2 && counter(ADZ_CAP_UDP) == 1);
+}
+
+static void udp_multicast_is_ignored_and_counted(void) {
+    CHECK(start_default() == 0);
+    static const uint8_t mdns4[4] = {224, 0, 0, 251}, bcast[4] = {255, 255, 255, 255};
+    static const uint8_t mdns6[16] = {0xff, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xfb};
+    uint8_t pkt[256], reply[2048];
+    CHECK(udp_send(4, mdns4, 5353, 5353, (const uint8_t *)"m", 1, pkt) > 0);
+    CHECK(udp_send(4, bcast, 41600, 9, (const uint8_t *)"m", 1, pkt) > 0);
+    CHECK(udp_send(6, mdns6, 5353, 5353, (const uint8_t *)"m", 1, pkt) > 0);
+    CHECK(read_whole(reply, 200) == 0);
+    CHECK(counter(ADZ_IGNORED_MULTICAST) == 3 && nflows() == 0);
+}
+
+static void udp_to_virtual_dns(void) {
+    CHECK(start_default() == 0);
+    uint8_t pkt[256], reply[2048];
+    for (int fam = 4; fam <= 6; fam += 2) {
+        int before = R.ndns;
+        size_t sent = udp_send(fam, dns_addr(fam), 41700, 53, (const uint8_t *)"query", 5, pkt);
+        for (long long end = now_ms() + 500; R.ndns == before && now_ms() < end;) usleep(1000);
+        pthread_mutex_lock(&R.mu);
+        int ok = R.ndns == before + 1 && R.dns_len == sent && memcmp(R.dns, pkt, sent) == 0;
+        pthread_mutex_unlock(&R.mu);
+        CHECK(ok);
+        /* Any other port on the virtual DNS: port unreachable. */
+        CHECK(udp_send(fam, dns_addr(fam), 41701, 443, (const uint8_t *)"quic", 4, pkt) > 0);
+        size_t n = read_whole(reply, 500);
+        struct pkt p;
+        CHECK(n > 0 && pkt_parse(reply, n, &p) == 0);
+        CHECK(fam == 4 ? (p.icmp_type == 3 && p.icmp_code == 3) : (p.icmp_type == 1 && p.icmp_code == 4));
+    }
+    CHECK(nflows() == 0);
+}
+
 /* Runs last: every packet any test read from the tun had its checksums verified in app_recv. */
 static void every_reply_has_valid_checksums(void) {
     fprintf(stderr, "  %ld checksums verified\n", csum_checked);
@@ -275,6 +447,13 @@ static const struct { const char *name; void (*fn)(void); } tests[] = {
     TEST(tcp6_upstream_refused_gives_rst),
     TEST(tcp6_to_virtual_dns_853_gets_rst),
     TEST(tcp6_to_virtual_dns_53_goes_to_dns_cb),
+    TEST(udp_allowed_echo_v4_and_v6),
+    TEST(udp_refused_gets_icmp_admin_prohibited),
+    TEST(udp_refused_flow_asks_only_once),
+    TEST(udp_idle_flow_is_closed),
+    TEST(udp_cap_gives_port_unreachable),
+    TEST(udp_multicast_is_ignored_and_counted),
+    TEST(udp_to_virtual_dns),
     TEST(every_reply_has_valid_checksums),
 };
 
@@ -283,6 +462,7 @@ int main(int argc, char **argv) {
         if (argc > 1 && strstr(tests[i].name, argv[1]) == NULL) continue;
         memset(&T, 0, sizeof T);
         T.srv.lfd = -1;
+        adz_test_clock_offset_ms = 0;
         pthread_mutex_lock(&R.mu);
         R.nflows = R.ndns = R.nclosed = 0;
         R.auto_verdict = -1;

@@ -71,7 +71,7 @@ static void write_packet(struct pbuf *p) {
     const struct pbuf *q;
     for (q = p; q && n < 16; q = q->next) iov[n++] = (struct iovec){.iov_base = q->payload, .iov_len = q->len};
     if (q) { /* a chain longer than 16 pbufs: flatten it */
-        iov[0] = (struct iovec){.iov_base = E->out, .iov_len = pbuf_copy_partial(p, E->out, p->tot_len, 0)};
+        iov[0] = (struct iovec){.iov_base = E->wbuf, .iov_len = pbuf_copy_partial(p, E->wbuf, p->tot_len, 0)};
         n = 1;
     }
     for (int tries = 0;; tries++) {

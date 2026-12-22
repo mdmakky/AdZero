@@ -487,3 +487,53 @@ void echo_close(struct echo_server *s) {
     if (s->lfd > 0) close(s->lfd);
     s->lfd = -1;
 }
+
+/* ---- UDP echo server ---- */
+static void *udp_echo_main(void *arg) {
+    struct udp_echo *s = arg;
+    static char b[65536];
+    while (__atomic_load_n(&s->running, __ATOMIC_ACQUIRE)) {
+        struct pollfd pf = {.fd = s->fd, .events = POLLIN};
+        if (poll(&pf, 1, 50) <= 0) continue;
+        struct sockaddr_storage from;
+        socklen_t fl = sizeof from;
+        ssize_t n = recvfrom(s->fd, b, sizeof b, 0, (struct sockaddr *)&from, &fl);
+        if (n >= 0) sendto(s->fd, b, (size_t)n, 0, (struct sockaddr *)&from, fl);
+    }
+    return NULL;
+}
+
+int udp_echo_start(struct udp_echo *s, int fam) {
+    memset(s, 0, sizeof *s);
+    s->fam = fam;
+    s->fd = socket(fam == 4 ? AF_INET : AF_INET6, SOCK_DGRAM, 0);
+    int size = 1 << 20;
+    setsockopt(s->fd, SOL_SOCKET, SO_SNDBUF, &size, sizeof size);
+    setsockopt(s->fd, SOL_SOCKET, SO_RCVBUF, &size, sizeof size);
+    struct sockaddr_storage ss;
+    memset(&ss, 0, sizeof ss);
+    socklen_t sl;
+    if (fam == 4) {
+        struct sockaddr_in *a = (struct sockaddr_in *)&ss;
+        a->sin_family = AF_INET;
+        a->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        sl = sizeof *a;
+    } else {
+        struct sockaddr_in6 *a = (struct sockaddr_in6 *)&ss;
+        a->sin6_family = AF_INET6;
+        a->sin6_addr = in6addr_loopback;
+        sl = sizeof *a;
+    }
+    if (bind(s->fd, (struct sockaddr *)&ss, sl) < 0) return -1;
+    getsockname(s->fd, (struct sockaddr *)&ss, &sl);
+    s->port = fam == 4 ? ntohs(((struct sockaddr_in *)&ss)->sin_port) : ntohs(((struct sockaddr_in6 *)&ss)->sin6_port);
+    s->running = 1;
+    return pthread_create(&s->thread, NULL, udp_echo_main, s);
+}
+
+void udp_echo_stop(struct udp_echo *s) {
+    if (!s->running) return;
+    __atomic_store_n(&s->running, 0, __ATOMIC_RELEASE);
+    pthread_join(s->thread, NULL);
+    close(s->fd);
+}

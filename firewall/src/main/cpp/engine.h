@@ -72,7 +72,8 @@ struct adz_engine {
     struct cmd *cmds, **cmds_tail;
     int ncmds;
     uint8_t buf[65536];          /* tun reads */
-    uint8_t out[65536];          /* socket reads, DNS copies, flattened writes */
+    uint8_t out[65536];          /* socket reads, DNS copies */
+    uint8_t wbuf[65536];         /* a long pbuf chain flattened for one tun write */
 };
 
 extern struct adz_engine *E;     /* lwIP is one global stack, so there is one engine */
