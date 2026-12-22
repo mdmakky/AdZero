@@ -19,10 +19,13 @@ include(
     ":core:data",
     ":core:design",
     ":engine",
+    ":firewall",
     ":feature:activity",
+    ":feature:firewall",
     ":feature:filters",
     ":feature:home",
     ":feature:onboarding",
     ":feature:settings",
+    ":testing:probe",
     ":vpn",
 )
