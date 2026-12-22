@@ -105,6 +105,7 @@ private fun Verdict(verdict: Verdict) {
     val text = when (verdict.outcome) {
         Outcome.ALLOWED -> R.string.privacy_verdict_allowed
         Outcome.ALLOWED_BY_RULE -> R.string.privacy_verdict_allowed_rule
+        Outcome.ALLOWED_BY_ALLOWANCE -> R.string.privacy_verdict_allowed_allowance
         Outcome.BLOCKED_BY_RULE -> R.string.privacy_verdict_blocked_rule
         Outcome.BLOCKED_ALIAS -> R.string.privacy_verdict_blocked_alias
         Outcome.FAILED -> return

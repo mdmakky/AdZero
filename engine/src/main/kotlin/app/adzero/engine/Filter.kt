@@ -49,6 +49,9 @@ class DomainSet private constructor(private val hashes: LongArray) {
 enum class Outcome(val blocked: Boolean = false) {
     ALLOWED,
     ALLOWED_BY_RULE,
+
+    /** Listed in an ads or general list, but an active ad allowance lifted the block (M4). */
+    ALLOWED_BY_ALLOWANCE,
     BLOCKED_BY_RULE(true),
     BLOCKED_BY_LIST(true),
 
