@@ -1,0 +1,5 @@
+# expect: negative
+time,uid,domain,outcome,category
+0,10207,www.googleadservices.com,BLOCKED_BY_LIST,ADS
+1,10207,www.googleadservices.com,BLOCKED_BY_LIST,ADS
+2,10207,sdk.safedk.com,BLOCKED_BY_LIST,ADS

@@ -1,0 +1,7 @@
+# expect: negative
+# blocked, then the user allows ads and the ad loads
+time,uid,domain,outcome,category
+0,10206,ms.applovin.com,BLOCKED_BY_LIST,ADS
+1,10206,ms.applovin.com,BLOCKED_BY_LIST,ADS
+15000,10206,ms.applovin.com,ALLOWED_BY_ALLOWANCE,ADS
+15001,10206,ms.applovin.com,ALLOWED_BY_ALLOWANCE,ADS

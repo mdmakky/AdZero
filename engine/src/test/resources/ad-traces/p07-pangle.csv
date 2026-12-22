@@ -1,0 +1,5 @@
+# expect: positive
+time,uid,domain,outcome,category
+0,10106,api16-access-sg.pangle.io,BLOCKED_BY_LIST,ADS
+1,10106,api16-access-sg.pangle.io,BLOCKED_BY_LIST,ADS
+2000,10106,p16-ad.byteoversea.com,BLOCKED_BY_LIST,ADS

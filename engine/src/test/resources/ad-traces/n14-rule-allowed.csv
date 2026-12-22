@@ -1,0 +1,5 @@
+# expect: negative
+# the user allows the network with a rule
+time,uid,domain,outcome,category
+0,10213,an.facebook.com,ALLOWED_BY_RULE,
+1,10213,an.facebook.com,ALLOWED_BY_RULE,

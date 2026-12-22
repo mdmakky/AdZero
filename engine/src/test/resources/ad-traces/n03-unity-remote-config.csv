@@ -1,0 +1,6 @@
+# expect: negative
+# Unity Remote Config, no ads
+time,uid,domain,outcome,category
+0,10202,config.uca.cloud.unity3d.com,ALLOWED,
+1,10202,config.unityads.unity3d.com,ALLOWED,
+2,10202,config.unityads.unity3d.com,ALLOWED,

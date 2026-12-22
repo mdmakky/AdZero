@@ -1,0 +1,5 @@
+# expect: positive
+# a request host blocked through its CNAME target
+time,uid,domain,outcome,category
+0,10116,googleads.g.doubleclick.net,BLOCKED_ALIAS,ADS
+1,10116,googleads.g.doubleclick.net,BLOCKED_ALIAS,ADS

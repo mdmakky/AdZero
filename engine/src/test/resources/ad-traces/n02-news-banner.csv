@@ -1,0 +1,6 @@
+# expect: negative
+# a news app refreshes one banner each minute
+time,uid,domain,outcome,category
+0,10201,googleads.g.doubleclick.net,BLOCKED_BY_LIST,ADS
+60000,10201,googleads.g.doubleclick.net,BLOCKED_BY_LIST,ADS
+120000,10201,googleads.g.doubleclick.net,BLOCKED_BY_LIST,ADS

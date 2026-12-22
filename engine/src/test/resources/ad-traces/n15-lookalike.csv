@@ -1,0 +1,7 @@
+# expect: negative
+# names that only look like ad networks
+time,uid,domain,outcome,category
+0,10214,notapplovin.com,ALLOWED,
+1,10214,applovin.com.example.net,ALLOWED,
+2,10214,www.google.com,ALLOWED,
+3,10214,p16-sign.byteoversea.com,ALLOWED,
