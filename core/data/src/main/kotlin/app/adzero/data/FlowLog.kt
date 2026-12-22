@@ -38,6 +38,9 @@ class FlowLog @Inject constructor(private val dao: FlowEventDao, private val set
     /** UID to the time of its newest flow, for the "recently active" sort and filter. */
     fun lastActive(): Flow<Map<Int, Long>> = dao.lastActive().map { rows -> rows.associate { it.uid to it.time } }
 
+    /** Flows since [since] to port 853 or to one of [addresses], newest first, at most 1,000. */
+    suspend fun toResolvers(since: Long, addresses: List<String>): List<FlowEvent> = dao.toResolvers(since, addresses)
+
     suspend fun clear() = dao.clear()
 
     private companion object {

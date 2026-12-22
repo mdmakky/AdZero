@@ -184,6 +184,7 @@ class AdZeroVpnService : VpnService() {
             events.record(it)
             stats.record(it)
         }
+        engine.onSelfTest = { protection.selfTests.tryEmit(it) }
         val connectivity = getSystemService(ConnectivityManager::class.java)
         val askers = Askers(connectivity)
         val callback = object : ConnectivityManager.NetworkCallback() {
@@ -193,6 +194,7 @@ class AdZeroVpnService : VpnService() {
                 protection.setPrivateDns(link.privateDnsServerName)
         }
         val tun = establish(full = firstPolicy != null) ?: return false
+        protection.engine = engine
         try {
             tun.use {
                 coroutineScope {
@@ -251,6 +253,7 @@ class AdZeroVpnService : VpnService() {
                 }
             }
         } finally {
+            protection.engine = null
             runCatching { connectivity.unregisterNetworkCallback(callback) }
             upstream.get().close()
         }

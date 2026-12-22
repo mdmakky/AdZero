@@ -8,11 +8,14 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.VpnService
 import app.adzero.data.SettingsRepository
+import app.adzero.engine.DnsEngine
 import app.adzero.engine.DnsEvent
 import app.adzero.engine.Outcome
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,6 +61,12 @@ class Protection @Inject constructor(
 ) {
     private val mutable = MutableStateFlow(ProtectionStatus())
     val status: StateFlow<ProtectionStatus> = mutable.asStateFlow()
+
+    /** The running tunnel's engine, for [Diagnostics]; null while no tunnel runs. */
+    @Volatile internal var engine: DnsEngine? = null
+
+    /** Names under [DnsEngine.SELF_TEST_ZONE] that reached the running engine; [Diagnostics] listens. */
+    internal val selfTests = MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Requires VPN consent: `VpnService.prepare()` must already return null. */
     fun start() {

@@ -135,6 +135,10 @@ interface FlowEventDao {
     @Query("SELECT uid, MAX(time) AS time FROM flow_event GROUP BY uid")
     fun lastActive(): Flow<List<UidActivity>>
 
+    /** Flows since [since] to port 853 or to one of [addresses]: the diagnostics' own-DNS check. */
+    @Query("SELECT * FROM flow_event WHERE time >= :since AND (remotePort = 853 OR remoteAddress IN (:addresses)) ORDER BY id DESC LIMIT 1000")
+    suspend fun toResolvers(since: Long, addresses: List<String>): List<FlowEvent>
+
     @Query("SELECT COUNT(*) FROM flow_event")
     suspend fun count(): Int
 
