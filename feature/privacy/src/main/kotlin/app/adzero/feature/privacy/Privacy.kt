@@ -54,6 +54,7 @@ object PrivacyTags {
     const val SCORE = "privacy_score"
     const val TRACKERS = "privacy_trackers"
     const val APPS = "privacy_apps"
+    const val DOMAINS = "privacy_domains"
     const val FIREWALL = "privacy_firewall"
     const val FOOTNOTE = "privacy_footnote"
     const val DAYS = "privacy_days"

@@ -76,23 +76,10 @@ fun PrivacyScreen(
         }
         checklist?.let { item { ChecklistSummary(it, onOpenChecks, onFix) } }
         if (history) {
-            val trackers = data!!.trackers.filter { it.category == Category.TRACKERS }
-                .groupBy { it.domain }
-                .map { (domain, rows) -> Triple(domain, rows.sumOf { it.count }, rows.map { it.blocked }.toSet()) }
-                .sortedByDescending { it.second }
-                .take(TOP)
+            val trackers = byDomain(data!!.trackers.filter { it.category == Category.TRACKERS })
             if (trackers.isNotEmpty()) {
                 item { Section(R.string.privacy_top_trackers, PrivacyTags.TRACKERS) }
-                items(trackers, key = { "t-${it.first}" }) { (domain, count, verdicts) ->
-                    val verdict = stringResource(
-                        when (verdicts) {
-                            setOf(true) -> R.string.privacy_blocked
-                            setOf(false) -> R.string.privacy_allowed
-                            else -> R.string.privacy_blocked_and_allowed
-                        },
-                    )
-                    LinkRow(domain, "${atLeast(count)} · $verdict", { onOpenDomain(domain) })
-                }
+                items(trackers, key = { "t-${it.domain}" }) { DomainRow(it, onOpenDomain) }
             }
             val apps = data.apps.filter { it.uid != DomainStat.NO_UID && it.trackers > 0 }.sortedByDescending { it.trackers }.take(TOP)
             if (apps.isNotEmpty()) {
@@ -122,14 +109,34 @@ fun PrivacyScreen(
 
 private const val TOP = 10
 
+/** One domain over the range: its rows for blocked and allowed lookups summed. */
+internal class DomainTotal(val domain: String, val count: Long, val verdicts: Set<Boolean>)
+
+internal fun byDomain(rows: List<DomainCount>): List<DomainTotal> = rows.groupBy { it.domain }
+    .map { (domain, rows) -> DomainTotal(domain, rows.sumOf { it.count }, rows.map { it.blocked }.toSet()) }
+    .sortedByDescending { it.count }
+    .take(TOP)
+
+@Composable
+internal fun DomainRow(row: DomainTotal, onOpenDomain: (String) -> Unit) {
+    val verdict = stringResource(
+        when (row.verdicts) {
+            setOf(true) -> R.string.privacy_blocked
+            setOf(false) -> R.string.privacy_allowed
+            else -> R.string.privacy_blocked_and_allowed
+        },
+    )
+    LinkRow(row.domain, "${atLeast(row.count)} · $verdict", { onOpenDomain(row.domain) })
+}
+
 @Composable
 internal fun atLeast(count: Long) = pluralStringResource(R.plurals.privacy_at_least_lookups, count.toInt(), count.formatted())
 
 @Composable
-private fun Section(title: Int, tag: String) = Column(Modifier.testTag(tag)) { SectionTitle(stringResource(title)) }
+internal fun Section(title: Int, tag: String) = Column(Modifier.testTag(tag)) { SectionTitle(stringResource(title)) }
 
 @Composable
-private fun Notice(text: Int, tag: String) {
+internal fun Notice(text: Int, tag: String) {
     Body(
         stringResource(text),
         Modifier.padding(vertical = Space.s).testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
@@ -137,7 +144,7 @@ private fun Notice(text: Int, tag: String) {
 }
 
 @Composable
-private fun Hero(totals: List<DayTotal>) {
+internal fun Hero(totals: List<DayTotal>) {
     val blocked = totals.filter { it.blocked }
     val split = SPLIT_ORDER.map { c -> blocked.filter { it.category == c }.sumOf { it.count } }
     val lookups = totals.sumOf { it.count }

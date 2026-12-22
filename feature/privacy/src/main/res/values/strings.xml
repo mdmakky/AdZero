@@ -69,4 +69,35 @@
     <string name="check_could_not">Could not check</string>
     <string name="check_not_applicable">Does not apply</string>
     <string name="check_points_lost">−%1$d points</string>
+
+    <string name="privacy_domain_title">Domain</string>
+    <string name="privacy_domain_empty">No lookups of this name in this range.</string>
+    <string name="privacy_per_day">Lookups per day</string>
+    <string name="privacy_domain_apps">Apps that looked it up</string>
+    <string name="privacy_verdict_allowed">Allowed: no list you enabled contains it</string>
+    <string name="privacy_verdict_allowed_rule">Allowed by your rule</string>
+    <string name="privacy_verdict_blocked_rule">Blocked by your rule</string>
+    <string name="privacy_verdict_blocked_alias">Blocked: it is an alias of a listed name</string>
+    <string name="privacy_verdict_blocked_trackers">Blocked by a tracker list</string>
+    <string name="privacy_verdict_blocked_ads">Blocked by an ads list</string>
+    <string name="privacy_verdict_blocked_malware">Blocked by a malware list</string>
+    <string name="privacy_verdict_blocked_general">Blocked by one of your lists</string>
+    <string name="privacy_allow_everywhere">Allow in every profile</string>
+    <string name="privacy_block_everywhere">Block in every profile</string>
+    <string name="privacy_allow_profile">Allow only in %1$s</string>
+    <string name="privacy_block_profile">Block only in %1$s</string>
+
+    <string name="privacy_not_recorded_why">Android did not say which app made these lookups, so AdZero does not guess.</string>
+    <string name="privacy_resolver_why">Android’s own DNS resolver makes these lookups for apps, for example for Private DNS. They can’t be tied to one app.</string>
+    <plurals name="privacy_shared_by">
+        <item quantity="one">Shared by %1$d app</item>
+        <item quantity="other">Shared by %1$d apps</item>
+    </plurals>
+    <string name="privacy_connections">Connections</string>
+    <string name="privacy_connections_counts">%1$s allowed · %2$s refused</string>
+    <string name="privacy_own_dns_yes">Uses its own encrypted DNS, so those lookups never reach AdZero.</string>
+    <string name="privacy_own_dns_no">No connections to known encrypted DNS resolvers seen.</string>
+    <string name="privacy_firewall_rule">Firewall rule for this app</string>
+    <string name="privacy_app_empty">No lookups recorded for this app in this range.</string>
+    <string name="privacy_app_domains">Top domains</string>
 </resources>
