@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.adzero.data.Backup
 import app.adzero.data.EventLog
 import app.adzero.data.Settings
 import app.adzero.data.ThemeMode
@@ -42,6 +43,12 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     versionName: String,
     onBack: () -> Unit,
+    // M5 (LB): defaults keep the app building until the routes wire them (I5).
+    backupPrompt: BackupPrompt? = null,
+    onExport: () -> Unit = {},
+    onRestore: () -> Unit = {},
+    onConfirmRestore: (Backup) -> Unit = {},
+    onDismissBackup: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
         ScreenHeader(stringResource(R.string.settings_title), onBack)
@@ -69,6 +76,10 @@ fun SettingsScreen(
 
         SectionTitle(stringResource(R.string.settings_appearance))
         Choices(ThemeMode.entries, settings.themeMode, { stringResource(it.label) }, onThemeModeChange)
+
+        SectionTitle(stringResource(R.string.settings_backup))
+        Body(stringResource(R.string.settings_backup_body))
+        BackupSection(backupPrompt, onExport, onRestore, onConfirmRestore, onDismissBackup)
 
         SectionTitle(stringResource(R.string.settings_about))
         Body(stringResource(R.string.settings_version, versionName))
