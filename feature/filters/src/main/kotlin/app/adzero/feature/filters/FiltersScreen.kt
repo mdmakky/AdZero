@@ -111,6 +111,12 @@ fun FiltersScreen(
                 )
             }
         }
+        // Rules come before the presets, so the rule field stays on the first screen as in M1.
+        item {
+            SectionTitle(stringResource(R.string.filters_rules))
+            RuleEditor(onSetRule)
+        }
+        items(rules, key = { "rule-${it.domain}" }) { rule -> RuleRow(rule) { onDeleteRule(rule.domain) } }
         if (offered.isNotEmpty()) {
             item {
                 SectionTitle(stringResource(R.string.filters_presets))
@@ -123,11 +129,6 @@ fun FiltersScreen(
             }
             items(offered, key = { "preset-${it.url}" }) { PresetRow(it, working) { onAddPreset(it) } }
         }
-        item {
-            SectionTitle(stringResource(R.string.filters_rules))
-            RuleEditor(onSetRule)
-        }
-        items(rules, key = { "rule-${it.domain}" }) { rule -> RuleRow(rule) { onDeleteRule(rule.domain) } }
     }
 
     if (askUrl) UrlDialog(onAdd = { askUrl = false; onAddUrlAs(it, category) }, onDismiss = { askUrl = false })
