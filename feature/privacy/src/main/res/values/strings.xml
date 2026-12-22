@@ -1,0 +1,72 @@
+<resources>
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_range_today">Today</string>
+    <string name="privacy_range_week">7 days</string>
+    <string name="privacy_range_month">30 days</string>
+
+    <string name="privacy_empty">AdZero shows what apps look up once protection has run for a while.</string>
+    <string name="privacy_activity_off">Activity is off, so AdZero keeps no history. Live numbers still show.</string>
+    <string name="privacy_protection_off">Protection is off, so nothing new is counted.</string>
+
+    <plurals name="privacy_at_least_lookups">
+        <item quantity="one">At least %1$s lookup</item>
+        <item quantity="other">At least %1$s lookups</item>
+    </plurals>
+    <plurals name="privacy_tracker_lookups">
+        <item quantity="one">At least %1$s tracker lookup</item>
+        <item quantity="other">At least %1$s tracker lookups</item>
+    </plurals>
+    <string name="privacy_hero">%1$s · %2$s blocked</string>
+    <string name="privacy_footnote">Counts are at least these numbers: Android answers repeated lookups from its own cache.</string>
+
+    <string name="privacy_cat_trackers">Trackers</string>
+    <string name="privacy_cat_ads">Ads</string>
+    <string name="privacy_cat_malware">Malware</string>
+    <string name="privacy_cat_general">Other lists</string>
+    <string name="privacy_cat_rules">Your rules</string>
+    <string name="privacy_listed_tracker">Tracker</string>
+    <string name="privacy_listed_ads">Ads</string>
+    <string name="privacy_listed_malware">Malware</string>
+    <string name="privacy_listed_none">Not listed</string>
+
+    <string name="privacy_blocked">Blocked</string>
+    <string name="privacy_allowed">Allowed</string>
+    <string name="privacy_blocked_and_allowed">Blocked and allowed</string>
+
+    <string name="privacy_top_trackers">Most contacted trackers</string>
+    <string name="privacy_tracker_apps">Apps contacting trackers</string>
+
+    <string name="privacy_app_not_recorded">App not recorded</string>
+    <string name="privacy_app_resolver">Android DNS resolver</string>
+    <string name="privacy_app_unknown">Unknown app (UID %1$d)</string>
+
+    <string name="privacy_firewall_now">Firewall now</string>
+    <plurals name="privacy_open_flows">
+        <item quantity="one">%1$s open connection</item>
+        <item quantity="other">%1$s open connections</item>
+    </plurals>
+    <string name="privacy_flows_allowed">%1$s allowed</string>
+    <string name="privacy_flows_refused">%1$s refused</string>
+    <string name="privacy_flows_unattributed">%1$s not attributed</string>
+
+    <string name="privacy_checklist">Privacy checklist</string>
+    <string name="privacy_score">%1$d / %2$d</string>
+    <string name="privacy_no_score">No number while a check could not run.</string>
+    <string name="privacy_all_passed">Every check that applies passed.</string>
+    <string name="privacy_see_checks">See all checks</string>
+
+    <string name="check_self_test">Lookups go through AdZero</string>
+    <string name="check_upstream">Encrypted DNS server answers</string>
+    <string name="check_private_dns">Android Private DNS</string>
+    <string name="check_always_on">Always-on VPN</string>
+    <string name="check_lockdown">Block connections without VPN</string>
+    <string name="check_ipv6">IPv6</string>
+    <string name="check_list_age">Blocklists are recent</string>
+    <string name="check_tracker_list">A tracker list is on</string>
+    <string name="check_own_dns_apps">Apps with their own DNS</string>
+    <string name="check_passed">Passed</string>
+    <string name="check_failed">Failed</string>
+    <string name="check_could_not">Could not check</string>
+    <string name="check_not_applicable">Does not apply</string>
+    <string name="check_points_lost">−%1$d points</string>
+</resources>
