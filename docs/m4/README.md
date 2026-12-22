@@ -1,6 +1,6 @@
 # M4: reward intelligence
 
-Status: **plan, waiting for the owner's decisions R1–R10**. Base: `main` at `4a5efe9` (M1–M3 merged).
+Status: **R1–R10 approved by the owner on 2026-12-22**, as recommended. Base: `main` at `4a5efe9` (M1–M3 merged).
 
 ## Vision
 
@@ -64,6 +64,20 @@ AdZero never skips an ad, fakes a reward or claims to know that a reward was gra
 | R8 | **Catalog source** | Bundled and hand-written from vendor docs and public catalogues (`research.md` §1), updated with releases. Not derived from GPL lists. | E4-1 |
 | R9 | **TTL 0 for answers given under an allowance**, so that Android's shared cache does not pass them to other apps | Yes, if S2 confirms that Android does not cache TTL 0 | E4-3 |
 | R10 | **Per-flow byte counts in firewall mode** (a native engine change) to see video downloads | Defer to after M4. Precaching makes them weak evidence anyway. | none |
+
+## Conditions of the approval (2026-12-22)
+
+- Task 0 stays independent of S2. The allowance DNS wait is not built until S2 confirms it is safe and fast enough.
+- S2 measures median, p95 and p99, not only the median, and checks Android's DNS cache and whether it isolates apps from each other (R9).
+- If R2(a) exceeds the 2 ms budget or causes unacceptable delays, use R2(b).
+- If R9 cannot be achieved reliably, no risky cache manipulation is added.
+- M1–M3 behaviour is preserved. Migration is tested from a real M3 install. The 45 MB target stays recorded as unmet.
+- Commit incrementally; no push, deployment or merge into `main`.
+
+## Spike S2 result (2026-12-22, `spike-s2.md`)
+
+- **R2(a): NO-GO, so R2(b) applies.** Sequential lookups passed on both devices. Bursts failed the 5 ms p95 limit on both, and on the emulator the burst also falsely blocked 11 % of the allowed app's lookups. With the firewall off, an allowance therefore applies to all apps. With the firewall on, it stays per app.
+- **R9: GO.** Android's DNS cache is shared by all apps. TTL-0 answers were never served to another app: 0 of 160 cross-app lookups and 0 of 20 concurrent pairs, on each device. Liftable blocks also get TTL 0 while an allowance is active, so the allowed app is not stuck behind another app's cached block.
 
 ## Spike S2 (before E4-3)
 

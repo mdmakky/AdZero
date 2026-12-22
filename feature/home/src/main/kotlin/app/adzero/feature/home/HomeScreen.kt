@@ -50,6 +50,7 @@ import app.adzero.design.R as DesignR
  * @param profileChip the profile chip (`:feature:firewall` ProfileChip), shown under the protection state. It
  *   gets this screen's snackbar host for the switch notice. Hidden when null.
  * @param onOpenPrivacy shows the "Privacy" row when set.
+ * @param onOpenReward shows the "Ads & rewards" row when set.
  */
 @Composable
 fun HomeScreen(
@@ -64,6 +65,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     profileChip: (@Composable (SnackbarHostState) -> Unit)? = null,
     onOpenPrivacy: (() -> Unit)? = null,
+    onOpenReward: (() -> Unit)? = null,
 ) {
     val on = status.state == ProtectionState.ON
     val snackbar = remember { SnackbarHostState() }
@@ -125,6 +127,7 @@ fun HomeScreen(
             PowerButton(status.state, onTurnOn, onTurnOff)
             Spacer(Modifier.height(Space.s))
             onOpenPrivacy?.let { LinkRow(R.string.home_privacy, it) }
+            onOpenReward?.let { LinkRow(R.string.home_reward, it) }
             LinkRow(R.string.home_activity, onOpenActivity)
             LinkRow(R.string.home_filters, onOpenFilters)
             LinkRow(R.string.home_firewall, onOpenFirewall)

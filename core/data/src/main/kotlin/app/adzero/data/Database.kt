@@ -115,12 +115,14 @@ interface BlocklistDao {
 @Database(
     entities = [
         Event::class, Rule::class, Blocklist::class, FirewallProfile::class, AppRule::class, FlowEvent::class,
-        ProfileRule::class, DomainStat::class,
+        ProfileRule::class, DomainStat::class, AdSession::class, AdSessionDomain::class, AdAllowance::class,
+        RewardApp::class,
     ],
-    version = 3,
+    version = 4,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = SeedDefaultProfile::class),
         AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
     ],
 )
 abstract class AdZeroDatabase : RoomDatabase() {
@@ -131,6 +133,7 @@ abstract class AdZeroDatabase : RoomDatabase() {
     abstract fun flowEvents(): FlowEventDao
     abstract fun profiles(): ProfileDao
     abstract fun stats(): StatDao
+    abstract fun reward(): RewardDao
 }
 
 /** Registers the list bundled in assets, so protection works before anything is downloaded. */

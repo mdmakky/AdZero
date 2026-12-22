@@ -1,0 +1,4 @@
+# expect: positive
+time,uid,domain,outcome,category
+0,10110,wv.inner-active.mobi,BLOCKED_BY_LIST,ADS
+1,10110,wv.inner-active.mobi,BLOCKED_BY_LIST,ADS

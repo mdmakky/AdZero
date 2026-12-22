@@ -1,0 +1,6 @@
+# expect: negative
+# shared CDNs only, no ad network names
+time,uid,domain,outcome,category
+0,10200,a1.akamaihd.net,ALLOWED,
+1,10200,d1.cloudfront.net,ALLOWED,
+2,10200,cdnjs.cloudflare.com,ALLOWED,

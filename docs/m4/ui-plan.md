@@ -40,7 +40,7 @@ Empty states:
 ## App (`reward/app/{uid}`)
 
 - **Header:** the app, plus the current state: "Ads blocked by your lists" or "Ads allowed for 9 more minutes".
-- **Main action:** "Allow ads for 15 min". Duration choice: 5, 15 or 60 minutes (R4). Allowing shows a one-line notice: "If the app retried in the last few seconds, wait 10 s and try again."
+- **Main action:** "Allow ads for 15 min". With the firewall off, the allow sheet says first: "With the app firewall off, AdZero cannot tell apps apart quickly enough, so ads are allowed for all apps until this ends." (R2(b), spike S2) Duration choice: 5, 15 or 60 minutes (R4). Allowing shows a one-line notice: "If the app retried in the last few seconds, wait 10 s and try again."
 - **Ad activity list:** sessions for this app, last 30 days, with the finding and the confidence chip ("High", "Medium", "Low").
 - **Per-app settings:**
   - "Explain ad activity for this app" (`monitor`, default on);

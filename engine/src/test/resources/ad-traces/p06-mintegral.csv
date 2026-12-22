@@ -1,0 +1,5 @@
+# expect: positive
+time,uid,domain,outcome,category
+0,10105,de.rayjump.com,BLOCKED_BY_LIST,ADS
+1,10105,de.rayjump.com,BLOCKED_BY_LIST,ADS
+50,10105,analytics.mintegral.com,BLOCKED_BY_LIST,ADS

@@ -118,6 +118,7 @@ private val Outcome.label: Int
     @StringRes get() = when (this) {
         Outcome.ALLOWED -> R.string.activity_allowed
         Outcome.ALLOWED_BY_RULE -> R.string.activity_allowed_rule
+        Outcome.ALLOWED_BY_ALLOWANCE -> R.string.activity_allowed_allowance
         Outcome.BLOCKED_BY_RULE -> R.string.activity_blocked_rule
         Outcome.BLOCKED_BY_LIST -> R.string.activity_blocked_list
         Outcome.BLOCKED_ALIAS -> R.string.activity_blocked_alias

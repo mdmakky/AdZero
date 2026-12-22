@@ -1,0 +1,7 @@
+# expect: negative
+# some AppLovin hosts blocked, others allowed
+time,uid,domain,outcome,category
+0,10212,ms.applovin.com,BLOCKED_BY_LIST,ADS
+1,10212,ms.applovin.com,BLOCKED_BY_LIST,ADS
+2,10212,d.applovin.com,ALLOWED,
+3,10212,d.applovin.com,ALLOWED,

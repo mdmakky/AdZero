@@ -18,8 +18,10 @@ class DnsEngineTest {
     private val events = mutableListOf<DnsEvent>()
     private var answer: (ByteArray) -> ByteArray = { reply(it, listOf(a(Dns.parseQuery(it).name, 0x01020304, 100))) }
 
+    private var clockCalls = 0
+
     private fun engine(filter: Filter = Filter()) =
-        DnsEngine({ calls++; answer(it) }, filter, { now }, { events += it })
+        DnsEngine({ calls++; answer(it) }, filter, { clockCalls++; now }, { events += it })
 
     private fun ttl(reply: ByteArray) = Dns.parseReply(reply).ttlSeconds
 
@@ -146,5 +148,84 @@ class DnsEngineTest {
         runCurrent()
         assertEquals(Rcode.SERVFAIL, e.resolve(query("extra.com"))!!.rcode())
         gate.complete(Unit)
+    }
+
+    private val lists = Category.entries.associateWith { c -> DomainSet.of(sequenceOf("${c.name.lowercase()}.com")) }
+
+    private fun outcome() = events.last().let { it.outcome to it.category }
+
+    @Test fun allowanceLiftsOnlyAdsAndGeneralListBlocks() = runTest {
+        val e = engine(Filter(profileRules = mapOf("p.ads.com" to false), globalRules = mapOf("g.ads.com" to false), lists = lists))
+        e.allowances = mapOf(DnsEngine.ALL_APPS to 1_000)
+        for (name in listOf("x.ads.com", "general.com")) {
+            assertEquals("lifted answers have TTL 0", 0, ttl(e.resolve(query(name))!!))
+            assertEquals(Outcome.ALLOWED_BY_ALLOWANCE, outcome().first)
+        }
+        assertEquals(Category.GENERAL, outcome().second)
+        for (name in listOf("p.ads.com", "g.ads.com", "trackers.com", "malware.com")) {
+            assertEquals(name, Dns.BLOCKED_TTL.toLong(), ttl(e.resolve(query(name))!!))
+            assertTrue(name, events.last().outcome.blocked)
+        }
+        assertEquals(2, calls)
+    }
+
+    @Test fun allowanceNeverLiftsAnAliasOfATrackerOrMalware() = runTest {
+        val e = engine(Filter(lists = lists))
+        e.allowances = mapOf(DnsEngine.ALL_APPS to 1_000)
+        answer = { reply(it, listOf(cname("m.shop.com", "x.ads.com"), cname("x.ads.com", "malware.com"), a("malware.com", 1))) }
+        assertEquals(Dns.BLOCKED_TTL.toLong(), ttl(e.resolve(query("m.shop.com"))!!))
+        assertEquals(Outcome.BLOCKED_ALIAS to Category.MALWARE, outcome())
+
+        answer = { reply(it, listOf(cname("m.news.com", "x.ads.com"), a("x.ads.com", 1))) }
+        assertEquals(0, ttl(e.resolve(query("m.news.com"))!!))
+        assertEquals(Outcome.ALLOWED_BY_ALLOWANCE to Category.ADS, outcome())
+        e.allowances = mapOf(DnsEngine.ALL_APPS to 0)
+        assertEquals("cached, still blocked, TTL 0", 0, ttl(e.resolve(query("m.news.com"))!!))
+        assertEquals(Outcome.BLOCKED_ALIAS to Category.ADS, outcome())
+    }
+
+    @Test fun allAppsLiftsForAnyAsker() = runTest {
+        val e = engine(Filter(lists = lists))
+        e.allowances = mapOf(DnsEngine.ALL_APPS to 1_000)
+        for (asker in listOf(null, Asker(), Asker(-1), Asker(10_100))) {
+            e.resolve(query("x.ads.com"), asker)
+            assertEquals(Outcome.ALLOWED_BY_ALLOWANCE, outcome().first)
+        }
+    }
+
+    @Test fun perUidAllowanceLiftsOnlyThatUid() = runTest {
+        val e = engine(Filter(lists = lists))
+        e.allowances = mapOf(10_100 to 1_000)
+        assertEquals(0, ttl(e.resolve(query("x.ads.com"), Asker(10_100))!!))
+        assertEquals(Outcome.ALLOWED_BY_ALLOWANCE, outcome().first)
+        for (asker in listOf(Asker(10_200), Asker(), null)) {
+            assertEquals("blocked, TTL 0", 0, ttl(e.resolve(query("x.ads.com"), asker)!!))
+            assertEquals(Outcome.BLOCKED_BY_LIST, outcome().first)
+        }
+    }
+
+    @Test fun allowanceEndsByTheClock() = runTest {
+        val e = engine(Filter(lists = lists))
+        e.allowances = mapOf(10_100 to 1_000, DnsEngine.ALL_APPS to 500)
+        now = 999
+        e.resolve(query("x.ads.com"), Asker(10_100))
+        assertEquals(Outcome.ALLOWED_BY_ALLOWANCE, outcome().first)
+        e.resolve(query("x.ads.com"), Asker(10_200))
+        assertEquals("ALL_APPS ended at 500", Outcome.BLOCKED_BY_LIST, outcome().first)
+        now = 1_000
+        assertEquals(0, ttl(e.resolve(query("x.ads.com"), Asker(10_100))!!))
+        assertEquals(Outcome.BLOCKED_BY_LIST, outcome().first)
+        e.allowances = emptyMap()
+        assertEquals(Dns.BLOCKED_TTL.toLong(), ttl(e.resolve(query("x.ads.com", DnsType.AAAA), Asker(10_100))!!))
+    }
+
+    @Test fun emptyAllowancesTakeTheOldPath() = runTest {
+        val e = engine(Filter(lists = lists))
+        e.resolve(query("x.ads.com"), Asker(10_100))
+        assertEquals(0, clockCalls)
+        e.allowances = mapOf(10_200 to 1_000)
+        e.resolve(query("x.ads.com"), Asker(10_100))
+        assertEquals(1, clockCalls)
+        assertEquals(0, calls)
     }
 }

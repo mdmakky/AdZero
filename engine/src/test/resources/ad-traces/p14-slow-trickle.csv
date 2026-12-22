@@ -1,0 +1,6 @@
+# expect: positive
+# the SDK retries every 20 s
+time,uid,domain,outcome,category
+0,10114,ms.applovin.com,BLOCKED_BY_LIST,ADS
+20000,10114,ms.applovin.com,BLOCKED_BY_LIST,ADS
+40000,10114,ms.applovin.com,BLOCKED_BY_LIST,ADS

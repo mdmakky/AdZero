@@ -1,0 +1,5 @@
+# expect: positive
+time,uid,domain,outcome,category
+0,10103,outcome-ssp.supersonicads.com,BLOCKED_BY_LIST,ADS
+1,10103,outcome-ssp.supersonicads.com,BLOCKED_BY_LIST,ADS
+200,10103,init.supersonicads.com,BLOCKED_BY_LIST,ADS

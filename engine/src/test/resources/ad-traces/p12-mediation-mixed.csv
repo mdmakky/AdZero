@@ -1,0 +1,8 @@
+# expect: positive
+# a mediation waterfall across three networks, all blocked
+time,uid,domain,outcome,category
+0,10111,ms.applovin.com,BLOCKED_BY_LIST,ADS
+1,10111,ms.applovin.com,BLOCKED_BY_LIST,ADS
+400,10111,googleads.g.doubleclick.net,BLOCKED_BY_LIST,ADS
+900,10111,auction.unityads.unity3d.com,BLOCKED_BY_LIST,ADS
+901,10111,auction.unityads.unity3d.com,BLOCKED_BY_LIST,ADS

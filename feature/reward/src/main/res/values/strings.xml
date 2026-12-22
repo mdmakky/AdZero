@@ -1,0 +1,119 @@
+<resources>
+    <string name="reward_title">Ads &amp; rewards</string>
+    <string name="reward_more">More options</string>
+    <string name="reward_lab_title">Ad network lab</string>
+    <string name="reward_ok">OK</string>
+    <string name="reward_cancel">Cancel</string>
+
+    <string name="reward_active">Ads allowed now</string>
+    <string name="reward_allowed_left">Ads allowed · %1$d min left</string>
+    <string name="reward_allowed_all_left">Ads allowed for all apps · %1$d min left</string>
+    <string name="reward_end_now">End now</string>
+
+    <string name="reward_recent">Ad activity, last 24 hours</string>
+    <string name="reward_app_line">%1$s · %2$d blocked · %3$s</string>
+    <string name="reward_unlisted_host">Unlisted ad host</string>
+    <string name="reward_app_not_recorded">App not recorded</string>
+    <string name="reward_app_unknown">Unknown app (UID %1$d)</string>
+    <plurals name="reward_activities">
+        <item quantity="one">%1$d ad activity Android did not name an app for</item>
+        <item quantity="other">%1$d ad activities Android did not name an app for</item>
+    </plurals>
+    <string name="reward_not_recorded_why">Android did not tell AdZero which app made these lookups. AdZero never guesses, so it cannot name the app or allow ads for it.</string>
+
+    <string name="reward_activity_off">Keep activity on this phone is off, so AdZero has nothing to explain.</string>
+    <string name="reward_open_settings">Open Settings</string>
+    <string name="reward_empty">No ad network lookups yet.</string>
+
+    <string name="reward_allow_15">Allow ads for 15 min</string>
+    <string name="reward_allow_title">Allow ads in %1$s</string>
+    <string name="reward_allow_all_apps">With the app firewall off, AdZero cannot tell apps apart quickly enough, so ads are allowed for all apps until this ends.</string>
+    <string name="reward_minutes">%1$d minutes</string>
+    <string name="reward_allow_own_ad">The app\'s own ad will play. AdZero does not grant rewards.</string>
+    <string name="reward_allow_confirm">Allow for %1$d min</string>
+
+    <string name="reward_how_title">How this works</string>
+    <string name="reward_how_sees">What AdZero can see</string>
+    <string name="reward_how_sees_body">The names an app looks up, which of them belong to known ad networks, which app asked when Android says so, and the time.</string>
+    <string name="reward_how_cannot">What AdZero cannot see</string>
+    <string name="reward_how_cannot_body">What was inside an ad, whether it played, and whether the app granted a reward. AdZero sees only the names, never what a connection carries.</string>
+    <string name="reward_how_allow">Why allowing ads only sometimes helps</string>
+    <string name="reward_how_allow_body">Allowing ads lifts only blocks from ad lists and general lists. If the ad network did not answer, or the app has no ad to show, allowing changes nothing. Your own block rules, tracker lists and malware lists always stay.</string>
+    <string name="reward_how_doh">Apps with their own encrypted DNS</string>
+    <string name="reward_how_doh_body">Some apps use DNS-over-HTTPS or fixed addresses and go around AdZero. Their ad activity does not show here, and AdZero cannot block or allow it.</string>
+
+    <string name="reward_finding_not_loaded">Probably did not load</string>
+    <string name="reward_finding_partly">Partly blocked</string>
+    <string name="reward_finding_allowed">Allowed</string>
+    <string name="reward_confidence_high">High</string>
+    <string name="reward_confidence_medium">Medium</string>
+    <string name="reward_confidence_low">Low</string>
+
+    <string name="reward_state_blocked">Ads blocked by your lists</string>
+    <plurals name="reward_state_allowed">
+        <item quantity="one">Ads allowed for %1$d more minute</item>
+        <item quantity="other">Ads allowed for %1$d more minutes</item>
+    </plurals>
+    <plurals name="reward_state_allowed_all">
+        <item quantity="one">Ads allowed for all apps for %1$d more minute</item>
+        <item quantity="other">Ads allowed for all apps for %1$d more minutes</item>
+    </plurals>
+    <string name="reward_retry_notice">If the app retried in the last few seconds, wait 10 s and try again.</string>
+    <string name="reward_app_activity">Ad activity, last 30 days</string>
+    <string name="reward_app_empty">No ad activity from this app in the last 30 days.</string>
+    <string name="reward_session_line">%1$s · %2$d blocked · %3$s</string>
+    <string name="reward_settings">For this app</string>
+    <string name="reward_monitor">Explain ad activity for this app</string>
+    <string name="reward_notify">Notify me when ads are blocked in this app</string>
+    <string name="reward_lifts">What allowing ads lifts</string>
+    <string name="reward_lifts_yes">Lifted: blocks from ad lists and general lists.</string>
+    <string name="reward_lifts_never">Never lifted: your rules, tracker lists and malware lists.</string>
+    <string name="reward_rule_wins">Your rule blocking %1$s still applies.</string>
+
+    <string name="reward_session_title">Ad activity</string>
+    <string name="reward_facts">What AdZero saw</string>
+    <string name="reward_fact_started">Started</string>
+    <string name="reward_fact_last">Last lookup</string>
+    <string name="reward_fact_app">App</string>
+    <string name="reward_fact_networks">Networks</string>
+    <string name="reward_domains">Lookups</string>
+    <plurals name="reward_lookups">
+        <item quantity="one">%1$d lookup</item>
+        <item quantity="other">%1$d lookups</item>
+    </plurals>
+    <string name="reward_domain_line">%1$s · %2$s · %3$s</string>
+    <string name="reward_blocked">Blocked</string>
+    <string name="reward_blocked_by">Blocked by %1$s</string>
+    <string name="reward_allowed">Allowed</string>
+    <string name="reward_inference">What this probably means</string>
+    <string name="reward_inference_not_loaded">The ad probably did not load: AdZero blocked every ad request to %1$s.</string>
+    <string name="reward_inference_partly">The ad probably loaded, perhaps not fully: AdZero blocked some lookups to %1$s and allowed others.</string>
+    <string name="reward_inference_allowed">The ad probably loaded: AdZero allowed every lookup to %1$s.</string>
+    <string name="reward_confidence_chip">%1$s confidence</string>
+    <string name="reward_rules_title">How confidence is set</string>
+    <string name="reward_rule_high">High: Android named the app, AdZero blocked at least 2 ad request or media hosts of one network, and allowed none of that network.</string>
+    <string name="reward_rule_medium">Medium: Android named the app, and some of the network\'s lookups were blocked and some allowed, or only its configuration or tracking hosts were blocked.</string>
+    <string name="reward_rule_low">Low: a single blocked lookup, only unlisted ad hosts, or an app Android did not name.</string>
+
+    <string name="reward_lab_app">App: %1$s</string>
+    <string name="reward_lab_any_app">Any app</string>
+    <string name="reward_lab_profile">Active profile</string>
+    <string name="reward_lab_switch">Switch</string>
+    <string name="reward_lab_hosts">Known ad hosts</string>
+    <string name="reward_lab_line">%1$s · %2$s · %3$s</string>
+    <string name="reward_lab_limits">This shows what AdZero would answer, worked out on this phone with no network request. Apps that use their own encrypted DNS or fixed addresses go around AdZero.</string>
+    <string name="reward_role_config">Config</string>
+    <string name="reward_role_ad_request">Ad request</string>
+    <string name="reward_role_media">Media</string>
+    <string name="reward_role_tracking">Tracking</string>
+    <string name="reward_verdict_not_listed">Not listed</string>
+    <string name="reward_verdict_allowed_rule">Allowed: your rule</string>
+    <string name="reward_verdict_blocked_rule">Blocked: your rule</string>
+    <string name="reward_verdict_allowance">Allowed for this app: %1$d min left</string>
+    <string name="reward_verdict_allowed_app">Allowed for this app</string>
+    <string name="reward_verdict_ads">Blocked by an ads list</string>
+    <string name="reward_verdict_general">Blocked by a general list</string>
+    <string name="reward_verdict_trackers">Blocked by a tracker list</string>
+    <string name="reward_verdict_malware">Blocked by a malware list</string>
+    <string name="reward_verdict_failed">Could not check</string>
+</resources>

@@ -1,0 +1,6 @@
+# expect: positive
+# AdMob request and Ad Manager blocked
+time,uid,domain,outcome,category
+0,10101,googleads.g.doubleclick.net,BLOCKED_BY_LIST,ADS
+2,10101,googleads.g.doubleclick.net,BLOCKED_BY_LIST,ADS
+300,10101,pubads.g.doubleclick.net,BLOCKED_BY_LIST,GENERAL

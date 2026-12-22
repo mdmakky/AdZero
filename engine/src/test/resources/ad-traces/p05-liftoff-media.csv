@@ -1,0 +1,6 @@
+# expect: positive
+# request host and creative CDN blocked
+time,uid,domain,outcome,category
+0,10104,api.vungle.com,BLOCKED_BY_LIST,ADS
+800,10104,cdn-lr.liftoff-creatives.io,BLOCKED_BY_LIST,ADS
+801,10104,cdn-lr.liftoff-creatives.io,BLOCKED_BY_LIST,ADS

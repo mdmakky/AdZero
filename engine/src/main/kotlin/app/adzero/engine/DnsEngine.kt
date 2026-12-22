@@ -34,6 +34,12 @@ class DnsEngine(
     /** Called with each name under [SELF_TEST_ZONE] that reached AdZero; the diagnostics' self-test listens. */
     @Volatile var onSelfTest: (String) -> Unit = {}
 
+    /**
+     * Ad allowances: UID, or [ALL_APPS], to the end time in [clock] milliseconds. Set by the service.
+     * While an entry is active, ads and general list blocks are lifted for that app (decisions R2(b), R3).
+     */
+    @Volatile var allowances: Map<Int, Long> = emptyMap()
+
     private val cache = DnsCache(clock)
     private val inFlight = Semaphore(MAX_IN_FLIGHT)
 
@@ -61,9 +67,21 @@ class DnsEngine(
         }
 
         val verdict = filter.decide(query.name)
+        val allowances = allowances
+        // The asker is never awaited: spike S2 rejected waiting (R2(a)). Firewall mode fills it before resolve.
+        fun lifted(v: Verdict) = v.liftable && allowances.isNotEmpty() && clock().let { now ->
+            (allowances[ALL_APPS] ?: 0) > now || asker?.uid?.let { (allowances[it] ?: 0) > now } == true
+        }
+        // Liftable blocks get TTL 0 while any allowance exists, so Android does not keep one app's block for another.
+        fun blockTtl(v: Verdict) = if (v.liftable && allowances.isNotEmpty()) 0 else Dns.BLOCKED_TTL
+
+        var lift: Verdict? = null
         if (verdict.outcome.blocked) {
-            report(query, verdict.outcome, verdict.category, asker)
-            return Dns.blocked(query)
+            if (!lifted(verdict)) {
+                report(query, verdict.outcome, verdict.category, asker)
+                return Dns.blocked(query, blockTtl(verdict))
+            }
+            lift = verdict
         }
 
         val entry = cache.get(query) ?: try {
@@ -77,11 +95,20 @@ class DnsEngine(
         }
         if (verdict.outcome != Outcome.ALLOWED_BY_RULE) {
             // An alias is labelled with the category of the list that blocks its target.
-            val alias = entry.reply.cnames.firstNotNullOfOrNull { name -> filter.decide(name).takeIf { it.outcome.blocked } }
-            if (alias != null) {
-                report(query, Outcome.BLOCKED_ALIAS, alias.category, asker)
-                return Dns.blocked(query)
+            for (name in entry.reply.cnames) {
+                val alias = filter.decide(name)
+                if (!alias.outcome.blocked) continue
+                if (!lifted(alias)) {
+                    report(query, Outcome.BLOCKED_ALIAS, alias.category, asker)
+                    return Dns.blocked(query, blockTtl(alias))
+                }
+                if (lift == null) lift = alias
             }
+        }
+        if (lift != null) {
+            // TTL 0, so Android's shared cache never hands the lifted answer to another app (R9).
+            report(query, Outcome.ALLOWED_BY_ALLOWANCE, lift.category, asker)
+            return entry.replyTo(query, clock(), maxTtl = 0)
         }
         report(query, verdict.outcome, verdict.category, asker)
         return entry.replyTo(query, clock())
@@ -113,6 +140,9 @@ class DnsEngine(
     companion object {
         /** Spike S1: Android's resolver forwards special-use names like this one to the tunnel. */
         const val SELF_TEST_ZONE = "adzero-selftest.invalid"
+
+        /** [allowances] key meaning every app: used while the firewall is off and the asker is not known yet (R2(b)). */
+        const val ALL_APPS = -2
         private const val MAX_IN_FLIGHT = 256
         private const val FIREFOX_CANARY = "use-application-dns.net"
     }
@@ -121,8 +151,8 @@ class DnsEngine(
 internal class CachedReply(private val bytes: ByteArray, val reply: DnsReply, private val storedAt: Long) {
     fun expired(now: Long) = now - storedAt >= reply.ttlSeconds * 1000
 
-    /** The reply with this client's ID, and TTLs reduced by the time spent in the cache, then capped. */
-    fun replyTo(q: DnsQuery, now: Long): ByteArray {
+    /** The reply with this client's ID, and TTLs reduced by the time spent in the cache, then capped at [maxTtl]. */
+    fun replyTo(q: DnsQuery, now: Long, maxTtl: Long = Dns.MAX_CLIENT_TTL): ByteArray {
         val out = bytes.copyOf()
         out[0] = q.raw[0]
         out[1] = q.raw[1]
@@ -132,7 +162,7 @@ internal class CachedReply(private val bytes: ByteArray, val reply: DnsReply, pr
         for (at in reply.ttlOffsets) {
             var ttl = 0L
             for (i in 0..3) ttl = ttl shl 8 or (out[at + i].toLong() and 0xFF)
-            ttl = (ttl - age).coerceIn(0, Dns.MAX_CLIENT_TTL)
+            ttl = (ttl - age).coerceIn(0, maxTtl)
             for (i in 0..3) out[at + i] = (ttl shr (24 - 8 * i)).toByte()
         }
         return out

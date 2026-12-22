@@ -52,20 +52,26 @@ The classifier never runs on the packet thread. It reads the UID at batch time, 
   - The open sessions are bounded at 256 UIDs. Beyond that, the oldest session is closed early.
 - **`Allowances`:** an immutable `Map<uid, until>` held by the `Filter` (swapped atomically, like the compiled filter).
   - `Filter.decide` keeps its signature. A new `Verdict.liftable` flag marks blocks that an allowance may lift: from an ADS or GENERAL list, not from a rule, not from MALWARE or TRACKERS.
-  - `DnsEngine.resolve` checks the allowance only when the verdict is liftable **and** the map is not empty.
+  - `DnsEngine.resolve` checks the allowance only when the verdict is liftable **and** the map is not empty. With the firewall off, it uses a single "all apps" entry (R2(b)).
 
 ### The allowance on the DNS path
 
+Decided after spike S2 (`spike-s2.md`): **R2(b), and R9 holds.**
+
 | Mode | UID known when the query arrives? | What M4 does |
 |---|---|---|
-| Firewall on | Yes: `DnsGate` fills the asker before `resolve` | Check the map. No added latency. |
-| Firewall off (M1 DNS-only tunnel) | No: `Askers` finds it in parallel, and in S1 it arrived after the answer in 81–94 % of local answers | Only for a liftable block while an allowance exists: wait for the asker slot, up to 50 ms. Allowed UID: forward. Otherwise, or on timeout: blocked, as today. |
+| Firewall on | Yes: `DnsGate` fills the asker before `resolve` | Per-app: a liftable block is lifted only for a UID in the map. No added latency. |
+| Firewall off (M1 DNS-only tunnel) | No: `Askers` finds it in parallel | **While any allowance is active, a liftable block is lifted for every app** (R2(b)). The UI says so: "With the firewall off, ads are allowed for all apps until the allowance ends." No wait, so no added latency. |
 
-The waiting case adds the Binder time to those lookups only: about 0.4–0.9 ms median on the S20 in S1. Every other lookup is unchanged. **This needs the owner's decision R2: D7 says "Never add latency to M1 lookups".**
+Why not wait for the UID (R2(a)): S2 passed for sequential lookups, but failed under bursts.
+- The S20 wait p95 was up to 7.35 ms.
+- On the emulator, the median was 9–10 ms, and 11 % of the allowed app's lookups were falsely blocked when `Askers` dropped tasks.
 
-**Android's own DNS cache is per network, not per app (assumption; spike S2 checks it).**
-- An answer given to the allowed app could be served to other apps from that cache for its TTL. So answers given under an allowance carry TTL 0.
-- A block answered earlier is cached for `BLOCKED_TTL` (10 s). Right after the user allows an app, the first retry may still fail for up to 10 s. The UI says so.
+**Android's DNS cache is shared by all apps on the VPN network (measured in S2, both devices).**
+- **Allowed answers get TTL 0 (R9).** At a normal TTL, another app's lookup of the same name reached AdZero 0 of 20 times. At TTL 0, it reached AdZero 20 of 20 times.
+- **What remains:** libcore's per-process cache can still answer the same app's own repeat within about 1 s. It is never shared with another app.
+- **Liftable blocks get TTL 0 while any allowance is active**, instead of `BLOCKED_TTL` (10 s). Without this, a block given to one app is reused by the allowed app for about 10 s (S2: median 9.7–10.5 s). With TTL 0 the allowed app got through on its first try (0.11–0.33 s).
+- **Blocks cached before the allowance started** still delay the first retry by up to 10 s (S2 Q3: median about 10 s). The UI says "If the app tried in the last few seconds, wait 10 s and try again." AdZero does not flush or otherwise manipulate Android's cache.
 
 ### `:core:data`
 
@@ -103,7 +109,7 @@ Confidence rules (unit-tested, listed in the app):
 
 | Confidence | Rule |
 |---|---|
-| High | Attributed UID, at least 2 blocked ad-request or media hosts of a catalog family, and no allowed lookup of that family in the session |
+| High | Attributed UID; at least 2 blocked lookups of one catalog family, at least one of them an ad-request or media host; no allowed lookup of that family in the session. (Android caches a block for 10 s, so an SDK's retry of the same name rarely reaches AdZero.) |
 | Medium | Attributed UID, and some of the family's lookups blocked and some allowed, or only config or tracking hosts blocked |
 | Low | A single blocked lookup, only "unlisted ad host" matches, or an unknown UID (shown under "App not recorded") |
 

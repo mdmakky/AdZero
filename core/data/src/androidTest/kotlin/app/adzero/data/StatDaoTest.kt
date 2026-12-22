@@ -92,9 +92,11 @@ class StatDaoTest {
         dao.addAndTrim(listOf(stat(1, "a", 1)), false, 0, 50_000)
         db.rules().put(Rule("kept.example", true))
 
-        EventLog(db.events(), SettingsRepository(androidx.datastore.preferences.core.PreferenceDataStoreFactory.create {
+        val settings = SettingsRepository(androidx.datastore.preferences.core.PreferenceDataStoreFactory.create {
             java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "clear-${System.nanoTime()}.preferences_pb")
-        })).clear()
+        })
+        val ads = AdActivity(db.reward(), settings, InstalledApps({ emptyList() }, backgroundScope), RewardAppSettings(db.reward()), { { _, _ -> emptyList() } }, { 0L })
+        EventLog(db.events(), ads, settings).clear()
 
         assertEquals(emptyList<Event>(), db.events().recent(false).first())
         assertEquals(0, db.flowEvents().count())

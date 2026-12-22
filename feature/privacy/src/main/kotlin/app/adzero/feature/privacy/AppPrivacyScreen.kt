@@ -46,6 +46,7 @@ data class AppConnections(val allowed: Long, val refused: Long)
  * @param connections firewall mode only; null when the firewall is off.
  * @param ownDns whether it connected to a known encrypted DNS resolver; null when unknown (firewall off).
  * @param onOpenFirewallRule null hides the link, e.g. for NO_UID.
+ * @param onOpenAdActivity null hides the "Ad activity" link (M4).
  */
 @Composable
 fun AppPrivacyScreen(
@@ -61,6 +62,7 @@ fun AppPrivacyScreen(
     onOpenDomain: (domain: String) -> Unit,
     onOpenFirewallRule: (() -> Unit)?,
     onBack: () -> Unit,
+    onOpenAdActivity: (() -> Unit)? = null,
 ) {
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
@@ -85,6 +87,7 @@ fun AppPrivacyScreen(
             item { Body(stringResource(if (it) R.string.privacy_own_dns_yes else R.string.privacy_own_dns_no)) }
         }
         onOpenFirewallRule?.let { item { TextButton(it, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.privacy_firewall_rule)) } } }
+        onOpenAdActivity?.let { item { TextButton(it, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.privacy_ad_activity)) } } }
         if (!activityOn) {
             item { Notice(R.string.privacy_activity_off, PrivacyTags.ACTIVITY_OFF) }
         } else {

@@ -50,4 +50,7 @@ internal object DataModule {
 
     @Provides
     fun stats(db: AdZeroDatabase): StatDao = db.stats()
+
+    @Provides
+    fun reward(db: AdZeroDatabase): RewardDao = db.reward()
 }

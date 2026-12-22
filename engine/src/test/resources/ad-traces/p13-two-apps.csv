@@ -1,0 +1,7 @@
+# expect: positive
+# two games at once, interleaved
+time,uid,domain,outcome,category
+0,10112,an.facebook.com,BLOCKED_BY_LIST,ADS
+5,10113,d.applovin.com,BLOCKED_BY_LIST,ADS
+6,10112,an.facebook.com,BLOCKED_BY_LIST,ADS
+9,10113,d.applovin.com,BLOCKED_BY_LIST,ADS

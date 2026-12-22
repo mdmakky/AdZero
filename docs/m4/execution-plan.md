@@ -62,9 +62,9 @@ Conflict notes:
   - Table-driven tests, one per rule, plus unknown UID, mixed families and a lookup at exactly 30 s.
 - **E4-3: allowance in the filter path (after S2).**
   - `Verdict.liftable`; precedence: rules, then allowance, then lists.
-  - `resolve` waits for the asker only when the verdict is liftable and an allowance exists. Timeout 50 ms, then blocked.
-  - TTL 0 on answers given under an allowance (R9).
-  - Tests: user block beats the allowance, MALWARE is never lifted, another UID stays blocked, an expired entry stays blocked, a timeout gives blocked.
+  - After S2, option R2(b): `resolve` never waits for the asker. With the firewall off, any allowance lifts for every app (key `DnsEngine.ALL_APPS`). With the firewall on, allowances are per UID, because the asker is known before the lookup. (The original plan had a 50 ms wait for the asker; S2 rejected it, see `spike-s2.md`.)
+  - TTL 0 on answers given under an allowance, and on liftable blocks while any allowance exists (R9).
+  - Tests: user block beats the allowance, MALWARE is never lifted, another UID stays blocked with the firewall on, an expired entry stays blocked.
   - The `FilterTest` benchmark stays below 2,000 ns.
 
 ### D4: data (about 8 h)

@@ -1,0 +1,5 @@
+# expect: negative
+time,uid,domain,outcome,category
+0,10205,ms.applovin.com,ALLOWED_BY_ALLOWANCE,ADS
+1,10205,ms.applovin.com,ALLOWED_BY_ALLOWANCE,ADS
+300,10205,d.applovin.com,ALLOWED_BY_ALLOWANCE,ADS

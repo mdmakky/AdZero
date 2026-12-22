@@ -7,6 +7,7 @@
     <string name="activity_logging_off">Activity history is off, so new lookups aren’t recorded. You can turn it on in Settings.</string>
     <string name="activity_allowed">Allowed</string>
     <string name="activity_allowed_rule">Allowed by your rule</string>
+    <string name="activity_allowed_allowance">Allowed: ads allowed for a while</string>
     <string name="activity_blocked_rule">Blocked by your rule</string>
     <string name="activity_blocked_list">Blocked by a blocklist</string>
     <string name="activity_blocked_alias">Blocked: alias of a listed domain</string>

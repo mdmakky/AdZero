@@ -1,0 +1,6 @@
+# expect: positive
+time,uid,domain,outcome,category
+0,10102,auction.unityads.unity3d.com,BLOCKED_BY_LIST,ADS
+1,10102,auction.unityads.unity3d.com,BLOCKED_BY_LIST,ADS
+5000,10102,auction.unityads.unity3d.com,BLOCKED_BY_LIST,ADS
+5001,10102,auction.unityads.unity3d.com,BLOCKED_BY_LIST,ADS
