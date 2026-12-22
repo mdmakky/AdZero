@@ -1,6 +1,10 @@
 <resources>
     <string name="vpn_session" translatable="false">AdZero</string>
     <string name="vpn_channel">Protection status</string>
+    <string name="ads_channel">Ads blocked in an app</string>
+    <string name="ads_notice_title">Ads blocked in %1$s</string>
+    <string name="ads_notice_text">If a reward ad did not load, you can allow ads for 15 minutes.</string>
+    <string name="ads_notice_allow">Allow 15 min</string>
     <string name="vpn_notification_title">Protection is on</string>
     <string name="vpn_notification_text">AdZero is checking DNS lookups on this phone.</string>
     <string name="vpn_notification_stop">Turn off</string>

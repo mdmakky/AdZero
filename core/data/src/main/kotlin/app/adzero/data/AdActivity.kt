@@ -12,6 +12,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 
 /**
@@ -48,6 +50,11 @@ class AdActivity internal constructor(
     /** Classifier session key to its row; only [writeQueued] touches it. Closed sessions leave. */
     private val rows = HashMap<Long, Long>()
 
+    private val written = MutableSharedFlow<AdSession>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Each session just written, with its row id. The service's opt-in notification listens. */
+    val writes: SharedFlow<AdSession> = written
+
     /** Never blocks. FAILED lookups got no answer from AdZero, so they say nothing about ads. */
     fun record(event: DnsEvent) {
         if (event.outcome == Outcome.FAILED) return
@@ -72,18 +79,16 @@ class AdActivity internal constructor(
         val packages = apps.packages.value.reversed().associate { it.uid to it.packageName }
         val choices = appSettings.apps.first()
         val kept = states.filter { s -> packages[s.uid]?.let { choices[it]?.monitor } != false }
-        val ids = dao.writeAndTrim(
-            kept.map { s ->
-                AdSession(
-                    id = rows[s.key] ?: 0, uid = s.uid, packageName = packages[s.uid], startedAt = s.startedAt, lastAt = s.lastAt,
-                    families = s.families.sorted().joinToString(","), blocked = s.blocked, allowed = s.allowed,
-                    finding = s.finding, confidence = s.confidence,
-                ) to s.domains.map { (k, count) -> AdSessionDomain(0, k.domain, k.blocked, count, k.family) }
-            },
-            now - TimeUnit.DAYS.toMillis(MAX_AGE_DAYS),
-            MAX_SESSIONS,
-        )
+        val sessions = kept.map { s ->
+            AdSession(
+                id = rows[s.key] ?: 0, uid = s.uid, packageName = packages[s.uid], startedAt = s.startedAt, lastAt = s.lastAt,
+                families = s.families.sorted().joinToString(","), blocked = s.blocked, allowed = s.allowed,
+                finding = s.finding, confidence = s.confidence,
+            ) to s.domains.map { (k, count) -> AdSessionDomain(0, k.domain, k.blocked, count, k.family) }
+        }
+        val ids = dao.writeAndTrim(sessions, now - TimeUnit.DAYS.toMillis(MAX_AGE_DAYS), MAX_SESSIONS)
         kept.zip(ids).forEach { (s, id) -> rows[s.key] = id }
+        sessions.zip(ids).forEach { (s, id) -> written.tryEmit(s.first.copy(id = id)) }
         states.forEach { if (it.closed || it !in kept) rows.remove(it.key) }
     }
 

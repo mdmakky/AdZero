@@ -28,6 +28,9 @@ import app.adzero.data.FlowEvent
 import app.adzero.data.FlowLog
 import app.adzero.data.InstalledApps
 import app.adzero.data.SettingsRepository
+import app.adzero.data.AdActivity
+import app.adzero.data.AllowanceRepository
+import app.adzero.data.RewardAppSettings
 import app.adzero.engine.DnsEngine
 import app.adzero.engine.DohUpstream
 import app.adzero.engine.FirewallPolicy
@@ -72,6 +75,11 @@ class AdZeroVpnService : VpnService() {
     @Inject lateinit var firewall: FirewallRepository
     @Inject lateinit var flows: FlowLog
     @Inject lateinit var apps: InstalledApps
+    @Inject lateinit var adActivity: AdActivity
+    @Inject lateinit var allowances: AllowanceRepository
+    @Inject lateinit var rewardApps: RewardAppSettings
+    private val notices by lazy { AdNotices(this) }
+    private val noticeGate = NoticeGate(SystemClock::elapsedRealtime)
 
     // Lifecycle calls arrive on the main thread and so does this scope, so its fields need no locking.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -183,6 +191,7 @@ class AdZeroVpnService : VpnService() {
             protection.count(it)
             events.record(it)
             stats.record(it)
+            adActivity.record(it)
         }
         engine.onSelfTest = { protection.selfTests.tryEmit(it) }
         val connectivity = getSystemService(ConnectivityManager::class.java)
@@ -201,6 +210,23 @@ class AdZeroVpnService : VpnService() {
                     launch { filters.filter.collect { engine.filter = it } }
                     launch { events.writeQueued() }
                     launch { stats.writeQueued() }
+                    launch { adActivity.writeQueued() }
+                    launch {
+                        allowances.active.collect {
+                            engine.allowances = engineAllowances(
+                                it, perApp = firstPolicy != null, System.currentTimeMillis(), SystemClock.elapsedRealtime(),
+                            )
+                        }
+                    }
+                    launch {
+                        adActivity.writes.collect { s ->
+                            val pkg = s.packageName ?: return@collect
+                            val notify = rewardApps.apps.first()[pkg]?.notify == true
+                            if (noticeGate.wanted(s, notify, AdNotices.appOnScreen(this@AdZeroVpnService))) {
+                                notices.show(s, apps.packages.value.firstOrNull { it.packageName == pkg }?.label ?: pkg)
+                            }
+                        }
+                    }
                     launch {
                         firewall.activeProfile.collect { p ->
                             val name = p.name.takeIf { p.id != FirewallProfile.DEFAULT_ID }
