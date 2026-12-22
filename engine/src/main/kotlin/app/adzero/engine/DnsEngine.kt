@@ -34,6 +34,12 @@ class DnsEngine(
     /** Called with each name under [SELF_TEST_ZONE] that reached AdZero; the diagnostics' self-test listens. */
     @Volatile var onSelfTest: (String) -> Unit = {}
 
+    /**
+     * Per-app ad allowances: UID to the end time in [clock] milliseconds. Set by the service; nothing reads it
+     * until the M4 allowance step (E4-3), which waits on spike S2.
+     */
+    @Volatile var allowances: Map<Int, Long> = emptyMap()
+
     private val cache = DnsCache(clock)
     private val inFlight = Semaphore(MAX_IN_FLIGHT)
 

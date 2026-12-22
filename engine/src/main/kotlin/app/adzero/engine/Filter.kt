@@ -61,7 +61,15 @@ enum class Outcome(val blocked: Boolean = false) {
 enum class Category { GENERAL, ADS, TRACKERS, MALWARE }
 
 /** The [outcome] for a name and, when a list decided it, that list's [category]. */
-data class Verdict(val outcome: Outcome, val category: Category? = null)
+data class Verdict(val outcome: Outcome, val category: Category? = null) {
+    /**
+     * True for the only blocks a per-app ad allowance may lift (M4 decision R3): an ads or general list,
+     * directly or through an alias. Rules, tracker lists and malware lists are never lifted.
+     */
+    val liftable: Boolean
+        get() = (outcome == Outcome.BLOCKED_BY_LIST || outcome == Outcome.BLOCKED_ALIAS) &&
+            (category == Category.ADS || category == Category.GENERAL)
+}
 
 /**
  * @param profileRules the active profile's domain rules: domain to true (allow) or false (block).

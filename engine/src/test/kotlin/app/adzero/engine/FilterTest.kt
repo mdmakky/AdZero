@@ -20,6 +20,21 @@ class FilterTest {
         assertFalse(DomainSet.EMPTY.covers("ads.com"))
     }
 
+    @Test fun onlyAdsAndGeneralListBlocksAreLiftable() {
+        val f = Filter(
+            globalRules = mapOf("ruled.com" to false),
+            lists = Category.entries.associateWith { c -> DomainSet.of(sequenceOf("${c.name.lowercase()}.com", "ruled.com")) },
+        )
+        assertTrue(f.decide("x.ads.com").liftable)
+        assertTrue(f.decide("general.com").liftable)
+        assertFalse(f.decide("trackers.com").liftable)
+        assertFalse(f.decide("malware.com").liftable)
+        assertFalse(f.decide("ruled.com").liftable)
+        assertFalse(f.decide("other.com").liftable)
+        assertTrue(Verdict(Outcome.BLOCKED_ALIAS, Category.ADS).liftable)
+        assertFalse(Verdict(Outcome.BLOCKED_ALIAS, Category.MALWARE).liftable)
+    }
+
     @Test fun userRulesBeatListsAndSpecificBeatsGeneral() {
         val f = Filter(
             globalRules = mapOf("ads.com" to true, "bad.ads.com" to false, "blocked.net" to false),

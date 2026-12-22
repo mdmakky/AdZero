@@ -26,6 +26,7 @@ include(
     ":feature:home",
     ":feature:onboarding",
     ":feature:privacy",
+    ":feature:reward",
     ":feature:settings",
     ":testing:probe",
     ":vpn",

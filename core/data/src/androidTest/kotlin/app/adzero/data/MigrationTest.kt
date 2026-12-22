@@ -111,6 +111,41 @@ class MigrationTest {
         assertEquals(listOf(listOf("4")), migrated.rows("SELECT count FROM domain_stat"))
     }
 
+    @Test fun version3RowsSurviveVersion4() {
+        helper.createDatabase(db, 3).apply {
+            insertM2Rows()
+            execSQL("UPDATE event SET category = 'ADS' WHERE id = 1")
+            execSQL("UPDATE blocklist SET category = 'ADS' WHERE id = 2")
+            execSQL("INSERT INTO profile_rule (profileId, domain, allow) VALUES (2, 'work.example', 0)")
+            execSQL("INSERT INTO domain_stat (day, domain, uid, category, blocked, count) VALUES (20000, 'ads.example', 10123, 'ADS', 1, 4)")
+            close()
+        }
+        val migrated = helper.runMigrationsAndValidate(db, 4, true)
+
+        assertEquals(listOf(listOf("1", "ADS"), listOf("2", null)), migrated.rows("SELECT id, category FROM event ORDER BY id"))
+        assertEquals(listOf(listOf("1", "GENERAL"), listOf("2", "ADS")), migrated.rows("SELECT id, category FROM blocklist ORDER BY id"))
+        assertEquals(listOf(listOf("2", "work.example", "0")), migrated.rows("SELECT profileId, domain, allow FROM profile_rule"))
+        assertEquals(listOf(listOf("20000", "10123", "ADS", "4")), migrated.rows("SELECT day, uid, category, count FROM domain_stat"))
+        assertEquals(listOf(listOf("2")), migrated.rows("SELECT COUNT(*) FROM app_rule"))
+        assertEquals(listOf(listOf("1")), migrated.rows("SELECT COUNT(*) FROM flow_event"))
+
+        // The new tables start empty, work, and a session's domains go with it.
+        for (t in listOf("ad_session", "ad_session_domain", "ad_allowance", "reward_app")) {
+            assertEquals(listOf(listOf("0")), migrated.rows("SELECT COUNT(*) FROM $t"))
+        }
+        migrated.execSQL("PRAGMA foreign_keys = ON")
+        migrated.execSQL(
+            "INSERT INTO ad_session (id, uid, packageName, startedAt, lastAt, families, blocked, allowed, finding, confidence) " +
+                "VALUES (1, 10123, 'com.example.a', 1000, 2000, 'applovin', 3, 0, 'NOT_LOADED_PROBABLY', 'HIGH')",
+        )
+        migrated.execSQL("INSERT INTO ad_session_domain (sessionId, domain, blocked, count, family) VALUES (1, 'ms.applovin.com', 1, 3, 'applovin')")
+        migrated.execSQL("INSERT INTO ad_allowance (packageName, until, createdAt) VALUES ('com.example.a', 5000, 1000)")
+        migrated.execSQL("INSERT INTO reward_app (packageName, monitor, notify) VALUES ('com.example.a', 1, 0)")
+        migrated.execSQL("DELETE FROM ad_session WHERE id = 1")
+        assertEquals(listOf(listOf("0")), migrated.rows("SELECT COUNT(*) FROM ad_session_domain"))
+        assertEquals(listOf(listOf("1")), migrated.rows("SELECT COUNT(*) FROM ad_allowance"))
+    }
+
     @Test fun version1MigratesToVersion3InOneRun() {
         helper.createDatabase(db, 1).apply {
             execSQL("INSERT INTO event (id, time, domain, type, outcome) VALUES (1, 100, 'ads.example', 1, 'BLOCKED')")
