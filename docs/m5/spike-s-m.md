@@ -119,6 +119,27 @@ Top retained items (UI path):
 
 The Java heap PSS (5 to 7.6 MB) is therefore mostly the shared zygote and image heaps plus GC overhead, not app objects. The S20 heap dump with `prof` could not be taken (see "Not done").
 
+## Answer to the S-F lead (434 MB native heap, 438.7 MB PSS)
+
+Spike S-F (`docs/m5/spike-s-f.md`, `bda68a5`) saw on the S20 a broadcast-started release process with a native heap size of 434 MB, 6.8 MB allocated, and 438.7 MB PSS. **This spike reproduces the pattern.** Native Heap columns from `dumpsys meminfo` (KB):
+
+| Run | PSS | Size | Alloc | Free |
+|---|---|---|---|---|
+| S20 `rel` fw, UI path, bg3 | 43,776 | 121,748 | 16,237 | 101,291 |
+| S20 `rel` fw, service only, svc2 | 75,097 | 232,204 | 7,646 | 220,121 |
+| S20 `e1` fw, UI path, bg3 | 24,781 | 82,580 | 16,235 | 62,035 |
+| S20 `e1` fw, service only, svc2 | 38,108 | 73,740 | 7,747 | 61,962 |
+| Emulator `prof` nofw, service only, 30 s after start | 300,884 | 365,928 | 6,351 | 355,763 |
+| Emulator `prof` nofw, service only, 2 min | 30,726 | 358,760 | 6,185 | 349,603 |
+| Emulator `e1` nofw, service only, 2 min | 9,470 | 22,376 | 6,178 | 12,437 |
+
+- **Source: the compile, through the regex, not the `LongArray`.** `DomainSet.of` is Java, but the sequence it consumes calls `Domains.normalize`, and `LABEL::matches` creates one `java.util.regex.Matcher` per label. On Android each `Matcher` owns native ICU memory, freed only when the GC runs its `Cleaner`. With E1 (only that call replaced) the emulator's native heap size fell from 359–366 MB to 22 MB, and the S20's from 232 MB to 74 MB. **Measured.**
+- **Not lwIP and not the tun read loop:** the peak appears with the firewall off (emulator `nofw`), and E1 removes it with the firewall unchanged. **Measured** on the emulator; on the S20 only firewall-on runs exist.
+- **The allocator (scudo) keeps the freed pages:** Size stays at its peak while Alloc is 6–8 MB. PSS falls later only as the kernel reclaims or swaps those pages, as S-F says. **Measured** (Size constant over time, Alloc constant).
+- **Why the service-only start is worse:** without the UI's allocations in between, the GC runs less often during the compile, so more matchers are alive at once. **Assumption.**
+- **M4 bench setup:** the 434 MB size was not seen here on the S20 (largest: 232 MB), and the M4 bench setup (`bench.sh`, 59.7 MB) was not rerun. The mechanism is the same in every start path that compiles the default list; the amount depends on GC timing.
+- The residual 62 MB "free" on the S20 with E1 is not explained (candidate C-4).
+
 ## Ranked contributors (S20, release, firewall on)
 
 | # | Contributor | Size in the background | Evidence |
