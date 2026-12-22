@@ -10,6 +10,7 @@ android {
 
 dependencies {
     api(project(":engine"))
+    api(project(":firewall"))
     implementation(project(":core:data"))
     implementation(libs.androidx.core)
     implementation(libs.hilt.android)

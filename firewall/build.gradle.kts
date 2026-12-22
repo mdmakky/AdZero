@@ -7,6 +7,8 @@ android {
     namespace = "app.adzero.firewall"
     ndkVersion = "28.2.13676358"
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles("consumer-rules.pro")
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
@@ -23,4 +25,6 @@ dependencies {
     implementation(project(":engine"))
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.runner)
 }
