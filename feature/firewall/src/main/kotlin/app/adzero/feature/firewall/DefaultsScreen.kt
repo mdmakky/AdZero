@@ -33,6 +33,7 @@ import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
 import app.adzero.engine.Mask
+import app.adzero.firewall.FirewallSupport
 import app.adzero.vpn.ProtectionStatus
 
 /** Global firewall settings, the lockdown guidance and the firewall's limits. Profiles come in M3. */
@@ -47,6 +48,8 @@ fun FirewallDefaultsScreen(
     onOpenSettings: () -> Unit,
     onOpenVpnSettings: () -> Unit,
     onBack: () -> Unit,
+    /** False on a 32-bit-only phone: the native forwarder is not built for it (M5 owner decision). */
+    supported: Boolean = FirewallSupport.available,
 ) {
     var confirm by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var about by rememberSaveable { mutableStateOf(false) }
@@ -55,11 +58,16 @@ fun FirewallDefaultsScreen(
         ScreenHeader(stringResource(R.string.firewall_defaults), onBack)
 
         SectionTitle(stringResource(R.string.firewall_section_firewall))
-        SwitchRow(stringResource(R.string.firewall_switch), settings.firewallEnabled, modifier = Modifier.padding(horizontal = Space.s)) {
+        SwitchRow(
+            stringResource(R.string.firewall_switch),
+            settings.firewallEnabled && supported,
+            enabled = supported,
+            modifier = Modifier.padding(horizontal = Space.s),
+        ) {
             val wanted = !settings.firewallEnabled
             if (status.running) confirm = wanted else onFirewallEnabledChange(wanted)
         }
-        Body(stringResource(R.string.firewall_switch_body))
+        Body(stringResource(if (supported) R.string.firewall_switch_body else R.string.firewall_unsupported))
         // Said before the change takes effect, not only in the dialog.
         Body(stringResource(R.string.firewall_mode_body), Modifier.padding(top = Space.s))
 

@@ -48,6 +48,7 @@ import app.adzero.data.ProfileSummary
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.firewall.FirewallSupport
 import app.adzero.vpn.ProtectionState
 import app.adzero.vpn.ProtectionStatus
 import app.adzero.design.R as DesignR
@@ -153,14 +154,16 @@ fun FirewallScreen(
 @Composable
 private fun StatusBanner(firewallEnabled: Boolean, status: ProtectionStatus, onFirewallEnabledChange: (Boolean) -> Unit) {
     var confirm by rememberSaveable { mutableStateOf(false) }
+    val supported = FirewallSupport.available
     val text = when {
+        !supported -> R.string.firewall_unsupported
         !firewallEnabled -> R.string.firewall_off
         status.state != ProtectionState.ON -> R.string.firewall_not_running
         else -> return
     }
     Column(Modifier.padding(horizontal = Space.l, vertical = Space.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (!firewallEnabled) {
+        if (!firewallEnabled && supported) {
             TextButton({ if (status.running) confirm = true else onFirewallEnabledChange(true) }) {
                 Text(stringResource(R.string.firewall_turn_on))
             }

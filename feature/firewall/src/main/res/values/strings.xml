@@ -67,6 +67,7 @@
 
     <string name="firewall_section_firewall">Firewall</string>
     <string name="firewall_switch">Block apps per network</string>
+    <string name="firewall_unsupported">This phone runs 32-bit apps only, so the app firewall is not available. AdZero still blocks ads and trackers by filtering lookups.</string>
     <string name="firewall_switch_body">When off, AdZero still filters lookups but lets every app connect.</string>
     <string name="firewall_section_unruled">Apps without their own rule</string>
     <string name="firewall_unruled_allowed">Allowed</string>

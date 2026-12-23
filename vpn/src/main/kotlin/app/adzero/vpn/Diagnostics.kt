@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.NetworkCapabilities
 import app.adzero.data.Blocklist
+import app.adzero.firewall.FirewallSupport
 import app.adzero.data.FilterRepository
 import app.adzero.data.FlowEvent
 import app.adzero.data.FlowLog
@@ -76,7 +77,7 @@ class Diagnostics @Inject constructor(
             CheckId.UPSTREAM -> upstream()
             CheckId.PRIVATE_DNS -> DiagnosticChecks.privateDns(underlying()?.let { PrivateDns(it.privateDnsServerName) })
             CheckId.ALWAYS_ON -> DiagnosticChecks.alwaysOn(status.alwaysOn)
-            CheckId.LOCKDOWN -> DiagnosticChecks.lockdown(status.lockdown)
+            CheckId.LOCKDOWN -> DiagnosticChecks.lockdown(status.lockdown, FirewallSupport.available)
             CheckId.IPV6 -> DiagnosticChecks.ipv6(on, underlying()?.let(::hasIpv6))
             CheckId.LIST_AGE -> DiagnosticChecks.listAge(filters.blocklists.first(), System.currentTimeMillis())
             CheckId.TRACKER_LIST -> DiagnosticChecks.trackerList(filters.blocklists.first())
@@ -217,8 +218,12 @@ internal object DiagnosticChecks {
         false -> Failed(CheckId.ALWAYS_ON, "Always-on VPN is off, so AdZero does not start by itself", Fix.VPN_SETTINGS)
     }
 
-    fun lockdown(value: Boolean?): CheckResult = when (value) {
+    /** [fullTunnel] false: a 32-bit-only phone, where lockdown gets the DNS-only tunnel and cuts other traffic off. */
+    fun lockdown(value: Boolean?, fullTunnel: Boolean = true): CheckResult = when (value) {
         null -> CouldNotCheck(CheckId.LOCKDOWN, OFF)
+        true if !fullTunnel ->
+            Failed(CheckId.LOCKDOWN, "Block connections without VPN cuts apps off on this phone: AdZero only filters lookups here", Fix.VPN_SETTINGS)
+        false if !fullTunnel -> NotApplicable(CheckId.LOCKDOWN)
         true -> Passed(CheckId.LOCKDOWN, "Block connections without VPN is on")
         false -> Failed(CheckId.LOCKDOWN, "Block connections without VPN is off, so apps go online while AdZero is down", Fix.VPN_SETTINGS)
     }

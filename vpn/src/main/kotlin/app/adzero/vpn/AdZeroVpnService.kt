@@ -38,6 +38,7 @@ import app.adzero.engine.Filter
 import app.adzero.engine.FirewallPolicy
 import app.adzero.engine.TunnelProcessor
 import app.adzero.firewall.FirewallSession
+import app.adzero.firewall.FirewallSupport
 import dagger.hilt.android.AndroidEntryPoint
 import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicReference
@@ -188,11 +189,14 @@ class AdZeroVpnService : VpnService() {
     }
 
     private suspend fun runTunnel(filterUpdates: ReceiveChannel<Filter>): Boolean {
-        val firewallOn = settings.settings.first().firewallEnabled
+        // A 32-bit-only phone has no native forwarder: DNS-only whatever the setting (a restore can turn it on).
+        val firewallOn = FirewallSupport.available && settings.settings.first().firewallEnabled
         // Lockdown blocks whatever the tunnel does not carry, so M1's DNS-only routes would cut every app
         // off. Under lockdown the full tunnel runs, and with the firewall off it allows every app.
         // The first tunnel after lockdown is turned on is DNS-only and gets rebuilt within moments.
-        val lockdown = lockdownSeen
+        // ponytail: on a 32-bit-only phone lockdown gets the DNS-only tunnel, which cuts other traffic off; the
+        // privacy check tells the user to turn lockdown off. A Kotlin forwarder would be the fix if such phones matter.
+        val lockdown = FirewallSupport.available && lockdownSeen
         // The firewall's rules are loaded before the tunnel opens, so no flow is decided without them.
         val firstPolicy = when {
             firewallOn -> firewall.policy.first()
@@ -267,12 +271,12 @@ class AdZeroVpnService : VpnService() {
                     // Routes are fixed at establish(), so switching mode means a new tunnel. Compared with the
                     // value this tunnel was built for, so a switch made while it was starting is not missed.
                     launch {
-                        settings.settings.first { it.firewallEnabled != firewallOn }
+                        settings.settings.first { (FirewallSupport.available && it.firewallEnabled) != firewallOn }
                         throw ModeChanged()
                     }
                     // ponytail: polled, as Android gives no callback or start command when lockdown changes
                     // (seen on Android 15). Use a VPN-network callback if the 5 s delay ever matters.
-                    if (!firewallOn) launch {
+                    if (!firewallOn && FirewallSupport.available) launch {
                         while (isLockdownEnabled == lockdown) delay(5_000)
                         lockdownSeen = !lockdown
                         throw ModeChanged()
