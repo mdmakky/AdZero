@@ -26,7 +26,7 @@
     <string name="filters_rule_blocked">Blocked</string>
     <string name="filters_delete_rule">Delete rule for %1$s</string>
     <string name="filters_error_url">That address isn’t valid. Only https addresses work.</string>
-    <string name="filters_error_download">Couldn’t download the list. Your current lists are unchanged.</string>
+    <string name="filters_error_download">Download failed. Your lists are unchanged.</string>
     <string name="filters_error_unreadable">Couldn’t read that file.</string>
     <string name="filters_error_large">That list is over 32 MB, which is too large.</string>
     <string name="filters_error_empty">No domains found. AdZero reads hosts files and plain lists with one domain per line.</string>
@@ -116,11 +116,11 @@
     <string name="filters_file_title">What kind of list is it?</string>
     <string name="filters_choose_file">Choose file</string>
     <string name="filters_presets_none">You have added every list here.</string>
-    <string name="filters_error_refused">The list’s site refused the download. It often limits how often you can download; try again later.</string>
+    <string name="filters_error_refused">Site refused the download. Try later.</string>
     <string name="filters_reason_refused">the site refused the download</string>
-    <string name="filters_row_failed">Update failed · still using the last copy</string>
-    <string name="filters_row_not_downloaded">Download failed · blocks nothing yet</string>
-    <string name="filters_row_shrank">New copy is much smaller · not used</string>
+    <string name="filters_row_failed">Update failed · using last copy</string>
+    <string name="filters_row_not_downloaded">Not downloaded yet</string>
+    <string name="filters_row_shrank">New copy too small · not used</string>
     <string name="filters_downloading_percent">Downloading %1$s · %2$d%%</string>
     <string name="filters_downloading_size">Downloading %1$s · %2$s MB</string>
     <string name="filters_checking">Checking %1$s…</string>
