@@ -825,7 +825,12 @@ class MainActivity : ComponentActivity() {
         val model: FiltersViewModel = hiltViewModel()
         val lists by model.blocklists.collectAsStateWithLifecycle()
         val working by model.working.collectAsStateWithLifecycle()
-        ThreatScreen(lists, PRESETS, working, settings.autoUpdate, model::setListEnabled, model::updateList, { model.addPreset(it.url) }, onBack)
+        val progress by model.progress.collectAsStateWithLifecycle()
+        ThreatScreen(
+            lists, PRESETS, working, settings.autoUpdate, model::setListEnabled, model::updateList, { model.addPreset(it.url) }, onBack,
+            onRemove = model::removeList,
+            progress = progress,
+        )
     }
 
     @Composable

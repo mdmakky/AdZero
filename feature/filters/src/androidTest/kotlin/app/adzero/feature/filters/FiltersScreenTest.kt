@@ -103,6 +103,16 @@ class FiltersScreenTest {
         compose.onNodeWithText("the site refused the download", substring = true).assertExists()
     }
 
+    @Test fun threatRowIsShortAndItsSheetHasTheDetails() {
+        val l = Blocklist(5, malware.name, malware.url, true, 1_000, inUse, Category.MALWARE, checkedAt = checked, lastError = ImportError.REFUSED.name)
+        compose.setContent { AdZeroTheme { ThreatScreen(listOf(l), listOf(malware), false, true, { _, _ -> }, {}, {}, {}, now = inUse) } }
+        compose.onNodeWithText("Update failed · still using the last copy").assertExists()
+        assertEquals(0, compose.onAllNodesWithText("GPL-3.0").fetchSemanticsNodes().size) // licence is in the sheet only
+        compose.onNodeWithText(malware.name).performClick()
+        compose.onNodeWithText("the site refused the download", substring = true).assertExists()
+        compose.onNodeWithText("GPL-3.0").assertExists()
+    }
+
     @Test fun aDownloadShowsItsPercentage() {
         compose.setContent { Catalog(progress = Download("HaGeZi Pro", 45, 100)) }
         compose.onNodeWithText("Downloading HaGeZi Pro · 45%").assertExists()

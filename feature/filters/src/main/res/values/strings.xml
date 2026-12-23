@@ -61,7 +61,7 @@
     <string name="filters_preset_detail">%1$s · %2$s</string>
     <string name="threats_link">Threat protection</string>
     <string name="threats_title">Threat protection</string>
-    <string name="threats_body">Lists of sites their publishers report as malware, phishing or scams. AdZero refuses lookups of those names, for every app. Each list is downloaded from its publisher; none ships inside AdZero.</string>
+    <string name="threats_body">Blocks sites reported as malware, phishing or scams, in every app. Lists download from their publishers.</string>
     <string name="threats_auto_on">Automatic list updates are on.</string>
     <string name="threats_auto_off">Automatic list updates are off. Threat lists change daily; turn updates on under Blocklists and rules.</string>
     <string name="threats_none">No threat list is on. Add one below.</string>
@@ -126,4 +126,6 @@
     <string name="filters_downloading_percent">Downloading %1$s · %2$d%%</string>
     <string name="filters_downloading_size">Downloading %1$s · %2$s MB</string>
     <string name="filters_checking">Checking %1$s…</string>
+    <string name="filters_licence">Licence</string>
+    <string name="filters_version">Version</string>
 </resources>
