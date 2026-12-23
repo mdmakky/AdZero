@@ -1,0 +1,35 @@
+{
+ "format": "adzero-backup",
+ "version": 1,
+ "createdAt": 1797552000000,
+ "app": "0.5.0",
+ "settings": {
+  "themeMode": "DARK",
+  "dnsProvider": "QUAD9",
+  "logActivity": false,
+  "firewallEnabled": true,
+  "blockUnknownTraffic": false,
+  "activeProfileId": 2,
+  "autoUpdate": true,
+  "updateIntervalHours": 24,
+  "updateUnmeteredOnly": true
+ },
+ "rules": [
+  {
+   "domain": "ads.example",
+   "allow": false
+  }
+ ],
+ "lists": [
+  {
+   "name": "StevenBlack hosts",
+   "url": "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+   "enabled": true,
+   "category": "GENERAL",
+   "default": true
+  },
+  {
+   "name": "Light",
+   "url": "https://example.org/light.txt",
+   "enabled": true,
+   "category": "A

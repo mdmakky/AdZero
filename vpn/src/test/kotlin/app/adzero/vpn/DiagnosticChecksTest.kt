@@ -50,6 +50,9 @@ class DiagnosticChecksTest {
         assertTrue(c.lockdown(null) is CouldNotCheck)
         assertTrue(c.lockdown(true) is Passed)
         assertEquals(Fix.VPN_SETTINGS, (c.lockdown(false) as Failed).fix)
+        // 32-bit-only phone: lockdown cuts apps off, so on is the failure and off is fine.
+        assertEquals(Fix.VPN_SETTINGS, (c.lockdown(true, fullTunnel = false) as Failed).fix)
+        assertTrue(c.lockdown(false, fullTunnel = false) is NotApplicable)
     }
 
     @Test fun ipv6() {

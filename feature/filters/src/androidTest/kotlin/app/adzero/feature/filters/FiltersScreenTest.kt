@@ -1,6 +1,8 @@
 package app.adzero.feature.filters
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
@@ -15,8 +17,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import app.adzero.data.Blocklist
+import app.adzero.data.ImportError
+import app.adzero.data.Settings
 import app.adzero.design.AdZeroTheme
 import app.adzero.engine.Category
+import java.text.DateFormat
+import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -24,7 +30,8 @@ import org.junit.Test
 class FiltersScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    private val steven = Blocklist(1, "StevenBlack", null, true, 80_000, 0, Category.GENERAL)
+    // A real row always has a date; 0 means "never downloaded" (a restored list whose download failed).
+    private val steven = Blocklist(1, "StevenBlack", null, true, 80_000, 1_797_552_000_000L, Category.GENERAL)
     private val trackers = ListPreset(
         "HaGeZi native trackers (Apple)",
         "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.apple-onlydomains.txt",
@@ -40,11 +47,83 @@ class FiltersScreenTest {
         onUrl: (String, Category) -> Unit = { _, _ -> },
         onFile: (Category) -> Unit = {},
         onPreset: (ListPreset) -> Unit = {},
+        settings: Settings = Settings(),
+        onAuto: (Boolean) -> Unit = {},
+        onInterval: (Long) -> Unit = {},
+        onUnmetered: (Boolean) -> Unit = {},
+        onAcceptSmaller: (Long) -> Unit = {},
     ) = AdZeroTheme {
         FiltersScreen(
             lists, emptyList(), false, null, { _, _ -> }, {}, {}, onUrl, onFile, { _, _ -> }, {}, {},
             presets = listOf(trackers, malware), onAddPreset = onPreset,
+            settings = settings, onAutoUpdate = onAuto, onUpdateInterval = onInterval, onUnmeteredOnly = onUnmetered,
+            onAcceptSmaller = onAcceptSmaller,
         )
+    }
+
+    private val inUse = 1_797_552_000_000L // 2026-12-18
+    private val checked = inUse + 3 * 86_400_000L
+    private fun url(error: String?) =
+        Blocklist(2, "HaGeZi Light", "https://example.invalid/light", true, 1_000, inUse, Category.ADS, checkedAt = checked, lastError = error)
+    private fun day(at: Long) = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(at))
+
+    private fun scrollTo(text: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(text, substring = true))
+
+    /** M5 decision 5: a restored URL list that never downloaded says so, and claims no list in use. */
+    @Test fun aRestoredListThatNeverDownloadedSaysSo() {
+        val restored = url(ImportError.DOWNLOAD_FAILED.name).copy(enabled = false, domains = 0, updatedAt = 0)
+        compose.setContent { Screen(lists = listOf(restored)) }
+        compose.onNodeWithText("Download failed on", substring = true)
+            .assertTextContains("couldn’t download it. This list blocks nothing until it downloads", substring = true)
+        compose.onNodeWithText("not downloaded", substring = true).assertExists()
+        assertEquals(0, compose.onAllNodesWithText("Using the list from", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("updated", substring = true).fetchSemanticsNodes().size)
+    }
+
+    /** U5. */
+    @Test fun aFailedCheckSaysSoAndNamesTheListInUse() {
+        compose.setContent { Screen(lists = listOf(url(ImportError.DOWNLOAD_FAILED.name))) }
+        compose.onNodeWithText("Last check failed on", substring = true)
+            .assertTextContains("couldn’t download it. Using the list from ${day(inUse)}.", substring = true)
+        assertEquals(0, compose.onAllNodesWithText("Up to date", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Use the smaller list").fetchSemanticsNodes().size)
+    }
+
+    @Test fun aSuccessfulCheckIsUpToDateAndANeverCheckedListSaysNothing() {
+        compose.setContent { Screen(lists = listOf(steven, url(null))) }
+        compose.onNodeWithText("Up to date · checked ${day(checked)}", substring = true).assertExists()
+        assertEquals(1, compose.onAllNodesWithText("Up to date", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test fun aShrunkenListOffersTheSmallerListOnlyAfterConfirming() {
+        var accepted: Long? = null
+        compose.setContent { Screen(lists = listOf(url(ImportError.SHRANK.name)), onAcceptSmaller = { accepted = it }) }
+        compose.onNodeWithText("less than half the domains", substring = true).assertTextContains("Using the list from ${day(inUse)}", substring = true)
+        compose.onNodeWithText("Use the smaller list").performClick()
+        assertEquals(null, accepted)
+        compose.onNode(hasText("Use it") and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(2L, accepted)
+    }
+
+    @Test fun automaticUpdatesAreOffByDefaultAndShowTheirChoicesWhenOn() {
+        var auto: Boolean? = null
+        compose.setContent { Screen(onAuto = { auto = it }) }
+        scrollTo("Update automatically")
+        compose.onNodeWithText("Update automatically", substring = true).assertIsOff().performClick()
+        assertEquals(true, auto)
+        assertEquals(0, compose.onAllNodesWithText("Wi-Fi only").fetchSemanticsNodes().size)
+    }
+
+    @Test fun intervalAndWifiOnlyReportTheirChoice() {
+        var hours: Long? = null
+        var unmetered: Boolean? = null
+        compose.setContent { Screen(settings = Settings(autoUpdate = true), onInterval = { hours = it }, onUnmetered = { unmetered = it }) }
+        scrollTo("Wi-Fi only")
+        compose.onNodeWithText("Every week").assertIsSelected()
+        compose.onNodeWithText("Every day").performClick()
+        assertEquals(24L, hours)
+        compose.onNodeWithText("Wi-Fi only", substring = true).assertIsOn().performClick()
+        assertEquals(false, unmetered)
     }
 
     @Test fun rowShowsItsCategory() {
@@ -77,7 +156,7 @@ class FiltersScreenTest {
     }
 
     @Test fun addedPresetIsNotOfferedAgain() {
-        compose.setContent { Screen(lists = listOf(steven, Blocklist(2, trackers.name, trackers.url, true, 10, 0, Category.TRACKERS))) }
+        compose.setContent { Screen(lists = listOf(steven, Blocklist(2, trackers.name, trackers.url, true, 10, 1_797_552_000_000L, Category.TRACKERS))) }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi threat intelligence mini", substring = true))
         compose.onAllNodesWithText("From hagezi", substring = true).fetchSemanticsNodes().size.let { assertEquals(1, it) }
     }

@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.adzero.data.FirewallRepository
 import app.adzero.data.ProfileRepository
+import app.adzero.data.ProfileSchedule
 import app.adzero.data.ProfileTemplate
+import app.adzero.data.ScheduleRepository
+import app.adzero.vpn.ScheduleAlarm
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +19,8 @@ import kotlinx.coroutines.launch
 class ProfilesViewModel @Inject constructor(
     private val profiles: ProfileRepository,
     private val firewall: FirewallRepository,
+    private val scheduleRows: ScheduleRepository,
+    private val alarm: ScheduleAlarm,
 ) : ViewModel() {
     private val whileShown = SharingStarted.WhileSubscribed(5_000)
 
@@ -24,10 +29,18 @@ class ProfilesViewModel @Inject constructor(
 
     fun domainRules(id: Long) = profiles.domainRules(id)
 
+    /** Null until loaded. */
+    val schedules = scheduleRows.schedules.stateIn(viewModelScope, whileShown, null)
+
+    /** Every edit re-arms the alarm at once, from scratch (M5 LA). */
+    fun saveSchedule(s: ProfileSchedule) = run { scheduleRows.put(s); alarm.sync() }
+    fun deleteSchedule(id: Long) = run { scheduleRows.delete(id); alarm.sync() }
+
     fun create(name: String, template: ProfileTemplate) = run { profiles.create(name, template) }
     fun rename(id: Long, name: String) = run { profiles.rename(id, name) }
     fun duplicate(id: Long, name: String) = run { profiles.duplicate(id, name) }
-    fun delete(id: Long) = run { profiles.delete(id) }
+    // Deleting a profile deletes its schedules (foreign key), so the alarm follows.
+    fun delete(id: Long) = run { profiles.delete(id); alarm.sync() }
     fun setActive(id: Long) = run { profiles.setActive(id) }
     fun setUnruledDefault(id: Long, mask: Int) = run { firewall.setUnruledDefault(mask, id) }
     fun putDomainRule(id: Long, domain: String, allow: Boolean) = run { profiles.putDomainRule(id, domain, allow) }

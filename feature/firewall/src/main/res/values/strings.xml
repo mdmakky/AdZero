@@ -67,6 +67,7 @@
 
     <string name="firewall_section_firewall">Firewall</string>
     <string name="firewall_switch">Block apps per network</string>
+    <string name="firewall_unsupported">This phone runs 32-bit apps only, so the app firewall is not available. AdZero still blocks ads and trackers by filtering lookups.</string>
     <string name="firewall_switch_body">When off, AdZero still filters lookups but lets every app connect.</string>
     <string name="firewall_section_unruled">Apps without their own rule</string>
     <string name="firewall_unruled_allowed">Allowed</string>
@@ -140,4 +141,26 @@
     <string name="profile_delete_active">%1$s is on now, so AdZero switches to Default first.</string>
     <string name="profile_delete_confirm">Delete</string>
     <string name="profile_editing">Rules for %1$s. They apply while %1$s is on.</string>
+
+    <!-- M5 time schedules (lane LA). -->
+    <string name="schedules_title">Schedules</string>
+    <string name="schedules_link">Schedules</string>
+    <string name="schedules_lateness">Switches within a few minutes of the set time, later if the phone is idle.</string>
+    <string name="schedules_rules">Outside every schedule, Default is on. Where schedules overlap, the newest one wins. A profile you pick yourself stays on until the next scheduled change.</string>
+    <string name="schedules_empty">No schedules yet. Add one to switch profiles by time of day.</string>
+    <string name="schedule_add">Add schedule</string>
+    <string name="schedule_edit_title">Edit schedule</string>
+    <string name="schedule_edit">Edit schedule for %1$s</string>
+    <string name="schedule_profile">Profile</string>
+    <string name="schedule_days">Days</string>
+    <string name="schedule_start">Starts</string>
+    <string name="schedule_end">Ends</string>
+    <string name="schedule_time">%1$s · %2$s</string>
+    <string name="schedule_next_day">%1$s next day</string>
+    <string name="schedule_every_day">Every day</string>
+    <string name="schedule_need_day">Pick at least one day.</string>
+    <string name="schedule_need_times">Start and end must differ.</string>
+    <string name="schedule_save">Save</string>
+    <string name="schedule_delete">Delete schedule</string>
+    <string name="schedule_ok">OK</string>
 </resources>

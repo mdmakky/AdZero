@@ -1,0 +1,87 @@
+{
+ "format": "adzero-backup",
+ "version": 1,
+ "createdAt": 1797552000000,
+ "app": "0.5.0",
+ "settings": {
+  "themeMode": "DARK",
+  "dnsProvider": "QUAD9",
+  "logActivity": false,
+  "firewallEnabled": true,
+  "blockUnknownTraffic": false,
+  "activeProfileId": 2,
+  "autoUpdate": true,
+  "updateIntervalHours": 24,
+  "updateUnmeteredOnly": true
+ },
+ "rules": [
+  {
+   "domain": "ads.example",
+   "allow": false
+  }
+ ],
+ "lists": [
+  {
+   "name": "StevenBlack hosts",
+   "url": "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+   "enabled": true,
+   "category": "GENERAL",
+   "default": true
+  },
+  {
+   "name": "Light",
+   "url": "https://example.org/light.txt",
+   "enabled": true,
+   "category": "ADS",
+   "default": false
+  }
+ ],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Default",
+   "blockUnruled": 0,
+   "template": "CUSTOM",
+   "createdAt": 0
+  },
+  {
+   "id": 2,
+   "name": "Work",
+   "blockUnruled": 2,
+   "template": "WORK",
+   "createdAt": 5
+  }
+ ],
+ "appRules": [
+  {
+   "profileId": 2,
+   "packageName": "com.example.chat",
+   "mask": 3,
+   "updatedAt": 6
+  }
+ ],
+ "domainRules": [
+  {
+   "profileId": 7,
+   "domain": "news.example",
+   "allow": false
+  }
+ ],
+ "rewardApps": [
+  {
+   "packageName": "com.example.game",
+   "monitor": true,
+   "notify": false
+  }
+ ],
+ "schedules": [
+  {
+   "id": 1,
+   "profileId": 2,
+   "days": 31,
+   "startMinute": 540,
+   "endMinute": 1020,
+   "enabled": true
+  }
+ ]
+}

@@ -35,6 +35,10 @@
             android:name=".WatchdogJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".ListUpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".AllowAdsReceiver"
             android:exported="false" />
@@ -44,7 +48,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- M5 profile schedules: the inexact alarm (D5), no exact-alarm permission. -->
+        <receiver
+            android:name=".ScheduleReceiver"
+            android:exported="false" />
     </application>
 </manifest>

@@ -1,0 +1,8 @@
+First public release (0.5.0).
+- DNS blocking of ads, trackers and malware over encrypted DNS.
+- Blocklist categories, your own rules and an on-device activity log.
+- Per-app firewall for Wi-Fi and mobile data.
+- Profiles with schedules and a Quick Settings tile; privacy checks.
+- Ads and rewards: see which ad network was blocked and allow ads briefly.
+- Optional weekly list updates; backup and restore to a file.
+The firewall needs a 64-bit phone; 32-bit phones get DNS blocking.

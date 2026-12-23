@@ -34,7 +34,7 @@ class FilterRepositoryTest {
     private fun TestScope.repos(): Triple<FilterRepository, ProfileRepository, SettingsRepository> {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create { File(dir, "s.preferences_pb") })
         val firewall = FirewallRepository(db.firewall(), InstalledApps({ emptyList() }, backgroundScope), settings)
-        val profiles = ProfileRepository(db.profiles(), firewall, settings)
+        val profiles = ProfileRepository(db.profiles(), firewall, settings, ScheduleRepository(db.schedules(), settings))
         return Triple(FilterRepository(context, db.rules(), db.blocklists(), profiles), profiles, settings)
     }
 
@@ -52,6 +52,29 @@ class FilterRepositoryTest {
         assertEquals(Verdict(Outcome.BLOCKED_BY_LIST, Category.MALWARE), filter.decide("x.bad.example"))
         assertEquals(Verdict(Outcome.BLOCKED_BY_LIST, Category.MALWARE), filter.decide("tracker.example")) // most specific label wins
         assertEquals(listOf(Category.GENERAL, Category.TRACKERS, Category.MALWARE), filters.blocklists.first().map { it.category })
+    }
+
+    @Test fun aListChangeCompilesOnlyItsCategoryAndCollectorsShareTheSets() = runTest {
+        val (filters) = repos()
+        filters.addFromFile(listFile("ads.example"), Category.ADS)
+        filters.addFromFile(listFile("tracker.example"), Category.TRACKERS)
+        filters.filter.first { it.decide("tracker.example").outcome.blocked }
+        val before = filters.compiles.get()
+
+        // A second collector (a screen opening while the service runs) compiles nothing.
+        assertEquals(Outcome.BLOCKED_BY_LIST, filters.filter.first().decide("ads.example").outcome)
+        assertEquals(before, filters.compiles.get())
+
+        // A new ADS list compiles ADS only; GENERAL and TRACKERS are reused.
+        filters.addFromFile(listFile("more-ads.example"), Category.ADS)
+        filters.filter.first { it.decide("more-ads.example").outcome.blocked }
+        assertEquals(before + 1, filters.compiles.get())
+
+        // Disabling the only TRACKERS list drops that category without compiling anything.
+        val trackers = filters.blocklists.first().single { it.category == Category.TRACKERS }
+        filters.setEnabled(trackers.id, false)
+        filters.filter.first { !it.decide("tracker.example").outcome.blocked }
+        assertEquals(before + 1, filters.compiles.get())
     }
 
     @Test fun profileSwitchRebuildsTheFilterWithThatProfilesRules() = runTest {

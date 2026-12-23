@@ -1,0 +1,1 @@
+DNS ad and tracker blocker with a per-app firewall. No root, no account.

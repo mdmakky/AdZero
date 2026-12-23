@@ -1,0 +1,39 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 90b3921..af1bfd4 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -9,6 +9,7 @@
+         android:label="@string/app_name"
+         android:supportsRtl="true"
+         android:theme="@style/Theme.AdZero">
++        <profileable android:shell="true" />
+         <activity
+             android:name=".MainActivity"
+             android:configChanges="uiMode"
+diff --git a/engine/src/main/kotlin/app/adzero/engine/Filter.kt b/engine/src/main/kotlin/app/adzero/engine/Filter.kt
+index 8b0cf93..9bcdbac 100644
+--- a/engine/src/main/kotlin/app/adzero/engine/Filter.kt
++++ b/engine/src/main/kotlin/app/adzero/engine/Filter.kt
+@@ -120,6 +120,13 @@ class Filter(
+ object Domains {
+     private val LABEL = Regex("[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?")
+ 
++    // SPIKE S-M experiment E1 (not production): same rule as LABEL without a java.util.regex.Matcher per label.
++    private fun isLabel(l: String): Boolean {
++        if (l.isEmpty() || l.length > 63 || l[0] == '-' || l[l.length - 1] == '-') return false
++        for (c in l) if (!(c in 'a'..'z' || c in '0'..'9' || c == '_' || c == '-')) return false
++        return true
++    }
++
+     /** Canonical form of a domain, or null if [text] is not one. Single labels and IP addresses are rejected. */
+     fun normalize(text: String): String? {
+         val trimmed = text.trim().trimEnd('.')
+@@ -130,7 +137,7 @@ object Domains {
+         }
+         if (ascii.length > 253) return null
+         val labels = ascii.split('.')
+-        val valid = labels.size >= 2 && labels.all(LABEL::matches) && !labels.last().all(Char::isDigit)
++        val valid = labels.size >= 2 && labels.all(::isLabel) && !labels.last().all(Char::isDigit)
+         return ascii.takeIf { valid }
+     }
+ 

@@ -5,6 +5,7 @@
  */
 #include <jni.h>
 #include <android/log.h>
+#include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -146,4 +147,13 @@ JNIEXPORT jlongArray JNICALL Java_app_adzero_firewall_NativeEngine_nativeCounter
     jlongArray out = (*env)->NewLongArray(env, ADZ_COUNTERS);
     if (out) (*env)->SetLongArrayRegion(env, out, 0, ADZ_COUNTERS, (const jlong *)c);
     return out;
+}
+
+/* M5 C-3: return free malloc pages to the OS after a list compile. M_PURGE is bionic's (API 28+). */
+JNIEXPORT void JNICALL Java_app_adzero_firewall_FirewallSupport_nativePurge(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+#ifdef M_PURGE
+    mallopt(M_PURGE, 0);
+#endif
 }

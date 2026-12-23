@@ -6,6 +6,8 @@
         <item quantity="other">%1$s domains, updated %2$s</item>
     </plurals>
     <string name="filters_update">Update</string>
+    <string name="filters_not_downloaded">not downloaded</string>
+    <string name="filters_download_failed">Download failed on %1$s: %2$s. This list blocks nothing until it downloads; tap Update to try again.</string>
     <string name="filters_remove">Remove</string>
     <string name="filters_working">Working…</string>
     <string name="filters_add_url">Add from URL</string>
@@ -28,6 +30,27 @@
     <string name="filters_error_unreadable">Couldn’t read that file.</string>
     <string name="filters_error_large">That list is over 32 MB, which is too large.</string>
     <string name="filters_error_empty">No domains found. AdZero reads hosts files and plain lists with one domain per line.</string>
+    <string name="filters_error_shrank">The new version has less than half the domains of the one in use, so AdZero kept the one in use. If you expected that, tap “Use the smaller list”.</string>
+    <string name="filters_checked_ok">Up to date · checked %1$s</string>
+    <string name="filters_checked_failed">Last check failed on %1$s: %2$s. Using the list from %3$s.</string>
+    <string name="filters_checked_shrank">Last check on %1$s found a version with less than half the domains, so it wasn’t used. Using the list from %2$s.</string>
+    <string name="filters_reason_url">the address isn’t valid</string>
+    <string name="filters_reason_download">couldn’t download it</string>
+    <string name="filters_reason_unreadable">couldn’t read the download</string>
+    <string name="filters_reason_large">it is over 32 MB</string>
+    <string name="filters_reason_empty">no domains found</string>
+    <string name="filters_reason_other">something went wrong</string>
+    <string name="filters_smaller_action">Use the smaller list</string>
+    <string name="filters_smaller_title">Use the smaller list?</string>
+    <string name="filters_smaller_body">AdZero downloads this list again and uses it, even though it has less than half the domains. Fewer domains are blocked. Do this only if you expected the list to shrink.</string>
+    <string name="filters_smaller_confirm">Use it</string>
+    <string name="filters_auto_title">Automatic updates</string>
+    <string name="filters_auto_update">Update automatically</string>
+    <string name="filters_auto_body">Checks your downloaded lists for new versions. When off, AdZero contacts list sites only when you add a list or tap Update.</string>
+    <string name="filters_daily">Every day</string>
+    <string name="filters_weekly">Every week</string>
+    <string name="filters_unmetered">Wi-Fi only</string>
+    <string name="filters_unmetered_body">Waits for Wi-Fi or another unmetered network. Checks also wait while the battery is low, and Android may delay them while the phone is idle.</string>
     <string name="filters_category_label">New lists from a URL or a file count as</string>
     <string name="filters_cat_general">General</string>
     <string name="filters_cat_ads">Ads</string>

@@ -21,7 +21,12 @@ class DefaultsScreenTest {
 
     private val calls = mutableListOf<String>()
 
-    private fun show(settings: Settings = Settings(firewallEnabled = true), unruled: Int = 0, state: ProtectionState = ProtectionState.ON) =
+    private fun show(
+        settings: Settings = Settings(firewallEnabled = true),
+        unruled: Int = 0,
+        state: ProtectionState = ProtectionState.ON,
+        supported: Boolean = true,
+    ) =
         compose.setContent {
             AdZeroTheme {
                 FirewallDefaultsScreen(
@@ -32,6 +37,7 @@ class DefaultsScreenTest {
                     onOpenSettings = { calls += "settings" },
                     onOpenVpnSettings = { calls += "vpn" },
                     onBack = {},
+                    supported = supported,
                 )
             }
         }
@@ -44,6 +50,14 @@ class DefaultsScreenTest {
         assertEquals(emptyList<String>(), calls)
         compose.onNodeWithText("Continue").performClick()
         assertEquals(listOf("firewall=false"), calls)
+    }
+
+    /** M5: a 32-bit-only phone shows the firewall as off and unavailable, even if a restore saved it on. */
+    @Test fun unsupportedPhoneCannotTurnTheFirewallOn() {
+        show(Settings(firewallEnabled = true), state = ProtectionState.OFF, supported = false)
+        compose.onNodeWithText("This phone runs 32-bit apps only", substring = true).assertExists()
+        compose.onNodeWithText("Block apps per network").performClick()
+        assertEquals(emptyList<String>(), calls)
     }
 
     @Test fun modeChangeIsDirectWhenProtectionIsOff() {

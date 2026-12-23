@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import app.adzero.data.Blocklist
 import app.adzero.data.ImportError
 import app.adzero.data.Rule
+import app.adzero.data.Settings
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
@@ -67,6 +68,10 @@ data class ListPreset(val name: String, val url: String, val category: Category,
 /**
  * @param presets downloadable lists; a preset whose URL is already a list is not offered again.
  * @param onAddUrlAs and [onAddFileAs] carry the category picked for the new list.
+ * @param settings the automatic update choices shown (M5); [onAutoUpdate], [onUpdateInterval] (hours) and
+ *   [onUnmeteredOnly] change them. The caller reschedules the job.
+ * @param onAcceptSmaller re-downloads list id and installs it even though it shrank (D4); offered only after a
+ *   [ImportError.SHRANK] check, and only after the user confirms.
  */
 @Composable
 fun FiltersScreen(
@@ -84,8 +89,14 @@ fun FiltersScreen(
     onBack: () -> Unit,
     presets: List<ListPreset> = emptyList(),
     onAddPreset: (ListPreset) -> Unit = {},
+    settings: Settings = Settings(),
+    onAutoUpdate: (Boolean) -> Unit = {},
+    onUpdateInterval: (hours: Long) -> Unit = {},
+    onUnmeteredOnly: (Boolean) -> Unit = {},
+    onAcceptSmaller: (id: Long) -> Unit = {},
 ) {
     var askUrl by rememberSaveable { mutableStateOf(false) }
+    var acceptSmaller by rememberSaveable { mutableStateOf<Long?>(null) }
     var category by rememberSaveable { mutableStateOf(Category.GENERAL) }
     val offered = presets.filter { p -> blocklists.none { it.url == p.url } }
 
@@ -93,7 +104,9 @@ fun FiltersScreen(
         item { ScreenHeader(stringResource(R.string.filters_title), onBack) }
         item { SectionTitle(stringResource(R.string.filters_lists)) }
         items(blocklists, key = { "list-${it.id}" }) { list ->
-            BlocklistRow(list, working, { onToggleList(list.id, it) }, { onUpdateList(list.id) }, { onRemoveList(list.id) })
+            BlocklistRow(list, working, { onToggleList(list.id, it) }, { onUpdateList(list.id) }, { onRemoveList(list.id) }) {
+                acceptSmaller = list.id
+            }
         }
         item {
             CategoryPicker(category) { category = it }
@@ -117,6 +130,7 @@ fun FiltersScreen(
             RuleEditor(onSetRule)
         }
         items(rules, key = { "rule-${it.domain}" }) { rule -> RuleRow(rule) { onDeleteRule(rule.domain) } }
+        item { AutoUpdate(settings, onAutoUpdate, onUpdateInterval, onUnmeteredOnly) }
         if (offered.isNotEmpty()) {
             item {
                 SectionTitle(stringResource(R.string.filters_presets))
@@ -132,7 +146,80 @@ fun FiltersScreen(
     }
 
     if (askUrl) UrlDialog(onAdd = { askUrl = false; onAddUrlAs(it, category) }, onDismiss = { askUrl = false })
+    acceptSmaller?.let { id ->
+        AlertDialog(
+            onDismissRequest = { acceptSmaller = null },
+            title = { Text(stringResource(R.string.filters_smaller_title)) },
+            text = { Text(stringResource(R.string.filters_smaller_body)) },
+            confirmButton = {
+                TextButton({ acceptSmaller = null; onAcceptSmaller(id) }) { Text(stringResource(R.string.filters_smaller_confirm)) }
+            },
+            dismissButton = { TextButton({ acceptSmaller = null }) { Text(stringResource(R.string.filters_cancel)) } },
+        )
+    }
 }
+
+/** D3: off until the user turns it on; weekly by default. */
+@Composable
+private fun AutoUpdate(settings: Settings, onAutoUpdate: (Boolean) -> Unit, onInterval: (Long) -> Unit, onUnmeteredOnly: (Boolean) -> Unit) {
+    SectionTitle(stringResource(R.string.filters_auto_title))
+    ToggleRow(R.string.filters_auto_update, R.string.filters_auto_body, settings.autoUpdate, onAutoUpdate)
+    if (!settings.autoUpdate) return
+    FlowRow(Modifier.padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        listOf(DAILY to R.string.filters_daily, WEEKLY to R.string.filters_weekly).forEach { (hours, label) ->
+            FilterChip(selected = settings.updateIntervalHours == hours, onClick = { onInterval(hours) }, label = { Text(stringResource(label)) })
+        }
+    }
+    ToggleRow(R.string.filters_unmetered, R.string.filters_unmetered_body, settings.updateUnmeteredOnly, onUnmeteredOnly)
+}
+
+private const val DAILY = 24L
+private const val WEEKLY = Settings.DEFAULT_UPDATE_INTERVAL_HOURS
+
+@Composable
+private fun ToggleRow(@StringRes title: Int, @StringRes body: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = Space.l, vertical = Space.s),
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/**
+ * The last check of a URL list, or null if it was never checked. "Up to date" only after a check that succeeded;
+ * after a failure, the date of the copy still in use.
+ */
+@Composable
+private fun checkStatus(list: Blocklist): String? {
+    if (list.url == null || list.checkedAt == 0L) return null
+    val checked = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(list.checkedAt))
+    val inUse = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(list.updatedAt))
+    val error = list.lastError ?: return stringResource(R.string.filters_checked_ok, checked)
+    val reason = ImportError.entries.find { it.name == error }?.reason ?: R.string.filters_reason_other
+    // Never downloaded (a restored URL list whose download failed): there is no older copy in use.
+    if (list.updatedAt == 0L) return stringResource(R.string.filters_download_failed, checked, stringResource(reason))
+    if (error == ImportError.SHRANK.name) return stringResource(R.string.filters_checked_shrank, checked, inUse)
+    return stringResource(R.string.filters_checked_failed, checked, stringResource(reason), inUse)
+}
+
+private val ImportError.reason: Int
+    @StringRes get() = when (this) {
+        ImportError.BAD_URL -> R.string.filters_reason_url
+        ImportError.DOWNLOAD_FAILED -> R.string.filters_reason_download
+        ImportError.UNREADABLE -> R.string.filters_reason_unreadable
+        ImportError.TOO_LARGE -> R.string.filters_reason_large
+        ImportError.NO_DOMAINS -> R.string.filters_reason_empty
+        ImportError.SHRANK -> R.string.filters_reason_other // has its own sentence in checkStatus
+    }
 
 @Composable
 private fun BlocklistRow(
@@ -141,7 +228,9 @@ private fun BlocklistRow(
     onToggle: (Boolean) -> Unit,
     onUpdate: () -> Unit,
     onRemove: () -> Unit,
+    onAcceptSmaller: () -> Unit,
 ) {
+    val status = checkStatus(list)
     Column {
         Row(
             Modifier.fillMaxWidth()
@@ -154,20 +243,34 @@ private fun BlocklistRow(
             Column(Modifier.weight(1f)) {
                 Text(list.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(list.category.label) + " · " + pluralStringResource(
-                        R.plurals.filters_domains,
-                        list.domains,
-                        NumberFormat.getIntegerInstance().format(list.domains),
-                        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(list.updatedAt)),
-                    ),
+                    stringResource(list.category.label) + " · " + if (list.updatedAt == 0L) {
+                        stringResource(R.string.filters_not_downloaded)
+                    } else {
+                        pluralStringResource(
+                            R.plurals.filters_domains,
+                            list.domains,
+                            NumberFormat.getIntegerInstance().format(list.domains),
+                            DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(list.updatedAt)),
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (status != null) {
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (list.lastError == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    )
+                }
             }
             Switch(checked = list.enabled, onCheckedChange = null)
         }
         Row(Modifier.padding(horizontal = Space.m)) {
             if (list.url != null) TextButton(onUpdate, enabled = !working) { Text(stringResource(R.string.filters_update)) }
+            if (list.url != null && list.lastError == ImportError.SHRANK.name) {
+                TextButton(onAcceptSmaller, enabled = !working) { Text(stringResource(R.string.filters_smaller_action)) }
+            }
             TextButton(onRemove, enabled = !working) { Text(stringResource(R.string.filters_remove)) }
         }
     }
@@ -315,4 +418,5 @@ private val ImportError.message: Int
         ImportError.UNREADABLE -> R.string.filters_error_unreadable
         ImportError.TOO_LARGE -> R.string.filters_error_large
         ImportError.NO_DOMAINS -> R.string.filters_error_empty
+        ImportError.SHRANK -> R.string.filters_error_shrank
     }

@@ -118,7 +118,16 @@ class Filter(
 }
 
 object Domains {
-    private val LABEL = Regex("[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?")
+    /**
+     * One DNS label: 1 to 63 of a-z, 0-9, '_' and '-', not starting or ending with '-'. A loop, not a regex: a
+     * java.util.regex.Matcher per label held native ICU memory that stayed resident (spike S-M, about 22-40 MB on
+     * the S20 while compiling lists). DomainsTest checks it against the old regex.
+     */
+    internal fun isLabel(l: String): Boolean {
+        if (l.isEmpty() || l.length > 63 || l[0] == '-' || l[l.length - 1] == '-') return false
+        for (c in l) if (!(c in 'a'..'z' || c in '0'..'9' || c == '_' || c == '-')) return false
+        return true
+    }
 
     /** Canonical form of a domain, or null if [text] is not one. Single labels and IP addresses are rejected. */
     fun normalize(text: String): String? {
@@ -130,7 +139,7 @@ object Domains {
         }
         if (ascii.length > 253) return null
         val labels = ascii.split('.')
-        val valid = labels.size >= 2 && labels.all(LABEL::matches) && !labels.last().all(Char::isDigit)
+        val valid = labels.size >= 2 && labels.all(::isLabel) && !labels.last().all(Char::isDigit)
         return ascii.takeIf { valid }
     }
 

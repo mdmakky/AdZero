@@ -146,6 +146,57 @@ class MigrationTest {
         assertEquals(listOf(listOf("1")), migrated.rows("SELECT COUNT(*) FROM ad_allowance"))
     }
 
+    @Test fun version4RowsSurviveVersion5() {
+        helper.createDatabase(db, 4).apply {
+            insertM2Rows()
+            execSQL("UPDATE blocklist SET category = 'ADS' WHERE id = 2")
+            execSQL("INSERT INTO profile_rule (profileId, domain, allow) VALUES (2, 'work.example', 0)")
+            execSQL("INSERT INTO domain_stat (day, domain, uid, category, blocked, count) VALUES (20000, 'ads.example', 10123, 'ADS', 1, 4)")
+            execSQL(
+                "INSERT INTO ad_session (id, uid, packageName, startedAt, lastAt, families, blocked, allowed, finding, confidence) " +
+                    "VALUES (1, 10123, 'com.example.a', 1000, 2000, 'applovin', 3, 0, 'NOT_LOADED_PROBABLY', 'HIGH')",
+            )
+            execSQL("INSERT INTO ad_session_domain (sessionId, domain, blocked, count, family) VALUES (1, 'ms.applovin.com', 1, 3, 'applovin')")
+            execSQL("INSERT INTO ad_allowance (packageName, until, createdAt) VALUES ('com.example.a', 5000, 1000)")
+            execSQL("INSERT INTO reward_app (packageName, monitor, notify) VALUES ('com.example.a', 1, 0)")
+            close()
+        }
+        val migrated = helper.runMigrationsAndValidate(db, 5, true)
+
+        // Every M4 row is kept; the new list columns start empty, so nothing looks checked or failed.
+        assertEquals(
+            listOf(listOf("1", "GENERAL", null, null, null, "0", null), listOf("2", "ADS", null, null, null, "0", null)),
+            migrated.rows("SELECT id, category, etag, lastModified, sha256, checkedAt, lastError FROM blocklist ORDER BY id"),
+        )
+        assertEquals(listOf(listOf("2", "work.example", "0")), migrated.rows("SELECT profileId, domain, allow FROM profile_rule"))
+        assertEquals(listOf(listOf("20000", "10123", "ADS", "4")), migrated.rows("SELECT day, uid, category, count FROM domain_stat"))
+        assertEquals(listOf(listOf("2")), migrated.rows("SELECT COUNT(*) FROM app_rule"))
+        assertEquals(listOf(listOf("1")), migrated.rows("SELECT COUNT(*) FROM flow_event"))
+        for (t in listOf("ad_session", "ad_session_domain", "ad_allowance", "reward_app")) {
+            assertEquals(t, listOf(listOf("1")), migrated.rows("SELECT COUNT(*) FROM $t"))
+        }
+
+        // The schedule table starts empty, defaults to enabled, and goes with its profile.
+        assertEquals(listOf(listOf("0")), migrated.rows("SELECT COUNT(*) FROM profile_schedule"))
+        migrated.execSQL("PRAGMA foreign_keys = ON")
+        migrated.execSQL("INSERT INTO profile_schedule (id, profileId, days, startMinute, endMinute) VALUES (1, 2, 31, 540, 1020)")
+        assertEquals(listOf(listOf("2", "31", "540", "1020", "1")), migrated.rows("SELECT profileId, days, startMinute, endMinute, enabled FROM profile_schedule"))
+        migrated.execSQL("DELETE FROM firewall_profile WHERE id = 2")
+        assertEquals(listOf(listOf("0")), migrated.rows("SELECT COUNT(*) FROM profile_schedule"))
+    }
+
+    @Test fun version1MigratesToVersion5InOneRun() {
+        helper.createDatabase(db, 1).apply {
+            execSQL("INSERT INTO event (id, time, domain, type, outcome) VALUES (1, 100, 'ads.example', 1, 'BLOCKED')")
+            execSQL("INSERT INTO blocklist (id, name, url, enabled, domains, updatedAt) VALUES (1, 'StevenBlack hosts', 'https://x', 1, 5, 7)")
+            close()
+        }
+        val migrated = helper.runMigrationsAndValidate(db, 5, true)
+        assertEquals(listOf(listOf("ads.example", null)), migrated.rows("SELECT domain, category FROM event"))
+        assertEquals(listOf(listOf("1", "GENERAL", "5", "0")), migrated.rows("SELECT id, category, domains, checkedAt FROM blocklist"))
+        assertEquals(listOf(listOf("1", "Default", "CUSTOM")), migrated.rows("SELECT id, name, template FROM firewall_profile"))
+    }
+
     @Test fun version1MigratesToVersion3InOneRun() {
         helper.createDatabase(db, 1).apply {
             execSQL("INSERT INTO event (id, time, domain, type, outcome) VALUES (1, 100, 'ads.example', 1, 'BLOCKED')")

@@ -1,5 +1,6 @@
 package app.adzero
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,12 +8,16 @@ import app.adzero.data.EventLog
 import app.adzero.data.FilterRepository
 import app.adzero.data.ImportError
 import app.adzero.data.ImportException
+import app.adzero.data.SettingsRepository
+import app.adzero.vpn.ListUpdateJob
 import app.adzero.engine.Category
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -22,6 +27,8 @@ import kotlinx.coroutines.launch
 class FiltersViewModel @Inject constructor(
     private val filters: FilterRepository,
     private val log: EventLog,
+    private val settings: SettingsRepository,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val whileShown = SharingStarted.WhileSubscribed(5_000)
 
@@ -42,6 +49,17 @@ class FiltersViewModel @Inject constructor(
     fun removeList(id: Long) = run { filters.delete(id) }
 
     fun updateList(id: Long) = import { filters.update(id) }
+    fun acceptSmaller(id: Long) = import { filters.update(id, acceptSmaller = true) }
+
+    fun setAutoUpdate(on: Boolean) = schedule { settings.setAutoUpdate(on) }
+    fun setUpdateInterval(hours: Long) = schedule { settings.setUpdateIntervalHours(hours) }
+    fun setUnmeteredOnly(on: Boolean) = schedule { settings.setUpdateUnmeteredOnly(on) }
+
+    /** Saves an update setting, then makes the scheduled job match (M5, D2). */
+    private fun schedule(save: suspend () -> Unit) = run {
+        save()
+        ListUpdateJob.sync(context, settings.settings.first())
+    }
     fun addUrl(url: String, category: Category) = import { filters.addFromUrl(url, category) }
     fun addFile(uri: Uri, category: Category) = import { filters.addFromFile(uri, category) }
     fun addPreset(url: String) = import { FilterRepository.PRESETS.find { it.url == url }?.let { filters.addPreset(it) } }

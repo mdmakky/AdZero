@@ -15,30 +15,32 @@ import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
+import app.adzero.data.AdActivity
+import app.adzero.data.AllowanceRepository
 import app.adzero.data.EventLog
-import app.adzero.data.FirewallProfile
-import app.adzero.data.PrivacyStats
 import app.adzero.data.FilterRepository
+import app.adzero.data.FirewallProfile
 import app.adzero.data.FirewallRepository
 import app.adzero.data.FlowEvent
 import app.adzero.data.FlowLog
 import app.adzero.data.InstalledApps
-import app.adzero.data.SettingsRepository
-import app.adzero.data.AdActivity
-import app.adzero.data.AllowanceRepository
+import app.adzero.data.PrivacyStats
 import app.adzero.data.RewardAppSettings
+import app.adzero.data.SettingsRepository
 import app.adzero.engine.DnsEngine
 import app.adzero.engine.DohUpstream
+import app.adzero.engine.Filter
 import app.adzero.engine.FirewallPolicy
 import app.adzero.engine.TunnelProcessor
 import app.adzero.firewall.FirewallSession
-import android.os.PowerManager
-import java.net.InetAddress
+import app.adzero.firewall.FirewallSupport
 import dagger.hilt.android.AndroidEntryPoint
+import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -48,15 +50,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -78,6 +83,7 @@ class AdZeroVpnService : VpnService() {
     @Inject lateinit var adActivity: AdActivity
     @Inject lateinit var allowances: AllowanceRepository
     @Inject lateinit var rewardApps: RewardAppSettings
+    @Inject lateinit var schedule: ScheduleAlarm
     private val notices by lazy { AdNotices(this) }
     private val noticeGate = NoticeGate(SystemClock::elapsedRealtime)
 
@@ -171,12 +177,26 @@ class AdZeroVpnService : VpnService() {
     }
 
     /** Runs until cancelled or broken. Returns false if Android refuses the tunnel for lack of consent. */
-    private suspend fun runTunnel(): Boolean {
-        val firewallOn = settings.settings.first().firewallEnabled
+    private suspend fun runTunnel(): Boolean = coroutineScope {
+        // One collection of the filter per tunnel: its first value builds the engine, later ones replace it.
+        // Before M5 the engine took `first()` and a second collector compiled every list again (spike S-F).
+        val filterUpdates = filters.filter.conflate().produceIn(this)
+        try {
+            runTunnel(filterUpdates)
+        } finally {
+            filterUpdates.cancel()
+        }
+    }
+
+    private suspend fun runTunnel(filterUpdates: ReceiveChannel<Filter>): Boolean {
+        // A 32-bit-only phone has no native forwarder: DNS-only whatever the setting (a restore can turn it on).
+        val firewallOn = FirewallSupport.available && settings.settings.first().firewallEnabled
         // Lockdown blocks whatever the tunnel does not carry, so M1's DNS-only routes would cut every app
         // off. Under lockdown the full tunnel runs, and with the firewall off it allows every app.
         // The first tunnel after lockdown is turned on is DNS-only and gets rebuilt within moments.
-        val lockdown = lockdownSeen
+        // ponytail: on a 32-bit-only phone lockdown gets the DNS-only tunnel, which cuts other traffic off; the
+        // privacy check tells the user to turn lockdown off. A Kotlin forwarder would be the fix if such phones matter.
+        val lockdown = FirewallSupport.available && lockdownSeen
         // The firewall's rules are loaded before the tunnel opens, so no flow is decided without them.
         val firstPolicy = when {
             firewallOn -> firewall.policy.first()
@@ -187,7 +207,7 @@ class AdZeroVpnService : VpnService() {
         val sockets = ProtectedSocketFactory(this)
         // Everything is loaded before the tunnel opens, so no lookup slips through unfiltered.
         val upstream = AtomicReference(DohUpstream(provider.first(), sockets))
-        val engine = DnsEngine(upstream.get(), filters.filter.first(), SystemClock::elapsedRealtime) {
+        val engine = DnsEngine(upstream.get(), filterUpdates.receive(), SystemClock::elapsedRealtime) {
             protection.count(it)
             events.record(it)
             stats.record(it)
@@ -207,7 +227,14 @@ class AdZeroVpnService : VpnService() {
         try {
             tun.use {
                 coroutineScope {
-                    launch { filters.filter.collect { engine.filter = it } }
+                    // After each compile, once the tunnel is up: off the lookup path and out of tunnel start (C-3).
+                    launch {
+                        FirewallSupport.purgeNativeHeap()
+                        for (f in filterUpdates) {
+                            engine.filter = f
+                            FirewallSupport.purgeNativeHeap()
+                        }
+                    }
                     launch { events.writeQueued() }
                     launch { stats.writeQueued() }
                     launch { adActivity.writeQueued() }
@@ -227,6 +254,8 @@ class AdZeroVpnService : VpnService() {
                             }
                         }
                     }
+                    // M5 schedules: recompute at tunnel start and at every screen-on (spike S-A conditions 2 and 3).
+                    launch { schedule.follow() }
                     launch {
                         firewall.activeProfile.collect { p ->
                             val name = p.name.takeIf { p.id != FirewallProfile.DEFAULT_ID }
@@ -249,12 +278,12 @@ class AdZeroVpnService : VpnService() {
                     // Routes are fixed at establish(), so switching mode means a new tunnel. Compared with the
                     // value this tunnel was built for, so a switch made while it was starting is not missed.
                     launch {
-                        settings.settings.first { it.firewallEnabled != firewallOn }
+                        settings.settings.first { (FirewallSupport.available && it.firewallEnabled) != firewallOn }
                         throw ModeChanged()
                     }
                     // ponytail: polled, as Android gives no callback or start command when lockdown changes
                     // (seen on Android 15). Use a VPN-network callback if the 5 s delay ever matters.
-                    if (!firewallOn) launch {
+                    if (!firewallOn && FirewallSupport.available) launch {
                         while (isLockdownEnabled == lockdown) delay(5_000)
                         lockdownSeen = !lockdown
                         throw ModeChanged()
