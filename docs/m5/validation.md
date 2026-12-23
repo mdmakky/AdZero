@@ -167,3 +167,33 @@ NOT PROVEN, unchanged; see the earlier table.
 | Reboot test passes | Met |
 
 **M5 is not ready to merge.**
+
+## After C-3 (code at fc0b2a6), one focused S20 check
+
+`mallopt(M_PURGE)` now runs after each list compile, once the tunnel is up (DNS-only, firewall off). The S20 check: app opened, then HOME, then samples at 2-minute intervals.
+
+| Sample | PSS |
+|---|---|
+| 1 | 52.3 MB |
+| 2 | 50.5 MB |
+| 3 | 49.9 MB |
+
+- **PSS maximum: 52.3 MB** (was 63.6 MB after C-1).
+  - 60 MB ceiling: **met**.
+  - 53 MB plan: met.
+  - **45 MB target: NOT MET.**
+- **Native Heap PSS:** 19.6 MB, down from 39.5 MB. About 13.9 MB is allocated.
+- **Blocked lookup:** 0.0.0.0, in 75 ms through the probe broadcast.
+- **Normal lookup:** `www.wikipedia.org` resolved, in 46 ms.
+- **Stability:** the tunnel stayed up (tun0, MTU 1500); 0 crashes.
+- **Not repeated after C-3:** DNS latency percentiles and idle CPU. C-3 runs once per compile, outside the lookup path.
+
+**Update job (emulator):** `cmd jobscheduler run -f app.adzero 2` ran the job. It is weekly, persisted, unmetered-only and not on low battery. The check advanced `checkedAt` and left `updatedAt` unchanged, since the list had not changed, with no error.
+
+### Merge condition (owner, 23 December)
+
+| Condition | Status |
+|---|---|
+| S20 maximum PSS under 60 MB | Met: 52.3 MB |
+| Regression tests pass | Met, except the documented pre-existing and flaky failures |
+| Reboot test passes | Met |
