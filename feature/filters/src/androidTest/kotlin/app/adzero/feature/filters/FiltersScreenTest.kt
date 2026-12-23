@@ -47,7 +47,6 @@ class FiltersScreenTest {
         lists: List<Blocklist> = listOf(steven),
         onUrl: (String, Category) -> Unit = { _, _ -> },
         onFile: (Category) -> Unit = {},
-        onPreset: (ListPreset) -> Unit = {},
         settings: Settings = Settings(),
         onAuto: (Boolean) -> Unit = {},
         onInterval: (Long) -> Unit = {},
@@ -56,7 +55,6 @@ class FiltersScreenTest {
     ) = AdZeroTheme {
         FiltersScreen(
             lists, emptyList(), false, null, { _, _ -> }, {}, {}, onUrl, onFile, { _, _ -> }, {}, {},
-            presets = listOf(trackers, malware), onAddPreset = onPreset,
             settings = settings, onAutoUpdate = onAuto, onUpdateInterval = onInterval, onUnmeteredOnly = onUnmetered,
             onAcceptSmaller = onAcceptSmaller,
         )
@@ -67,6 +65,10 @@ class FiltersScreenTest {
     private fun url(error: String?) =
         Blocklist(2, "HaGeZi Light", "https://example.invalid/light", true, 1_000, inUse, Category.ADS, checkedAt = checked, lastError = error)
     private fun day(at: Long) = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(at))
+
+    @Composable
+    private fun Catalog(lists: List<Blocklist> = listOf(steven), onPreset: (ListPreset) -> Unit = {}) =
+        AdZeroTheme { CatalogScreen(lists, listOf(trackers, malware), false, null, onPreset, {}) }
 
     private fun scrollTo(text: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(text, substring = true))
 
@@ -138,11 +140,15 @@ class FiltersScreenTest {
         var url: Pair<String, Category>? = null
         var file: Category? = null
         compose.setContent { Screen(onUrl = { u, c -> url = u to c }, onFile = { file = it }) }
-        compose.onAllNodesWithText("Trackers")[0].performClick()
-        compose.onAllNodesWithText("Trackers")[0].assertIsSelected()
-        compose.onNodeWithText("Import file").performClick()
+        compose.onNodeWithText("Add a list").performClick()
+        compose.onNodeWithText("From a file").performClick()
+        compose.onNode(hasText("Trackers") and hasAnyAncestor(isDialog())).performClick()
+        compose.onNode(hasText("Trackers") and hasAnyAncestor(isDialog())).assertIsSelected()
+        compose.onNodeWithText("Choose file").performClick()
         assertEquals(Category.TRACKERS, file)
-        compose.onNodeWithText("Add from URL").performClick()
+        compose.onNodeWithText("Add a list").performClick()
+        compose.onNodeWithText("From a URL").performClick()
+        compose.onNode(hasText("Trackers") and hasAnyAncestor(isDialog())).assertIsSelected() // the last choice stays
         compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("https://example.com/hosts")
         compose.onNode(hasText("Add") and hasAnyAncestor(isDialog())).performClick()
         assertEquals("https://example.com/hosts" to Category.TRACKERS, url)
@@ -150,7 +156,7 @@ class FiltersScreenTest {
 
     @Test fun presetShowsLicenceAndSourceBeforeAdding() {
         var added: ListPreset? = null
-        compose.setContent { Screen(onPreset = { added = it }) }
+        compose.setContent { Catalog(onPreset = { added = it }) }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi native trackers (Apple)", substring = true))
         compose.onNodeWithText("HaGeZi native trackers (Apple)", substring = true)
             .assertTextContains("Trackers · From hagezi/dns-blocklists · Licence GPL-3.0", substring = true)
@@ -159,14 +165,22 @@ class FiltersScreenTest {
     }
 
     @Test fun addedPresetIsNotOfferedAgain() {
-        compose.setContent { Screen(lists = listOf(steven, Blocklist(2, trackers.name, trackers.url, true, 10, 1_797_552_000_000L, Category.TRACKERS))) }
+        compose.setContent { Catalog(lists = listOf(steven, Blocklist(2, trackers.name, trackers.url, true, 10, 1_797_552_000_000L, Category.TRACKERS))) }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi threat intelligence mini", substring = true))
         compose.onAllNodesWithText("From hagezi", substring = true).fetchSemanticsNodes().size.let { assertEquals(1, it) }
     }
 
+    @Test fun browseListsOpensTheCatalog() {
+        var browsed = 0
+        compose.setContent { AdZeroTheme { FiltersScreen(listOf(steven), emptyList(), false, null, { _, _ -> }, {}, {}, { _, _ -> }, {}, { _, _ -> }, {}, {}, onBrowse = { browsed++ }) } }
+        compose.onNodeWithText("Add a list").performClick()
+        compose.onNodeWithText("Browse lists").performClick()
+        assertEquals(1, browsed)
+    }
+
     /** The download list filters by type; "All" brings every list back. */
     @Test fun presetsFilterByType() {
-        compose.setContent { Screen() }
+        compose.setContent { Catalog() }
         fun chip(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(PRESET_TYPES_TAG)))
         compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(PRESET_TYPES_TAG))
         chip("Malware").performClick()
