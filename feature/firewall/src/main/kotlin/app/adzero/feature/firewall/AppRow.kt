@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.adzero.data.AppGroup
+import app.adzero.design.AdZero
 import app.adzero.design.Space
 import app.adzero.engine.Mask
 
@@ -79,7 +80,7 @@ internal fun AppRow(
                 if (toggle != null) customActions = listOf(CustomAccessibilityAction(toggle.first) { onSetRule(toggle.second); true })
             }
             .heightIn(min = 60.dp)
-            .padding(horizontal = Space.l, vertical = Space.s),
+            .padding(horizontal = Space.m, vertical = Space.s),
         horizontalArrangement = Arrangement.spacedBy(Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -94,7 +95,7 @@ internal fun AppRow(
             Text(
                 stateText(group, unruled),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (group.effective(unruled) != 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (group.effective(unruled) != 0) AdZero.colors.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

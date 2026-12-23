@@ -1,5 +1,17 @@
 package app.adzero.feature.firewall
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.draw.clip
+import app.adzero.design.AdZero
+import app.adzero.design.AzBadge
+import app.adzero.design.AzPillButton
+import app.adzero.design.Radius
+import app.adzero.design.Tone
+import app.adzero.design.azFilterChipColors
+import app.adzero.design.azGroupItem
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -98,13 +109,13 @@ fun FirewallScreen(
                         Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.firewall_defaults))
                     }
                 }
-                Row(Modifier.padding(start = Space.l, end = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.firewall_experimental),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    TextButton({ about = true }) { Text(stringResource(R.string.firewall_about)) }
+                Row(
+                    Modifier.padding(start = Space.l, end = Space.l, bottom = Space.s),
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AzBadge(stringResource(R.string.firewall_experimental), tone = Tone.Warn)
+                    AzPillButton(stringResource(R.string.firewall_about), { about = true })
                 }
                 if (editing != null) {
                     Body(stringResource(R.string.profile_editing, editing.name), Modifier.padding(bottom = Space.s))
@@ -120,7 +131,7 @@ fun FirewallScreen(
                     horizontalArrangement = Arrangement.spacedBy(Space.s),
                 ) {
                     AppFilter.entries.forEach {
-                        FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(stringResource(it.label)) })
+                        FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(stringResource(it.label)) }, colors = azFilterChipColors())
                     }
                 }
                 SortButton(sort) { sort = it }
@@ -130,15 +141,15 @@ fun FirewallScreen(
                     Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
                 rows.isEmpty() -> item { EmptyState(query, filter) { query = "" } }
-                else -> items(rows, key = { it.uid }) { group ->
-                    AppRow(group, unruled, icon, { onOpenApp(group.uid) }, { onSetRule(group.uid, it) }, Modifier.animateItem())
+                else -> itemsIndexed(rows, key = { _, it -> it.uid }) { i, group ->
+                    AppRow(group, unruled, icon, { onOpenApp(group.uid) }, { onSetRule(group.uid, it) }, Modifier.animateItem().azGroupItem(i, rows.size, 72.dp))
                 }
             }
             // Orphans are rules, not apps: only shown in the unfiltered and blocked views.
             if (groups != null && query.isBlank() && filter in setOf(AppFilter.ALL, AppFilter.BLOCKED) && orphans.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.firewall_not_installed)) }
-                items(orphans, key = { "orphan-${it.packageName}" }) { rule ->
-                    OrphanRow(rule) { onRemoveOrphan(rule.packageName) }
+                itemsIndexed(orphans, key = { _, it -> "orphan-${it.packageName}" }) { i, rule ->
+                    OrphanRow(rule, Modifier.azGroupItem(i, orphans.size)) { onRemoveOrphan(rule.packageName) }
                 }
             }
         }
@@ -161,12 +172,21 @@ private fun StatusBanner(firewallEnabled: Boolean, status: ProtectionStatus, onF
         status.state != ProtectionState.ON -> R.string.firewall_not_running
         else -> return
     }
-    Column(Modifier.padding(horizontal = Space.l, vertical = Space.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+    Column(
+        Modifier.padding(horizontal = Space.m, vertical = Space.s)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.l))
+            .background(if (supported) MaterialTheme.colorScheme.surfaceContainerLow else AdZero.colors.warnSoft)
+            .padding(Space.m)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
         Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!firewallEnabled && supported) {
-            TextButton({ if (status.running) confirm = true else onFirewallEnabledChange(true) }) {
-                Text(stringResource(R.string.firewall_turn_on))
-            }
+            AzPillButton(
+                stringResource(R.string.firewall_turn_on),
+                { if (status.running) confirm = true else onFirewallEnabledChange(true) },
+                Modifier.padding(top = Space.s),
+            )
         }
     }
     if (confirm) ModeChangeDialog(onConfirm = { confirm = false; onFirewallEnabledChange(true) }, onDismiss = { confirm = false })
@@ -196,13 +216,15 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         placeholder = { Text(stringResource(R.string.firewall_search)) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
         singleLine = true,
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(Radius.l),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             unfocusedBorderColor = Color.Transparent,
+            focusedBorderColor = AdZero.colors.accentText,
+            cursorColor = AdZero.colors.accentText,
         ),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.s),
     )
 }
 
@@ -210,7 +232,9 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 private fun SortButton(sort: AppSort, onSort: (AppSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(Modifier.padding(horizontal = Space.m)) {
-        TextButton({ open = true }) { Text(stringResource(R.string.firewall_sort, stringResource(sort.label))) }
+        TextButton({ open = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+            Text(stringResource(R.string.firewall_sort, stringResource(sort.label)))
+        }
         DropdownMenu(open, { open = false }) {
             AppSort.entries.forEach {
                 DropdownMenuItem(text = { Text(stringResource(it.label)) }, onClick = { open = false; onSort(it) })
@@ -234,9 +258,9 @@ private fun EmptyState(query: String, filter: AppFilter, onClear: () -> Unit) {
 }
 
 @Composable
-private fun OrphanRow(rule: AppRule, onRemove: () -> Unit) {
+private fun OrphanRow(rule: AppRule, modifier: Modifier, onRemove: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = Space.l, end = Space.s),
+        modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = Space.m, end = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -248,7 +272,7 @@ private fun OrphanRow(rule: AppRule, onRemove: () -> Unit) {
             )
         }
         IconButton(onRemove) {
-            Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.firewall_remove_rule, rule.packageName))
+            Icon(painterResource(DesignR.drawable.ic_trash), stringResource(R.string.firewall_remove_rule, rule.packageName), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
