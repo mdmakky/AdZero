@@ -185,4 +185,5 @@
     <string name="automation_no_network">No network</string>
     <string name="automation_order">When several conditions hold, the first in this list wins: screen off, then the network type, then metered. Automation comes before schedules.</string>
     <string name="automation_limits">Rules work only while protection is on: Android tells AdZero about the screen and network only while its VPN runs. Metered is what Android reports; some hotspots count as metered. A change waits about a second, so a brief switch does not flip profiles.</string>
+    <string name="automation_lede">Switch profiles by screen or network.</string>
 </resources>

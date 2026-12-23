@@ -1,5 +1,6 @@
 package app.adzero.feature.firewall
 
+import app.adzero.design.TIPS_TAG
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,9 +67,10 @@ class ScheduleScreenTest {
         schedules = emptyList()
         show()
         compose.onNodeWithTag(ScheduleTags.EMPTY).assertIsDisplayed()
-        compose.onNodeWithText("Switches within a few minutes of the set time, later if the phone is idle.").assertIsDisplayed()
         compose.onNode(isHeading() and hasText("Schedules")).assertIsDisplayed()
         compose.onNodeWithTag(ScheduleTags.ADD).assertIsDisplayed()
+        compose.onNodeWithTag(TIPS_TAG).performClick() // the how-it-works copy is behind the tips bulb
+        compose.onNodeWithText("Switches within a few minutes of the set time, later if the phone is idle.").assertIsDisplayed()
     }
 
     @Test fun rowReadsAsOneSwitchAndTogglesEnabled() {

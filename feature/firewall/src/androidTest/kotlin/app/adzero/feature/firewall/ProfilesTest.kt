@@ -1,5 +1,6 @@
 package app.adzero.feature.firewall
 
+import app.adzero.design.TIPS_TAG
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -93,7 +94,8 @@ class ProfilesTest {
         compose.onNodeWithTag(ProfileTags.row(2)).assertIsSelected()
         compose.onNodeWithText("Work is on. Newly blocked apps lose their connections now. Cached lookups can take up to a minute.")
             .assertIsDisplayed()
-        compose.onNodeWithText("Firewall on or off, lists, DNS provider and logging apply to every profile.").performScrollTo()
+        compose.onNodeWithTag(TIPS_TAG).performClick()
+        compose.onNodeWithText("Firewall on or off, lists, DNS provider and logging apply to every profile.").assertIsDisplayed()
     }
 
     @Test fun editOpensTheEditor() {

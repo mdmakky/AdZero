@@ -1,5 +1,7 @@
 package app.adzero.feature.firewall
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +57,7 @@ import app.adzero.design.AzLeadIcon
 import app.adzero.design.AzPillButton
 import app.adzero.design.AzRow
 import app.adzero.design.Radius
+import app.adzero.design.AzTips
 import app.adzero.design.ScreenHeader
 import app.adzero.design.azGroupItem
 import app.adzero.design.Space
@@ -96,7 +99,11 @@ fun ProfilesScreen(
     var creating by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         LazyColumn(Modifier.fillMaxSize().selectableGroup()) {
-            item { ScreenHeader(stringResource(R.string.profiles_title), onBack) }
+            item {
+                ScreenHeader(stringResource(R.string.profiles_title), onBack) {
+                    AzTips(listOf(stringResource(R.string.profiles_holds), stringResource(R.string.profiles_global)))
+                }
+            }
             if (profiles == null) {
                 item {
                     AzLoading()
@@ -122,8 +129,7 @@ fun ProfilesScreen(
                             }
                         }
                     }
-                    Body(stringResource(R.string.profiles_holds), Modifier.padding(top = Space.m))
-                    Body(stringResource(R.string.profiles_global), Modifier.padding(top = Space.s, bottom = Space.l))
+                    Spacer(Modifier.height(Space.l))
                 }
             }
         }

@@ -1,1 +1,5 @@
-<resources><string name="back">Back</string></resources>
+<resources>
+    <string name="back">Back</string>
+    <string name="tips">Tips</string>
+    <string name="tips_ok">Got it</string>
+</resources>

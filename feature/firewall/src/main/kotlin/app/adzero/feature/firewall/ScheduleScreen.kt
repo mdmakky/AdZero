@@ -1,5 +1,6 @@
 package app.adzero.feature.firewall
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,7 @@ import app.adzero.design.AzPickCard
 import app.adzero.design.AzRow
 import app.adzero.design.AzPillButton
 import app.adzero.design.AzSwitch
+import app.adzero.design.AzTips
 import app.adzero.design.ScreenHeader
 import app.adzero.design.azFilterChipColors
 import app.adzero.design.azGroupItem
@@ -113,8 +115,9 @@ fun SchedulesScreen(
     val name = { id: Long -> profiles.find { it.id == id }?.name.orEmpty() }
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
-            ScreenHeader(stringResource(R.string.schedules_title), onBack)
-            Body(stringResource(R.string.schedules_lateness), Modifier.padding(bottom = Space.s))
+            ScreenHeader(stringResource(R.string.schedules_title), onBack) {
+                AzTips(listOf(stringResource(R.string.schedules_lateness), stringResource(R.string.schedules_rules)))
+            }
         }
         when {
             schedules == null -> item {
@@ -127,7 +130,7 @@ fun SchedulesScreen(
         }
         if (schedules != null) item {
             AzPillButton(stringResource(R.string.schedule_add), { editing = 0 }, Modifier.padding(start = Space.l, top = Space.sm).testTag(ScheduleTags.ADD))
-            Body(stringResource(R.string.schedules_rules), Modifier.padding(top = Space.m, bottom = Space.l))
+            Spacer(Modifier.height(Space.l))
         }
     }
     val id = editing
