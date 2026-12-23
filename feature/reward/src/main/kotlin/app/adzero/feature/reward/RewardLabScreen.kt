@@ -1,5 +1,6 @@
 package app.adzero.feature.reward
 
+import app.adzero.engine.Mask
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +42,6 @@ import app.adzero.engine.Outcome
  *
  * @param apps package names the picker offers.
  * @param selected the picked package, or null for "Any app".
- * @param profile the active profile's name, read-only here.
  * @param rows null while computing.
  * @param now wall clock for allowance countdowns.
  */
@@ -49,14 +49,14 @@ import app.adzero.engine.Outcome
 fun RewardLabScreen(
     apps: List<String>,
     selected: String?,
-    profile: String,
     rows: List<LabRow>?,
     now: Long,
     appName: (packageName: String) -> String?,
     familyName: (id: String) -> String,
     onSelectApp: (packageName: String?) -> Unit,
-    onSwitchProfile: () -> Unit,
     onBack: () -> Unit,
+    /** The firewall's block bits ([Mask]) for the picked app; 0 when it does not block it. */
+    firewallBlocks: Int = 0,
 ) {
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(bottom = Space.l)) {
         item {
@@ -64,10 +64,10 @@ fun RewardLabScreen(
                 AzTips(listOf(stringResource(R.string.reward_lab_how), stringResource(R.string.reward_lab_limits)))
             }
             Body(stringResource(R.string.reward_lab_lede))
-            Inputs(apps, selected, profile, appName, onSelectApp, onSwitchProfile)
+            AppPicker(apps, selected, appName, onSelectApp)
         }
         if (rows != null) {
-            item { Summary(rows, now) }
+            item { Summary(rows, now, appPicked = selected != null, firewallBlocks) }
             // One group per ad network, so "is AdMob blocked?" is answered at a glance.
             rows.groupBy { it.family }.forEach { (family, hosts) ->
                 item(key = "family-$family") { AzGroupLabel(familyName(family)) }
@@ -88,7 +88,7 @@ private fun state(r: LabRow, now: Long): State = when {
 
 /** "12 of 15 blocked" and what that means for ads in the picked app. */
 @Composable
-private fun Summary(rows: List<LabRow>, now: Long) {
+private fun Summary(rows: List<LabRow>, now: Long, appPicked: Boolean, firewallBlocks: Int) {
     val blocked = rows.count { state(it, now) == State.BLOCKED }
     val allowed = rows.count { state(it, now) == State.ALLOWED }
     AzGroup(Modifier.padding(top = Space.m)) {
@@ -106,6 +106,26 @@ private fun Summary(rows: List<LabRow>, now: Long) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // Lists and rules are the same for every app; what makes one app differ is its ad allowance and
+                // whether the firewall cuts its internet, which stops every ad whatever the lists say.
+                val wifi = firewallBlocks and Mask.WIFI != 0
+                val mobile = firewallBlocks and Mask.MOBILE != 0
+                val note = when {
+                    !appPicked -> null
+                    wifi && mobile -> R.string.reward_lab_firewall_all
+                    wifi -> R.string.reward_lab_firewall_wifi
+                    mobile -> R.string.reward_lab_firewall_mobile
+                    rows.none { it.allowedUntil != null && it.allowedUntil > now } -> R.string.reward_lab_same_as_any
+                    else -> null
+                }
+                if (note != null) {
+                    Text(
+                        stringResource(note),
+                        Modifier.padding(top = Space.xs),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -137,16 +157,12 @@ private fun HostRow(r: LabRow, now: Long, modifier: Modifier) {
     )
 }
 
-/** Which app and which profile the answers are for: two rows, each opening its choice. */
+/**
+ * Which app the answers are for. The active profile is not offered here: switching it would change the whole phone,
+ * and its domain rules already show in the verdicts.
+ */
 @Composable
-private fun Inputs(
-    apps: List<String>,
-    selected: String?,
-    profile: String,
-    appName: (String) -> String?,
-    onSelect: (String?) -> Unit,
-    onSwitchProfile: () -> Unit,
-) {
+private fun AppPicker(apps: List<String>, selected: String?, appName: (String) -> String?, onSelect: (String?) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val any = stringResource(R.string.reward_lab_any_app)
     AzGroup(Modifier.padding(top = Space.sm)) {
@@ -165,14 +181,6 @@ private fun Inputs(
                     }
                 }
             }
-        }
-        row {
-            AzRow(
-                stringResource(R.string.reward_lab_profile),
-                value = profile,
-                chevron = true,
-                onClick = onSwitchProfile,
-            )
         }
     }
 }

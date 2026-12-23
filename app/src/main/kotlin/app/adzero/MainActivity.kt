@@ -228,7 +228,7 @@ class MainActivity : ComponentActivity() {
             composable(PRIVACY_CHECKS) { Checks(onOpen = ::open, onBack = pop) }
             composable(REWARD) { Reward(settings, onOpen = ::open, onBack = pop) }
             composable(REWARD_HOW) { RewardHowScreen(onBack = pop) }
-            composable(REWARD_LAB) { RewardLab(settings, onOpen = ::open, onBack = pop) }
+            composable(REWARD_LAB) { RewardLab(settings, onBack = pop) }
             composable(REWARD_APP, listOf(uid)) { RewardApp(it.arguments!!.getInt("uid"), settings, onOpen = ::open, onBack = pop) }
             composable(REWARD_SESSION, listOf(navArgument("id") { type = NavType.LongType })) {
                 RewardSession(it.arguments!!.getLong("id"), onBack = pop)
@@ -733,24 +733,23 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun RewardLab(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+    private fun RewardLab(settings: Settings, onBack: () -> Unit) {
         val model: RewardViewModel = hiltViewModel()
         val packages by model.packages.collectAsStateWithLifecycle()
         val apps by model.labApps.collectAsStateWithLifecycle()
         val selected by model.labApp.collectAsStateWithLifecycle()
-        val profile by model.profileName.collectAsStateWithLifecycle()
         val now by model.now.collectAsStateWithLifecycle()
         val rows by remember(settings.firewallEnabled) { model.labRows(settings.firewallEnabled) }.collectAsStateWithLifecycle(null)
+        val firewallBlocks by remember(settings.firewallEnabled) { model.labFirewall(settings.firewallEnabled) }.collectAsStateWithLifecycle(0)
         RewardLabScreen(
             apps = apps,
             selected = selected,
-            profile = profile,
             rows = rows,
             now = now,
             appName = { p -> packages.firstOrNull { it.packageName == p }?.label },
             familyName = model::familyName,
             onSelectApp = { model.labApp.value = it },
-            onSwitchProfile = { onOpen(PROFILES) },
+            firewallBlocks = firewallBlocks,
             onBack = onBack,
         )
     }

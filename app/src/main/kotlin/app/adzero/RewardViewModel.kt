@@ -1,12 +1,13 @@
 package app.adzero
 
+import kotlinx.coroutines.flow.flowOf
+import app.adzero.data.FirewallRepository
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.adzero.data.AdAllowance
 import app.adzero.data.AllowanceRepository
 import app.adzero.data.FilterRepository
-import app.adzero.data.FirewallRepository
 import app.adzero.data.InstalledApps
 import app.adzero.data.RewardApp
 import app.adzero.data.RewardAppSettings
@@ -41,7 +42,7 @@ class RewardViewModel @Inject constructor(
     private val catalog: AdCatalog,
     dao: RewardDao,
     filters: FilterRepository,
-    firewall: FirewallRepository,
+    private val firewall: FirewallRepository,
     apps: InstalledApps,
 ) : AndroidViewModel(application) {
     private val whileShown = SharingStarted.WhileSubscribed(5_000)
@@ -72,7 +73,6 @@ class RewardViewModel @Inject constructor(
         rules.filter { r -> !r.allow && hosts.any { it == r.domain || it.endsWith(".${r.domain}") || r.domain.endsWith(".$it") } }.map { it.domain }
     }.stateIn(viewModelScope, whileShown, emptyList())
 
-    val profileName = firewall.activeProfile.map { it.name }.stateIn(viewModelScope, whileShown, "")
 
     fun familyName(id: String): String = catalog.families.firstOrNull { it.id == id }?.name ?: id
 
@@ -118,6 +118,13 @@ class RewardViewModel @Inject constructor(
             }
         }
     }
+
+    /** The firewall's block bits ([Mask]) for the picked app in the active profile; 0 with the firewall off or no app picked. */
+    fun labFirewall(firewallOn: Boolean): Flow<Int> =
+        if (!firewallOn) flowOf(0)
+        else combine(firewall.groups, firewall.activeProfile, labApp) { groups, profile, app ->
+            app?.let { p -> groups.find { g -> g.packages.any { it.packageName == p } } }?.let { it.mask ?: profile.blockUnruled } ?: 0
+        }
 
     fun settingsOf(choices: Map<String, RewardApp>, packageName: String) = choices[packageName] ?: RewardApp(packageName)
 
