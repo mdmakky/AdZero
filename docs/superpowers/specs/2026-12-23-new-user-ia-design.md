@@ -1,6 +1,6 @@
 # New-user information architecture
 
-Date: 2026-12-23. Status: approved in chat; awaiting spec review.
+Date: 2026-12-23. Status: implemented on `design/new-user-ia`. Unmet checks read "Needs attention" rather than "Not set", because some checks are runtime results, not settings.
 
 ## Problem
 
