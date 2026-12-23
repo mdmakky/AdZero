@@ -1,12 +1,17 @@
-AdZero blocks ads, trackers and malicious domains on your phone, without root, an account or a server of its own. It runs as a local VPN on the device: lookups are checked against your blocklists and rules, and allowed lookups go to an encrypted DNS provider (DNS over HTTPS).
+AdZero blocks ads, trackers and malicious domains on your phone, without root, an account or a server of its own. It runs as a local VPN on the device: lookups are checked against your blocklists and rules, and allowed lookups go to an encrypted DNS provider (DNS over HTTPS or DNS over TLS).
 
 <b>What it does</b>
 <ul>
-<li>DNS blocking with hosts-format blocklists. The StevenBlack list is included; more lists can be added by URL.</li>
+<li>DNS blocking with hosts, domain and basic adblock-format lists. The StevenBlack list is included; vetted community lists (with their licence and size) and your own URLs can be added. Duplicate lists are refused, and the overlap between lists can be checked.</li>
 <li>Blocklist categories (ads, trackers, malware, general) that can be switched independently.</li>
 <li>Your own allow and block rules for domains.</li>
 <li>A per-app firewall: block an app's internet access on Wi-Fi, mobile data or both.</li>
-<li>Profiles with their own rules, switched from the app or a Quick Settings tile.</li>
+<li>Profiles with their own rules, switched from the app, a Quick Settings tile, a schedule, or automatically when the screen turns off, on Wi-Fi or mobile data, or on a metered network.</li>
+<li>Encrypted DNS: Cloudflare, Quad9 or your own resolver, by DNS over HTTPS or DNS over TLS, with an optional encrypted fallback. Lookups are never sent unencrypted.</li>
+<li>Threat lists for malware and phishing. A blocked name shows which lists contain it; a listing is not proof.</li>
+<li>Data usage per app and live connections (needs Usage access, which you grant), network diagnostics and a shareable report.</li>
+<li>Quick Settings tiles for protection and the firewall, and a protection health overview that names every gap.</li>
+<li>Backups of your settings and rules, optionally encrypted with a password (AES-256-GCM). They stay where you save them.</li>
 <li>An activity log of domain, app, verdict and time, kept on the phone only and bounded in size.</li>
 <li>Privacy diagnostics: each check reports a measured result, or says it could not check.</li>
 <li>Ads and rewards: when an app's ad fails to load, AdZero shows which ad network it blocked, and lets you allow ads for that app for a few minutes.</li>
@@ -16,7 +21,7 @@ AdZero blocks ads, trackers and malicious domains on your phone, without root, a
 DNS blocking cannot remove every ad. Ads served from the same host as the content (for example YouTube or many social feeds) cannot be separated. Apps with their own encrypted DNS or hard-coded addresses can bypass the filter. Android runs one VPN at a time. AdZero does not detect every rewarded ad and cannot guarantee that an app grants a reward; it never skips ads or fakes rewards.
 
 <b>Network use</b>
-Allowed lookups are sent to the encrypted DNS provider you choose (Cloudflare or Quad9). Blocklists are downloaded from the URLs you enable. AdZero has no analytics, no advertising SDK and no account. Packet contents and browsing content are never stored.
+Allowed lookups are sent to the encrypted DNS resolver you choose (Cloudflare, Quad9 or one you enter). Blocklists are downloaded from the URLs you enable. AdZero has no analytics, no advertising SDK and no account. Packet contents and browsing content are never stored.
 
 <b>Requirements</b>
 Android 10 or newer. The app firewall needs a 64-bit phone (arm64-v8a) or an x86_64 emulator; on 32-bit ARM phones AdZero blocks ads and trackers through DNS only.

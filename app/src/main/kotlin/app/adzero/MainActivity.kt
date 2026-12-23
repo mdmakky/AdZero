@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.VpnService
 import android.os.Build
+import androidx.annotation.RequiresApi
 import android.os.Bundle
 import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
@@ -397,6 +398,8 @@ class MainActivity : ComponentActivity() {
         val rules by model.rules.collectAsStateWithLifecycle()
         val working by model.working.collectAsStateWithLifecycle()
         val error by model.error.collectAsStateWithLifecycle()
+        val ruleNotes by model.ruleNotes.collectAsStateWithLifecycle()
+        val overlap by model.overlap.collectAsStateWithLifecycle()
         var category by rememberSaveable { mutableStateOf(Category.GENERAL) }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
             it?.let { uri -> model.addFile(uri, category) }
@@ -425,6 +428,9 @@ class MainActivity : ComponentActivity() {
             onUpdateInterval = model::setUpdateInterval,
             onUnmeteredOnly = model::setUnmeteredOnly,
             onAcceptSmaller = model::acceptSmaller,
+            ruleNotes = ruleNotes,
+            overlap = overlap,
+            onCheckOverlap = model::checkOverlap,
         )
     }
 
@@ -755,9 +761,7 @@ class MainActivity : ComponentActivity() {
     private fun Settings(settings: Settings, viewModel: AppViewModel, onOpen: (String) -> Unit, onBack: () -> Unit) {
         val backup: BackupViewModel = hiltViewModel()
         val prompt by backup.prompt.collectAsStateWithLifecycle()
-        val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-            uri?.let(backup::export)
-        }
+        val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json"), backup::export)
         val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(backup::read) }
         SettingsScreen(
             settings = settings,
@@ -767,12 +771,35 @@ class MainActivity : ComponentActivity() {
             versionName = BuildConfig.VERSION_NAME,
             onBack = onBack,
             backupPrompt = prompt,
-            onExport = { export.launch("adzero-backup-${java.time.LocalDate.now()}.json") },
+            onExport = { password ->
+                backup.prepareExport(password)
+                val kind = if (password != null) "-encrypted" else ""
+                export.launch("adzero-backup-${java.time.LocalDate.now()}$kind.json")
+            },
+            onUnlock = backup::unlock,
             onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
             onConfirmRestore = backup::restore,
             onDismissBackup = backup::dismiss,
             onOpenEncryptedDns = { onOpen(ENCRYPTED_DNS) },
+            onAddTile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ::requestTile else null,
         )
+    }
+
+    /** M8: the system "add tile" dialog (API 33). Says so when the tile is already there; the dialog covers the rest. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun requestTile(firewall: Boolean) {
+        val (service, label) = if (firewall) FirewallTileService::class.java to R.string.firewall_tile
+        else ProtectionTileService::class.java to R.string.protection_tile
+        getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
+            android.content.ComponentName(this, service),
+            getString(label),
+            android.graphics.drawable.Icon.createWithResource(this, app.adzero.vpn.R.drawable.ic_protection),
+            mainExecutor,
+        ) { result ->
+            if (result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) {
+                android.widget.Toast.makeText(this, R.string.tile_already_added, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     @Composable
@@ -870,6 +897,6 @@ class MainActivity : ComponentActivity() {
         const val REWARD_SESSION = "reward/session/{id}"
         private val SESSION_ROUTE = Regex("reward/session/[0-9]{1,18}")
 
-        val PRESETS = FilterRepository.PRESETS.map { ListPreset(it.name, it.url, it.category, it.source, it.licence) }
+        val PRESETS = FilterRepository.PRESETS.map { ListPreset(it.name, it.url, it.category, it.source, it.licence, it.size) }
     }
 }

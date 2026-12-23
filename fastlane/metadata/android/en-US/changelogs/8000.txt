@@ -1,0 +1,1 @@
+Encrypted DNS over TLS or HTTPS with a fallback; profile automation by screen and network; threat lists; Quick Settings tiles; a protection health overview; network diagnostics and data usage; password-protected backups; more filter sources with duplicate and overlap checks.

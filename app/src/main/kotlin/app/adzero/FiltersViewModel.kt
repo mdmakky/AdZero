@@ -37,6 +37,21 @@ class FiltersViewModel @Inject constructor(
     val working = MutableStateFlow(false)
     val error = MutableStateFlow<ImportError?>(null)
 
+    /** M8: notes on the user's rules. Collecting compiles the enabled lists, shared with the service. */
+    val ruleNotes = filters.ruleNotes.stateIn(viewModelScope, whileShown, emptyMap())
+
+    /** M8: null until the user asks; cleared when the lists change, since the numbers would be stale. */
+    val overlap = MutableStateFlow<Map<Long, Int>?>(null)
+
+    fun checkOverlap() = run {
+        working.value = true
+        try {
+            overlap.value = filters.overlap()
+        } finally {
+            working.value = false
+        }
+    }
+
     val blockedOnly = MutableStateFlow(false)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -45,8 +60,8 @@ class FiltersViewModel @Inject constructor(
     fun clearLog() = run { log.clear() }
     fun setRule(domain: String, allow: Boolean) = run { filters.setRule(domain, allow) }
     fun deleteRule(domain: String) = run { filters.deleteRule(domain) }
-    fun setListEnabled(id: Long, enabled: Boolean) = run { filters.setEnabled(id, enabled) }
-    fun removeList(id: Long) = run { filters.delete(id) }
+    fun setListEnabled(id: Long, enabled: Boolean) = run { overlap.value = null; filters.setEnabled(id, enabled) }
+    fun removeList(id: Long) = run { overlap.value = null; filters.delete(id) }
 
     fun updateList(id: Long) = import { filters.update(id) }
     fun acceptSmaller(id: Long) = import { filters.update(id, acceptSmaller = true) }
@@ -71,6 +86,7 @@ class FiltersViewModel @Inject constructor(
     private fun import(block: suspend () -> Unit) = run {
         working.value = true
         error.value = null
+        overlap.value = null
         try {
             block()
         } catch (e: ImportException) {

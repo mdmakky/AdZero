@@ -44,6 +44,7 @@ class NativeEngineTest {
             }
             override fun onDns(packet: ByteArray) { dnsPackets.add(packet) }
             override fun onFlowClosed(id: Long, bytesIn: Long, bytesOut: Long) { closed.add(id) }
+            override fun onFlowBytes(triples: LongArray) = Unit
         })
         runner = thread(name = "engine") { engine.run() }
     }

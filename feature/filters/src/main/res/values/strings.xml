@@ -77,4 +77,14 @@
     <string name="threats_error">Last update failed: %1$s. The previous version is still used.</string>
     <string name="threats_stale">Not updated for over %1$d days</string>
     <string name="threats_update">Update now</string>
+    <string name="filters_coverage">Lists block whole names, for every app. They cannot remove an ad that comes from the same name as the content, and an app with its own encrypted DNS skips them. Every list can block something you want (a false positive): if a site or app breaks, allow its name with a rule below. Bigger lists block more, break more and use more memory.</string>
+    <string name="filters_overlap_check">Check overlap between lists</string>
+    <string name="filters_overlap">%1$s names (%2$d%%) are also in your other lists</string>
+    <string name="filters_overlap_none">No names shared with your other lists</string>
+    <string name="filters_rules_separate">Your rules are kept apart from the lists: updates, restores of lists and removing a list never change them. A rule beats every list.</string>
+    <string name="filters_note_listed">Your lists already block this. The rule still applies if you remove them.</string>
+    <string name="filters_note_threat">A malware or phishing list blocks this name. Your rule allows it anyway. A listing is not proof, but check that you trust it.</string>
+    <string name="filters_note_parent">Overrides your rule for a parent name. The more specific rule wins.</string>
+    <string name="filters_preset_size">%1$s names</string>
+    <string name="filters_error_duplicate">That list is already added (same address or same content). Nothing changed.</string>
 </resources>

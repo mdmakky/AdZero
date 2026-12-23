@@ -59,7 +59,7 @@ class ProtectionTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         compose.waitUntil(5_000) { shown("Continue") || shown("Turn on") }
         if (shown("Continue")) {
-            repeat(2) { tap("Continue") }
+            repeat(3) { tap("Continue") }
             tap("Get started")
         }
         tap("Turn on")

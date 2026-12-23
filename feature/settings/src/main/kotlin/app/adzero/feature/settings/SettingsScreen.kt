@@ -47,11 +47,14 @@ fun SettingsScreen(
     onBack: () -> Unit,
     // M5 (LB): defaults keep the app building until the routes wire them (I5).
     backupPrompt: BackupPrompt? = null,
-    onExport: () -> Unit = {},
+    onExport: (CharArray?) -> Unit = {},
     onRestore: () -> Unit = {},
     onConfirmRestore: (Backup) -> Unit = {},
     onDismissBackup: () -> Unit = {},
     onOpenEncryptedDns: () -> Unit = {},
+    onUnlock: (ByteArray, CharArray) -> Unit = { _, _ -> },
+    /** M8: asks Android to add a tile (Android 13 and later; firewall = true for the firewall tile). Null: explain instead. */
+    onAddTile: ((firewall: Boolean) -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
         ScreenHeader(stringResource(R.string.settings_title), onBack)
@@ -95,9 +98,16 @@ fun SettingsScreen(
         SectionTitle(stringResource(R.string.settings_appearance))
         Choices(ThemeMode.entries, settings.themeMode, { stringResource(it.label) }, onThemeModeChange)
 
+        SectionTitle(stringResource(R.string.settings_tiles))
+        Body(stringResource(if (onAddTile != null) R.string.settings_tiles_body else R.string.settings_tiles_manual))
+        if (onAddTile != null) {
+            Link(stringResource(R.string.settings_tiles_protection)) { onAddTile(false) }
+            Link(stringResource(R.string.settings_tiles_firewall)) { onAddTile(true) }
+        }
+
         SectionTitle(stringResource(R.string.settings_backup))
         Body(stringResource(R.string.settings_backup_body))
-        BackupSection(backupPrompt, onExport, onRestore, onConfirmRestore, onDismissBackup)
+        BackupSection(backupPrompt, onExport, onRestore, onConfirmRestore, onDismissBackup, onUnlock)
 
         SectionTitle(stringResource(R.string.settings_about))
         Body(stringResource(R.string.settings_version, versionName))
@@ -131,6 +141,17 @@ private val ThemeMode.label: Int
         ThemeMode.LIGHT -> R.string.settings_theme_light
         ThemeMode.DARK -> R.string.settings_theme_dark
     }
+
+@Composable
+private fun Link(text: String, onClick: () -> Unit) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp)
+            .padding(horizontal = Space.l, vertical = Space.m),
+    )
+}
 
 @Composable
 private fun Body(text: String) {

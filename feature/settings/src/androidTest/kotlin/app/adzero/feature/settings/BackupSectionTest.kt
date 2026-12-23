@@ -6,7 +6,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import app.adzero.data.Backup
 import app.adzero.data.BackupList
 import app.adzero.data.BackupSettings
@@ -33,28 +37,70 @@ class BackupSectionTest {
         appRules = emptyList(), profileRules = emptyList(), rewardApps = emptyList(), schedules = emptyList(),
     )
 
-    private fun screen(prompt: BackupPrompt?, onExport: () -> Unit = {}, onConfirm: (Backup) -> Unit = {}) {
+    private fun screen(
+        prompt: BackupPrompt?,
+        onExport: (CharArray?) -> Unit = {},
+        onConfirm: (Backup) -> Unit = {},
+        onUnlock: (ByteArray, CharArray) -> Unit = { _, _ -> },
+    ) {
         var shown by mutableStateOf(prompt)
         compose.setContent {
             AdZeroTheme(false) {
                 SettingsScreen(
                     Settings(), {}, {}, {}, "0.5.0", {},
-                    backupPrompt = shown, onExport = onExport, onConfirmRestore = onConfirm, onDismissBackup = { shown = null },
+                    backupPrompt = shown, onExport = onExport, onConfirmRestore = onConfirm, onDismissBackup = { shown = null }, onUnlock = onUnlock,
                 )
             }
         }
     }
 
-    /** D10: the warning comes first; export starts only after it is accepted. */
-    @Test fun exportShowsTheWarningFirst() {
-        var exports = 0
-        screen(null, onExport = { exports++ })
+    /** D10 and M8: export asks first; without a password the warning is shown before anything is written. */
+    @Test fun exportWithoutPasswordShowsTheWarningFirst() {
+        val exports = mutableListOf<CharArray?>()
+        screen(null, onExport = { exports += it })
         compose.onNodeWithText("Export settings").performScrollTo().performClick()
-        compose.onNodeWithText("The file is not encrypted").assertExists()
-        assertEquals(0, exports)
+        compose.onNodeWithText("Protect the backup?").assertExists()
+        compose.onNodeWithText("Without a password").performClick()
+        compose.onNodeWithText("Anyone who can open the file", substring = true).assertExists()
+        assertEquals(0, exports.size)
         compose.onNodeWithText("Choose where to save").performClick()
-        assertEquals(1, exports)
-        compose.onNodeWithText("The file is not encrypted").assertDoesNotExist()
+        assertEquals(listOf<CharArray?>(null), exports)
+        compose.onNodeWithText("Protect the backup?").assertDoesNotExist()
+    }
+
+    /** M8: a password is the default; it must be long enough and typed twice the same. */
+    @Test fun exportWithPasswordNeedsItTwice() {
+        val exports = mutableListOf<CharArray?>()
+        screen(null, onExport = { exports += it })
+        compose.onNodeWithText("Export settings").performScrollTo().performClick()
+        compose.onNodeWithText("Choose where to save").assertIsNotEnabled()
+        compose.onNodeWithText("Password").performTextInput("short")
+        compose.onNodeWithText("Use at least 8 characters", substring = true).assertExists()
+        compose.onNodeWithText("Password").performTextReplacement("long enough pass")
+        compose.onNodeWithText("Password again").performTextInput("long enough pasz")
+        compose.onNodeWithText("The two passwords are different.").assertExists()
+        compose.onNodeWithText("Choose where to save").assertIsNotEnabled()
+        compose.onNodeWithText("Password again").performTextReplacement("long enough pass")
+        compose.onNodeWithText("cannot be opened by anyone", substring = true).assertExists()
+        compose.onNodeWithText("Choose where to save").assertIsEnabled().performClick()
+        assertEquals("long enough pass", String(exports.single()!!))
+    }
+
+    @Test fun lockedFileAsksForThePassword() {
+        var got: String? = null
+        screen(BackupPrompt.Locked(byteArrayOf(1), wrong = true), onUnlock = { _, pw -> got = String(pw) })
+        compose.onNodeWithText("This backup has a password").assertExists()
+        compose.onNodeWithText("That password did not open the file", substring = true).assertExists()
+        compose.onNodeWithText("Open").assertIsNotEnabled()
+        compose.onNodeWithText("Password").performTextInput("secret words")
+        compose.onNodeWithText("Open").performClick()
+        assertEquals("secret words", got)
+    }
+
+    @Test fun encryptedPreviewSaysTheFileIsIntact() {
+        screen(BackupPrompt.Confirm(backup, encrypted = true))
+        compose.onNodeWithText("has not been changed", substring = true).assertExists()
+        compose.onNodeWithText("Automation rules: 0", substring = true).assertExists()
     }
 
     /** D11: a summary before anything is replaced, including the lists that cannot come back. */

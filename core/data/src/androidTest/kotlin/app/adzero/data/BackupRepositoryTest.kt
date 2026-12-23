@@ -97,7 +97,7 @@ class BackupRepositoryTest {
         for (marker in listOf("secret", "203.0.113.9", "10123", "onboarding", "protection")) assertFalse(marker, marker in text)
 
         val b = Install("b", backgroundScope)
-        val restored = b.backups.restore(b.backups.read(exported))
+        val restored = b.backups.restore((b.backups.read(exported) as BackupRepository.ReadResult.Plain).backup)
         restored.downloads.join()
         assertEquals(listOf("from-file.txt"), restored.fileLists)
         assertTrue(restored.settingsSaved)
@@ -182,6 +182,27 @@ class BackupRepositoryTest {
         }
         i.backups.read(file(assets.open("backup/valid.json").readBytes()))
         assertEquals(before, i.state())
+    }
+
+    /** M8: an encrypted export reads as locked, refuses a wrong password, and opens to the same backup. */
+    @Test fun encryptedExportNeedsItsPassword() = runTest {
+        val a = Install("enc", backgroundScope)
+        a.seed()
+        val exported = file(byteArrayOf())
+        a.backups.export(exported, "correct horse battery".toCharArray())
+        val text = File(exported.path!!).readText()
+        assertFalse("secret" in text || "adzero-backup\"" in text)
+        val locked = a.backups.read(exported) as BackupRepository.ReadResult.Locked
+        try {
+            a.backups.unlock(locked.bytes, "wrong horse battery".toCharArray())
+            fail("wrong password accepted")
+        } catch (e: BackupException) {
+            assertTrue(e.errors.single().startsWith("Wrong password"))
+        }
+        val started = System.nanoTime()
+        val backup = a.backups.unlock(locked.bytes, "correct horse battery".toCharArray())
+        android.util.Log.i("AdZero", "unlock took ${(System.nanoTime() - started) / 1_000_000} ms")
+        assertEquals(a.backups.snapshot().copy(createdAt = 0), backup.copy(createdAt = 0))
     }
 
     private companion object {

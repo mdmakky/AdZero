@@ -1,5 +1,7 @@
 # Release guide for the owner (AdZero 0.5.0)
 
+> M8: versioning, the release script, install and upgrade notes and dependency verification are in `docs/m8/release.md`. The steps below for the key, developer verification and F-Droid still apply.
+
 This guide covers the steps that only the owner can do (decision D14): creating the release key, signing, Google developer verification and the F-Droid submission. Engineering never sees the key or its passwords.
 
 Findings behind these steps: `docs/m5/lane-lr.md`. Where a step could not be verified, it is marked **[not verified]**.

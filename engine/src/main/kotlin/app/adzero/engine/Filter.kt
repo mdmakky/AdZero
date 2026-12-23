@@ -98,6 +98,9 @@ class Filter(
         return ALLOWED
     }
 
+    /** M8: the most specific category whose lists cover [domain], ignoring every rule. */
+    fun listed(domain: String): Category? = lists.firstOrNull { it.second.covers(domain) }?.first
+
     private fun rule(rules: Map<String, Boolean>, domain: String): Verdict? {
         if (rules.isEmpty()) return null
         var d = domain
@@ -152,8 +155,15 @@ object Domains {
     /**
      * Domains in one line of a hosts file ("0.0.0.0 a.com b.com # note"). Plain one-domain-per-line
      * lists also work. Entries pointing at a real address are redirects, not blocks, and are ignored.
+     * M8: an adblock basic rule "||a.com^" is read too. Lines with options ("$"), exceptions ("@@") or paths are
+     * skipped: a domain set cannot express them (docs/m8/risks.md).
      */
     fun fromHostsLine(line: String): List<String> {
+        if (line.startsWith("||")) {
+            val end = line.indexOf('^')
+            if (end < 0 || line.substring(end + 1).isNotBlank()) return emptyList()
+            return listOfNotNull(normalize(line.substring(2, end)))
+        }
         val fields = line.substringBefore('#').split(' ', '\t').filter(String::isNotEmpty)
         return when {
             fields.isEmpty() -> emptyList()

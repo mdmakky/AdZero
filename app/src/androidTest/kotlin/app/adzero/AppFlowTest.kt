@@ -37,8 +37,7 @@ class AppFlowTest {
     @Test fun onboardingThenThemeChoiceSurvivesRelaunch() {
         freshInstall()
         ActivityScenario.launch(MainActivity::class.java).use {
-            tap("Continue")
-            tap("Continue")
+            repeat(3) { tap("Continue") }
             tap("Get started")
             waitForText("Protection is off")
             compose.onNodeWithContentDescription("Settings").performClick()
@@ -69,7 +68,7 @@ class AppFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntil(5_000) { shown("Continue") || shown("Turn on") }
             if (shown("Continue")) {
-                repeat(2) { tap("Continue") }
+                repeat(3) { tap("Continue") }
                 tap("Get started")
             }
             tap("App firewall · Experimental")

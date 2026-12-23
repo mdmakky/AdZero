@@ -17,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import app.adzero.engine.RuleNote
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -52,6 +53,31 @@ class FilterRepositoryTest {
         assertEquals(Verdict(Outcome.BLOCKED_BY_LIST, Category.MALWARE), filter.decide("x.bad.example"))
         assertEquals(Verdict(Outcome.BLOCKED_BY_LIST, Category.MALWARE), filter.decide("tracker.example")) // most specific label wins
         assertEquals(listOf(Category.GENERAL, Category.TRACKERS, Category.MALWARE), filters.blocklists.first().map { it.category })
+    }
+
+    /** M8: the same content twice is refused and leaves nothing behind; overlap counts shared names. */
+    @Test fun duplicateContentIsRefusedAndOverlapCountsSharedNames() = runTest {
+        val (filters) = repos()
+        filters.setEnabled(DefaultBlocklist.ID, false)
+        filters.addFromFile(listFile("a.example", "b.example", "c.example"))
+        try {
+            filters.addFromFile(listFile("a.example", "b.example", "c.example"))
+            fail("duplicate accepted")
+        } catch (e: ImportException) {
+            assertEquals(ImportError.DUPLICATE, e.error)
+        }
+        assertEquals(2, filters.blocklists.first().size)
+        filters.addFromFile(listFile("x.b.example", "c.example", "d.example"), Category.ADS)
+        val (first, second) = filters.blocklists.first().filter { it.id != DefaultBlocklist.ID }
+        assertEquals(mapOf(first.id to 1, second.id to 2), filters.overlap()) // c.example; x.b.example via b.example
+    }
+
+    /** M8: rule notes come from the compiled lists. */
+    @Test fun ruleNotesFollowTheLists() = runTest {
+        val (filters) = repos()
+        filters.addFromFile(listFile("bad.example"), Category.MALWARE)
+        filters.setRule("www.bad.example", allow = true)
+        assertEquals(RuleNote.ALLOWS_THREAT, filters.ruleNotes.first { it.isNotEmpty() }["www.bad.example"])
     }
 
     /** M7: the explanation names every enabled list that has the name or a parent, and skips disabled ones. */
