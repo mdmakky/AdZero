@@ -126,9 +126,6 @@
     <string name="report_blocked">Blocked by rules</string>
     <string name="report_failed">Failed</string>
     <string name="report_connections_note">Counted when each connection started. The connection log keeps 7 days at most, so longer ranges show 7 days.</string>
-    <string name="report_sum_dns">Apps looked up %1$s names; AdZero blocked %2$s.</string>
-    <string name="report_sum_data">%2$d apps used %1$s of data.</string>
-    <string name="report_sum_conn">%1$s connections were logged, %2$s of them blocked or failed.</string>
     <string name="report_sum_empty">Nothing recorded in this period yet.</string>
     <string name="report_local">Built on this phone from what AdZero and Android recorded here. Nothing is sent anywhere.</string>
 
@@ -155,4 +152,11 @@
     <string name="health_scope">What AdZero can see on this phone. It cannot see an app\'s own encrypted DNS, or a VPN that Android hides.</string>
     <string name="health_ok">OK</string>
     <string name="health_off">Off</string>
+    <string name="report_fig_lookups">names looked up</string>
+    <string name="report_fig_blocked">blocked</string>
+    <plurals name="report_fig_data">
+        <item quantity="one">data · %d app</item>
+        <item quantity="other">data · %d apps</item>
+    </plurals>
+    <string name="report_fig_conns">connections · %1$s blocked</string>
 </resources>

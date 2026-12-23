@@ -1,5 +1,7 @@
 package app.adzero.feature.privacy
 
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -88,7 +90,7 @@ class PrivacyScreenTest {
     @Test fun heroSplitsBlockedByCategoryWithAtLeast() {
         compose.setContent { Screen() }
         compose.onNodeWithTag(PrivacyTags.HERO)
-            .assertTextContains("At least 1,284 lookups · 312 blocked")
+            .assertTextContains("312").assertTextContains(" blocked").assertTextContains("At least 1,284 lookups")
             .assertTextContains("Trackers 188 · Ads 97 · Malware 2 · Other lists 25")
         compose.onNodeWithTag(PrivacyTags.FOOTNOTE).assertExists()
     }
@@ -146,8 +148,10 @@ class PrivacyScreenTest {
         compose.onNodeWithTag(PrivacyTags.HERO).assertDoesNotExist()
         compose.onNodeWithTag(PrivacyTags.TRACKERS).assertDoesNotExist()
         compose.onNodeWithTag(PrivacyTags.RANGE).assertDoesNotExist()
-        compose.onNodeWithText("9 open connections", substring = true)
-            .assertTextContains("9 open connections · 1,203 allowed · 41 refused · 3 not attributed")
+        compose.onNodeWithTag(PrivacyTags.FIREWALL_FIGURES)
+            .assert(hasContentDescription("9")).assert(hasContentDescription("1,203")).assert(hasContentDescription("41"))
+            .assertTextContains("open now").assertTextContains("refused")
+        compose.onNodeWithText("3 not attributed").assertExists()
         compose.onNodeWithTag(PrivacyTags.SCORE).assertTextContains("100 / 100")
     }
 

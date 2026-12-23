@@ -1,5 +1,13 @@
 package app.adzero.feature.privacy
 
+import app.adzero.design.R as DesignR
+import androidx.compose.ui.res.painterResource
+import app.adzero.design.AzLeadIcon
+import app.adzero.design.AzRow
+import app.adzero.design.LedgerItem
+import app.adzero.design.AzLedger
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import app.adzero.design.AzLoading
@@ -160,20 +168,21 @@ internal fun Hero(totals: List<DayTotal>) {
     val blocked = totals.filter { it.blocked }
     val split = SPLIT_ORDER.map { c -> blocked.filter { it.category == c }.sumOf { it.count } }
     val lookups = totals.sumOf { it.count }
-    val count = split.sum().formatted()
-    val line = stringResource(R.string.privacy_hero, atLeast(lookups), count)
-    val accent = AdZero.colors.accentText
-    // The blocked figure in the accent, as in the prototype; the sentence itself is unchanged.
-    val styled = buildAnnotatedString {
-        append(line)
-        val at = line.lastIndexOf(count)
-        if (at >= 0) addStyle(SpanStyle(color = accent), at, at + count.length)
-    }
+    // The blocked figure leads, big and in the accent; the lookups it came from sit under it.
     Column(Modifier.padding(top = Space.l, bottom = Space.m).testTag(PrivacyTags.HERO).semantics(mergeDescendants = true) {}) {
+        Row(Modifier.padding(horizontal = Space.l), verticalAlignment = Alignment.Bottom) {
+            Text(split.sum().formatted(), style = MaterialTheme.typography.displaySmall, color = AdZero.colors.accentText)
+            Text(
+                " " + stringResource(R.string.privacy_hero_blocked),
+                Modifier.padding(bottom = Space.xs),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        }
         Text(
-            styled,
-            style = MaterialTheme.typography.headlineLarge,
-            modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s),
+            atLeast(lookups),
+            Modifier.padding(start = Space.l, end = Space.l, bottom = Space.s),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (split.sum() > 0) {
             CategoryBar(split)
@@ -190,11 +199,32 @@ private fun ChecklistSummary(result: ScoreResult, onOpenChecks: () -> Unit, onFi
         // Several checks that could not run for one reason (usually: protection is off) read as one line, not a row
         // each; that line also says why there is no number. The full list is on the checks screen.
         val waiting = result.checks.filterIsInstance<CheckResult.CouldNotCheck>()
-        val reason = waiting.map { it.reason }.distinct().singleOrNull()?.takeIf { waiting.size > 1 }
-        if (reason == null) ScoreLine(result)
-        else Body(pluralStringResource(R.plurals.privacy_checks_waiting, waiting.size, waiting.size, reason), Modifier.testTag(PrivacyTags.SCORE))
-        val open = result.checks.filter { it is CheckResult.Failed || (it is CheckResult.CouldNotCheck && reason == null) }
-        if (open.isEmpty() && waiting.isEmpty()) Body(stringResource(R.string.privacy_all_passed))
+        // Collapse whenever two or more could not run; name the reason only when they share it.
+        val collapse = waiting.size > 1
+        val reason = if (collapse) waiting.map { it.reason }.distinct().singleOrNull() else null
+        val open = result.checks.filter { it is CheckResult.Failed || (it is CheckResult.CouldNotCheck && !collapse) }
+        val points = result.points
+        if (open.isEmpty() && waiting.isEmpty() && points != null) {
+            // All good: one tappable row, the score and a tick, instead of a number, a sentence and a button.
+            AzGroup {
+                row {
+                    AzRow(
+                        stringResource(R.string.privacy_score, points, result.outOf),
+                        Modifier.testTag(PrivacyTags.SCORE),
+                        detail = stringResource(R.string.privacy_all_passed),
+                        lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_check), AdZero.colors.accentText) },
+                        chevron = true,
+                        onClick = onOpenChecks,
+                    )
+                }
+            }
+            return@Column
+        }
+        when {
+            !collapse -> ScoreLine(result)
+            reason != null -> Body(pluralStringResource(R.plurals.privacy_checks_waiting, waiting.size, waiting.size, reason), Modifier.testTag(PrivacyTags.SCORE))
+            else -> Body(pluralStringResource(R.plurals.privacy_checks_waiting_mixed, waiting.size, waiting.size), Modifier.testTag(PrivacyTags.SCORE))
+        }
         if (open.isNotEmpty()) {
             AzGroup(Modifier.padding(top = Space.sm), dividerInset = CHECK_INSET) { open.forEach { row { CheckRow(it, onFix) } } }
         }
@@ -206,14 +236,19 @@ private fun ChecklistSummary(result: ScoreResult, onOpenChecks: () -> Unit, onFi
 private fun FirewallSection(now: FirewallNow) {
     Column(Modifier.testTag(PrivacyTags.FIREWALL)) {
         SectionTitle(stringResource(R.string.privacy_firewall_now))
-        Body(
-            listOf(
-                pluralStringResource(R.plurals.privacy_open_flows, now.openFlows, now.openFlows.toLong().formatted()),
-                stringResource(R.string.privacy_flows_allowed, now.allowed.formatted()),
-                stringResource(R.string.privacy_flows_refused, now.refused.formatted()),
-                stringResource(R.string.privacy_flows_unattributed, now.notAttributed.formatted()),
-            ).joinToString(" · "),
-            Modifier.semantics(mergeDescendants = true) {},
-        )
+        // Three figures side by side read faster than one long sentence.
+        AzGroup {
+            row {
+                AzLedger(
+                    listOf(
+                        LedgerItem(now.openFlows.toLong(), stringResource(R.string.privacy_flows_open_label)),
+                        LedgerItem(now.allowed, stringResource(R.string.privacy_flows_allowed_label)),
+                        LedgerItem(now.refused, stringResource(R.string.privacy_flows_refused_label), accent = true),
+                    ),
+                    Modifier.padding(vertical = Space.m).semantics(mergeDescendants = true) {}.testTag(PrivacyTags.FIREWALL_FIGURES),
+                )
+            }
+        }
+        if (now.notAttributed > 0) Body(stringResource(R.string.privacy_flows_unattributed, now.notAttributed.formatted()), Modifier.padding(top = Space.xs))
     }
 }

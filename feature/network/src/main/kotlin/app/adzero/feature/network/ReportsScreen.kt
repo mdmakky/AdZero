@@ -1,5 +1,8 @@
 package app.adzero.feature.network
 
+import androidx.compose.foundation.layout.Column
+import app.adzero.design.AzGroup
+import app.adzero.design.AzTips
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,7 +64,11 @@ fun ReportsScreen(
     onBack: () -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
-        item { ScreenHeader(stringResource(R.string.report_title), onBack) }
+        item {
+            ScreenHeader(stringResource(R.string.report_title), onBack) {
+                AzTips(listOf(R.string.report_local, R.string.report_malware_note, R.string.report_connections_note).map { stringResource(it) })
+            }
+        }
         item { RangeChips(range, onRangeChange) }
         if (report == null) {
             item { Loading() }
@@ -104,7 +111,6 @@ fun ReportsScreen(
                     Figure(count(by[Category.TRACKERS] ?: 0), stringResource(R.string.report_trackers), Modifier.weight(1f))
                     Figure(count(by[Category.MALWARE] ?: 0), stringResource(R.string.report_malware), Modifier.weight(1f))
                 }
-                Body(stringResource(R.string.report_malware_note))
             }
             if (range != NetRange.TODAY) {
                 item {
@@ -139,28 +145,45 @@ fun ReportsScreen(
                     Figure(count(c.filterKeys { it.blocked && it != FlowVerdict.FAILED }.values.sum()), stringResource(R.string.report_blocked), Modifier.weight(1f), accent = true)
                     Figure(count(c[FlowVerdict.FAILED] ?: 0), stringResource(R.string.report_failed), Modifier.weight(1f))
                 }
-                Body(stringResource(R.string.report_connections_note))
             }
         }
-        item { Body(stringResource(R.string.report_local), Modifier.padding(vertical = Space.m)) }
+        item { Spacer(Modifier.height(Space.l)) }
     }
 }
 
+/** The period at a glance: up to four figures in a card, instead of a paragraph. */
 @Composable
 private fun Summary(r: NetReport, modifier: Modifier) {
-    val lookups = r.dns?.sumOf { it.count }
+    val lookups = r.dns?.sumOf { it.count }?.takeIf { it > 0 }
     val blocked = r.dns?.filter { it.blocked }?.sumOf { it.count }
-    val data = (r.usage as? UsageState.Ready)?.usage?.total?.total
-    val lines = buildList {
-        if (lookups != null && lookups > 0) add(stringResource(R.string.report_sum_dns, count(lookups), count(blocked ?: 0)))
-        if (data != null) add(stringResource(R.string.report_sum_data, bytes(data), (r.usage as UsageState.Ready).usage.apps.size))
-        r.connections?.let { c -> if (c.isNotEmpty()) add(stringResource(R.string.report_sum_conn, count(c.values.sum()), count(c.filterKeys { it.blocked }.values.sum()))) }
+    val usage = (r.usage as? UsageState.Ready)?.usage
+    val conns = r.connections?.takeIf { it.isNotEmpty() }
+    val figures = buildList<@Composable (Modifier) -> Unit> {
+        lookups?.let { n -> add { m -> Figure(count(n), stringResource(R.string.report_fig_lookups), m) } }
+        lookups?.let { add { m -> Figure(count(blocked ?: 0), stringResource(R.string.report_fig_blocked), m, accent = true) } }
+        usage?.let { u -> add { m -> Figure(bytes(u.total.total), pluralStringResource(R.plurals.report_fig_data, u.apps.size, u.apps.size), m) } }
+        conns?.let { c -> add { m -> Figure(count(c.values.sum()), stringResource(R.string.report_fig_conns, count(c.filterKeys { it.blocked && it != FlowVerdict.FAILED }.values.sum())), m) } }
     }
-    Text(
-        if (lines.isEmpty()) stringResource(R.string.report_sum_empty) else lines.joinToString(" "),
-        modifier.padding(horizontal = Space.l, vertical = Space.s),
-        style = MaterialTheme.typography.bodyLarge,
-    )
+    if (figures.isEmpty()) {
+        Text(
+            stringResource(R.string.report_sum_empty),
+            modifier.padding(horizontal = Space.l, vertical = Space.s),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        return
+    }
+    AzGroup(modifier.padding(top = Space.s)) {
+        row {
+            Column(Modifier.padding(Space.m), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                figures.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
+                        pair.forEach { it(Modifier.weight(1f)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

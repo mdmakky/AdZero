@@ -116,7 +116,7 @@ class DetailScreensTest {
         app(connections = AppConnections(12, 3), onDomain = { opened = it })
         compose.onNodeWithText("Shared by 2 apps").assertIsDisplayed()
         compose.onNodeWithText("12 allowed · 3 refused").assertIsDisplayed()
-        compose.onNodeWithTag(PrivacyTags.HERO).assertTextContains("At least 64 lookups · 44 blocked").assertTextContains("Trackers 44")
+        compose.onNodeWithTag(PrivacyTags.HERO).assertTextContains("44").assertTextContains("At least 64 lookups").assertTextContains("Trackers 44")
         list().performScrollToNode(hasText("graph.tracker.example"))
         compose.onNodeWithText("graph.tracker.example").performClick()
         assertEquals("graph.tracker.example", opened)
