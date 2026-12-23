@@ -107,4 +107,5 @@
         <item quantity="one">%1$s domain</item>
         <item quantity="other">%1$s domains</item>
     </plurals>
+    <string name="filters_all_types">All</string>
 </resources>

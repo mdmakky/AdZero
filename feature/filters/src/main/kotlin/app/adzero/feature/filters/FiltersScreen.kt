@@ -142,7 +142,9 @@ fun FiltersScreen(
     var segment by rememberSaveable { mutableIntStateOf(0) }
     var about by rememberSaveable { mutableStateOf(false) }
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
+    var presetType by rememberSaveable { mutableStateOf<Category?>(null) } // null: all types
     val offered = presets.filter { p -> blocklists.none { it.url == p.url } }
+    val shown = offered.filter { presetType == null || it.category == presetType }
 
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
@@ -195,8 +197,22 @@ fun FiltersScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = Space.l, end = Space.l, bottom = Space.s),
                     )
+                    // Only the types on offer; "All" first.
+                    FlowRow(
+                        Modifier.padding(horizontal = Space.l).padding(bottom = Space.s).testTag(PRESET_TYPES_TAG),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    ) {
+                        (listOf(null) + Category.entries.filter { c -> offered.any { it.category == c } }).forEach { c ->
+                            FilterChip(
+                                selected = presetType == c,
+                                onClick = { presetType = c },
+                                label = { Text(stringResource(c?.label ?: R.string.filters_all_types)) },
+                                colors = azFilterChipColors(),
+                            )
+                        }
+                    }
                 }
-                itemsIndexed(offered, key = { _, it -> "preset-${it.url}" }) { i, p -> PresetRow(p, working, Modifier.azGroupItem(i, offered.size)) { onAddPreset(p) } }
+                itemsIndexed(shown, key = { _, it -> "preset-${it.url}" }) { i, p -> PresetRow(p, working, Modifier.azGroupItem(i, shown.size)) { onAddPreset(p) } }
             }
             item { AutoUpdate(settings, onAutoUpdate, onUpdateInterval, onUnmeteredOnly) }
         } else {
@@ -322,6 +338,9 @@ private fun AutoUpdate(settings: Settings, onAutoUpdate: (Boolean) -> Unit, onIn
         }
     }
 }
+
+/** Test tag of the download list's type chips. */
+const val PRESET_TYPES_TAG = "filters_preset_types"
 
 private const val DAILY = 24L
 private const val WEEKLY = Settings.DEFAULT_UPDATE_INTERVAL_HOURS
