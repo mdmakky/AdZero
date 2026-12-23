@@ -1,6 +1,6 @@
 # Banking Mode — design spec
 
-Date: 2026-12-23 · Status: **draft, awaiting approval** · Branch: `spec/banking-mode`
+Date: 2026-12-23 · Status: **approved 2026-12-24, implemented** · Branch: `feature/banking-mode`
 
 Banking Mode lets the user pick banking and payment apps (bKash, Nagad, Rocket, bank apps, anything that refuses
 to run behind a VPN). While one of them is in the foreground, AdZero genuinely tears down its VPN tunnel. When none
@@ -254,9 +254,17 @@ straight to `PAUSED`. Nothing on the S20 is changed by tests.
 - **OEM variance.** Some OEM builds batch usage events. The 30 min cap and the grace period limit the damage, but a pause or resume can occasionally come a few seconds late.
 - **Play distribution.** Usage Access is allowed on Play with a declared purpose. AdZero already declares it for data usage.
 
-## 9. Open questions for review
-- **Q1 — Exclude instead of (or as well as) pause?** Android's own per-app VPN exclusion (`addDisallowedApplication`) sends the chosen apps around the tunnel **all the time**, while every other app stays protected. It needs no Usage Access, has no detection delay, no restart churn and no battery cost. Most banking apps check `NetworkCapabilities.TRANSPORT_VPN` on their own default network, which is then the real network, so they pass. Apps that scan network interfaces would still see `tun0`. Proposal: ship Pause as specified, and add a per-app choice later ("Bypass always" vs "Pause while open") if you want it. Should Bypass be in scope now?
-- **Q2 — Accent colour.** The brief says violet `#7658F6`. Today's redesign decision (2026-12-23) replaced violet with OLED black + Mangrove green, and the app now ships that way. This spec follows the current Mangrove system. Confirm.
-- **Q3 — Backups.** Should banking packages and the toggle go into backups? That would add optional keys to `BackupSettings` (a format change, backward compatible). Default in this spec: not backed up.
-- **Q4 — Emulator validation.** OK to grant Usage Access to AdZero on the emulator (an appops change) and use `am kill` there? Neither will be done on the S20.
-- **Q5 — Max pause 30 min.** Too short for long banking sessions? It could instead be "until the screen turns off".
+## 9. Decisions (approved 2026-12-24)
+- **Q1 — Exclude instead of pause:** not in scope now. Pause ships as specified; a per-app "Bypass always" (`addDisallowedApplication`) can follow later.
+- **Q2 — Accent colour:** Mangrove on OLED black is final. The violet `#7658F6` in the brief is superseded.
+- **Q3 — Backups:** Banking Mode settings are not backed up. The backup format is unchanged.
+- **Q4 — Emulator validation:** approved, emulator only.
+- **Q5 — Longest pause:** 30 minutes.
+
+## 10. Changes made during implementation
+- **Lockdown before the first tunnel.** Android reports lockdown only while a tunnel is up, so the last answer is kept in DataStore (`lockdown_seen`) and corrected as soon as a tunnel runs. Without it, a restart with a banking app open could pause under lockdown and cut that app off.
+- **"Leaving" needs another app in front.** For *Resume now* and the 30 minute limit, a moment with no app in front (between two screens of the same app, or the screen turning off) does not count as leaving.
+- **Home shows the resting mark while paused**, not the moving "starting" one, because a pause can last half an hour.
+- **The service notification says "Protection is starting" until a tunnel is up.** It used to say "Protection is on" from the first moment, which was wrong when the first decision is to pause.
+- **Counts continue** across a pause instead of restarting.
+- **Not built:** the lockdown warning in the notification (§6). The Banking screen shows it.

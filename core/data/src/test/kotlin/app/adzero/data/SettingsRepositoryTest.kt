@@ -46,5 +46,23 @@ class SettingsRepositoryTest {
         )
     }
 
+    @Test fun bankingIsOffByDefaultThenRoundTrips() = runTest {
+        val repo = SettingsRepository(store())
+        repo.settings.first().let {
+            assertEquals(false, it.bankingEnabled)
+            assertEquals(emptySet<String>(), it.bankingPackages)
+            assertEquals(8, it.bankingGraceSeconds)
+        }
+
+        repo.setBankingApp("bank.a", true)
+        assertEquals("picking an app turns nothing on", false, repo.settings.first().bankingEnabled)
+        repo.setBankingEnabled(true)
+        repo.setBankingApp("bank.b", true)
+        repo.setBankingApp("bank.a", false)
+        repo.setBankingGraceSeconds(15)
+
+        assertEquals(Settings(bankingEnabled = true, bankingPackages = setOf("bank.b"), bankingGraceSeconds = 15), repo.settings.first())
+    }
+
     private fun store() = PreferenceDataStoreFactory.create { tmp.root.resolve("s.preferences_pb") }
 }

@@ -4,8 +4,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.adzero.engine.DnsProvider
 import app.adzero.engine.Resolver
 import javax.inject.Inject
@@ -43,6 +45,13 @@ data class Settings(
     val manualAutomationRule: Long = 0,
     /** M7: the profile to return to when automation stops applying; 0 none. */
     val automationBase: Long = 0,
+    /** Banking Mode: the tunnel is taken down while one of [bankingPackages] is in front. Off until the user turns it on. */
+    val bankingEnabled: Boolean = false,
+    val bankingPackages: Set<String> = emptySet(),
+    /** How long after the last banking app left the front the tunnel comes back. */
+    val bankingGraceSeconds: Int = DEFAULT_BANKING_GRACE_SECONDS,
+    /** Android's "Block connections without VPN" as last seen: it can only be read while a tunnel is up. */
+    val lockdownSeen: Boolean = false,
 ) {
     /** The resolver in use; an unreadable stored value falls back to the [dnsProvider] preset. */
     val primary: Resolver get() = Resolver.decode(primaryResolver) ?: Resolver.preset(dnsProvider)
@@ -51,6 +60,9 @@ data class Settings(
     companion object {
         /** Weekly (D3). */
         const val DEFAULT_UPDATE_INTERVAL_HOURS = 24L * 7
+
+        /** Long enough for a payment page that opens an SMS or the browser and comes back. */
+        const val DEFAULT_BANKING_GRACE_SECONDS = 8
     }
 }
 
@@ -75,6 +87,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             fallbackResolver = prefs[FALLBACK_RESOLVER] ?: "",
             manualAutomationRule = prefs[MANUAL_AUTOMATION_RULE] ?: 0,
             automationBase = prefs[AUTOMATION_BASE] ?: 0,
+            bankingEnabled = prefs[BANKING_ENABLED] ?: false,
+            bankingPackages = prefs[BANKING_PACKAGES] ?: emptySet(),
+            bankingGraceSeconds = prefs[BANKING_GRACE_SECONDS] ?: Settings.DEFAULT_BANKING_GRACE_SECONDS,
+            lockdownSeen = prefs[LOCKDOWN_SEEN] ?: false,
         )
     }
 
@@ -151,6 +167,26 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[AUTOMATION_BASE] = id }
     }
 
+    suspend fun setBankingEnabled(enabled: Boolean) {
+        store.edit { it[BANKING_ENABLED] = enabled }
+    }
+
+    /** Adds or removes one app in a single write, so quick taps never undo each other. */
+    suspend fun setBankingApp(packageName: String, selected: Boolean) {
+        store.edit {
+            val now = it[BANKING_PACKAGES].orEmpty()
+            it[BANKING_PACKAGES] = if (selected) now + packageName else now - packageName
+        }
+    }
+
+    suspend fun setBankingGraceSeconds(seconds: Int) {
+        store.edit { it[BANKING_GRACE_SECONDS] = seconds }
+    }
+
+    suspend fun setLockdownSeen(on: Boolean) {
+        store.edit { it[LOCKDOWN_SEEN] = on }
+    }
+
     internal companion object {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -168,5 +204,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val FALLBACK_RESOLVER = stringPreferencesKey("fallback_resolver")
         val MANUAL_AUTOMATION_RULE = longPreferencesKey("manual_automation_rule")
         val AUTOMATION_BASE = longPreferencesKey("automation_base")
+        val BANKING_ENABLED = booleanPreferencesKey("banking_enabled")
+        val BANKING_PACKAGES = stringSetPreferencesKey("banking_packages")
+        val BANKING_GRACE_SECONDS = intPreferencesKey("banking_grace_seconds")
+        val LOCKDOWN_SEEN = booleanPreferencesKey("lockdown_seen")
     }
 }

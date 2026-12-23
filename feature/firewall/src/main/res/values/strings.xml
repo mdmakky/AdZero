@@ -5,6 +5,7 @@
     <string name="firewall_about">About the firewall</string>
     <string name="firewall_off">Firewall is off. Rules are saved, but every app can connect.</string>
     <string name="firewall_turn_on">Turn on</string>
+    <string name="firewall_paused">Firewall is paused for a banking app. These rules apply again when you leave it.</string>
     <string name="firewall_not_running">Firewall is not running: these rules apply only while AdZero is on.</string>
     <string name="firewall_search">Search apps</string>
     <string name="firewall_filter_all">All</string>

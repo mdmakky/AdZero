@@ -79,13 +79,15 @@ fun PrivacyScreen(
     top: (@Composable () -> Unit)? = null,
     /** Extra content after the screen's own. */
     bottom: (@Composable () -> Unit)? = null,
+    /** Protection is wanted but Banking Mode has the VPN down. */
+    paused: Boolean = false,
 ) {
     val lookups = data?.totals?.sumOf { it.count } ?: 0
     val history = activityOn && data != null && lookups > 0
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item { top?.invoke() ?: ScreenHeader(stringResource(R.string.privacy_title), onBack) }
         if (activityOn) item { RangeChips(range, onRangeChange) }
-        if (!protectionOn) item { Notice(R.string.privacy_protection_off, PrivacyTags.PROTECTION_OFF) }
+        if (!protectionOn) item { Notice(if (paused) R.string.privacy_protection_paused else R.string.privacy_protection_off, PrivacyTags.PROTECTION_OFF) }
         when {
             !activityOn -> item { Notice(R.string.privacy_activity_off, PrivacyTags.ACTIVITY_OFF) }
             data == null -> item { AzLoading() }

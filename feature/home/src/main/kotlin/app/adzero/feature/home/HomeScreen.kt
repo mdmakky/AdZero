@@ -69,7 +69,7 @@ fun HomeScreen(
 ) {
     val state = status.state
     val on = state == ProtectionState.ON
-    val running = on || state == ProtectionState.RECOVERING || state == ProtectionState.STARTING
+    val running = on || state == ProtectionState.RECOVERING || state == ProtectionState.STARTING || state == ProtectionState.PAUSED
     val snackbar = remember { SnackbarHostState() }
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -110,7 +110,7 @@ fun HomeScreen(
                     ZeroMark(markState(state), Modifier.height(56.dp), glow = true)
                     Spacer(Modifier.height(22.dp))
                     Text(
-                        stringResource(title(state)),
+                        if (state == ProtectionState.PAUSED) stringResource(R.string.home_paused, status.pausedFor.orEmpty()) else stringResource(title(state)),
                         style = MaterialTheme.typography.displayMedium,
                         color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics { heading() },
@@ -174,6 +174,7 @@ const val POWER_TAG = "power"
 private fun markState(state: ProtectionState) = when (state) {
     ProtectionState.ON -> MarkState.On
     ProtectionState.STARTING, ProtectionState.RECOVERING -> MarkState.Starting
+    // Not the starting look: that one moves, and a pause can last half an hour.
     else -> MarkState.Off
 }
 
@@ -183,6 +184,7 @@ private fun title(state: ProtectionState) = when (state) {
     ProtectionState.STARTING -> R.string.home_starting
     ProtectionState.ON -> R.string.home_on
     ProtectionState.RECOVERING -> R.string.home_recovering
+    ProtectionState.PAUSED -> R.string.home_paused
     ProtectionState.STOPPING -> R.string.home_stopping
 }
 
@@ -191,6 +193,7 @@ private fun powerDetail(state: ProtectionState) = when (state) {
     ProtectionState.ON -> R.string.home_power_on
     ProtectionState.STARTING -> R.string.home_power_starting
     ProtectionState.RECOVERING -> R.string.home_recovering
+    ProtectionState.PAUSED -> R.string.home_power_paused
     ProtectionState.STOPPING -> R.string.home_stopping
     else -> R.string.home_power_off
 }
@@ -203,6 +206,7 @@ private fun body(state: ProtectionState, consentDenied: Boolean, dnsProvider: St
     ProtectionState.RECOVERING -> stringResource(R.string.home_recovering_body)
     ProtectionState.ON -> stringResource(R.string.home_on_body, dnsProvider)
     ProtectionState.STARTING -> stringResource(R.string.home_starting_body)
+    ProtectionState.PAUSED -> stringResource(R.string.home_paused_body)
     ProtectionState.STOPPING -> null
 }
 

@@ -6,6 +6,7 @@
 
     <string name="privacy_empty">AdZero shows what apps look up once protection has run for a while.</string>
     <string name="privacy_activity_off">Activity is off, so AdZero keeps no history. Live numbers still show.</string>
+    <string name="privacy_protection_paused">Paused for a banking app, so nothing new is counted.</string>
     <string name="privacy_protection_off">Protection is off, so nothing new is counted.</string>
 
     <plurals name="privacy_at_least_lookups">

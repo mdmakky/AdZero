@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.WindowInsets
 import app.adzero.data.InstalledPackage
 import app.adzero.feature.network.AppUsageScreen
+import app.adzero.feature.settings.BankingScreen
 import app.adzero.feature.settings.EncryptedDnsScreen
 import app.adzero.feature.firewall.AutomationScreen
 import app.adzero.feature.filters.ThreatScreen
@@ -200,7 +201,8 @@ class MainActivity : ComponentActivity() {
             composable(ADVANCED) {
                 val profiles: ProfilesViewModel = hiltViewModel()
                 val all by profiles.all.collectAsStateWithLifecycle()
-                AdvancedHub(settings.firewallEnabled, all?.firstOrNull { it.active }?.name, onOpen = ::open)
+                val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
+                AdvancedHub(settings.firewallEnabled, all?.firstOrNull { it.active }?.name, settings.bankingEnabled, status.pausedFor, onOpen = ::open)
             }
             composable(ACTIVITY) { Activity(settings, back) }
             composable(FILTERS) { Filters(settings, onOpen = ::open, onBack = back) }
@@ -242,6 +244,7 @@ class MainActivity : ComponentActivity() {
             composable(NETWORK_REPORTS) { Reports(onOpen = ::open, onBack = pop) }
             composable(PROFILES) { Profiles(onOpen = ::open, onBack = pop) }
             composable(SCHEDULES) { Schedules(onBack = pop) }
+            composable(BANKING) { Banking(settings, onBack = pop) }
             composable(AUTOMATION) { Automation(onBack = pop) }
             composable(PROFILE, listOf(id)) { ProfileEditor(it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG), onOpen = ::open, onBack = pop) }
             composable(PROFILE_APPS, listOf(id)) {
@@ -587,6 +590,7 @@ class MainActivity : ComponentActivity() {
             range = range,
             activityOn = settings.logActivity,
             protectionOn = status.state == ProtectionState.ON,
+            paused = status.state == ProtectionState.PAUSED,
             checklist = checklist,
             firewall = status.firewall?.let { FirewallNow(it.openFlows, it.allowed, it.refused, it.unknownUid) },
             appName = { uid -> packages.privacyApp(uid)?.label },
@@ -931,6 +935,32 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun Banking(settings: Settings, onBack: () -> Unit) {
+        val model: BankingViewModel = hiltViewModel()
+        val icons: FirewallViewModel = hiltViewModel()
+        val apps by model.packages.collectAsStateWithLifecycle()
+        val access by model.usageAccess.collectAsStateWithLifecycle()
+        val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
+        LifecycleResumeEffect(Unit) {
+            model.onReturn()
+            onPauseOrDispose {}
+        }
+        BankingScreen(
+            settings = settings,
+            apps = apps,
+            usageAccess = access,
+            pausedFor = status.pausedFor,
+            icon = icons::icon,
+            onEnabledChange = model::setEnabled,
+            onSelect = model::select,
+            onGraceChange = model::setGrace,
+            onOpenUsageAccess = { startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
+            onOpenVpnSettings = { startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS)) },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
     private fun FirewallDefaults(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
         val model: FirewallViewModel = hiltViewModel()
         val unruled by model.unruled.collectAsStateWithLifecycle()
@@ -986,6 +1016,7 @@ class MainActivity : ComponentActivity() {
         const val PROFILES = "profiles"
         const val SCHEDULES = "schedules"
         const val AUTOMATION = "automation"
+        const val BANKING = "banking"
         const val THREATS = "filters/threats"
         const val HEALTH = "health"
         const val PROFILE = "profiles/{id}"
