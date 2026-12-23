@@ -1,7 +1,7 @@
 <resources>
     <string name="settings_title">Settings</string>
     <string name="settings_dns">DNS provider</string>
-    <string name="settings_dns_body">Allowed lookups go here over an encrypted connection. The provider can see which domains you look up.</string>
+    <string name="settings_dns_body">Allowed lookups go here, encrypted. The provider sees the names you look up.</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme_system">Match system</string>
     <string name="settings_theme_light">Light</string>
@@ -56,7 +56,6 @@
     <string name="settings_brand" translatable="false">AdZero</string>
     <string name="settings_dns_advanced">Encrypted DNS</string>
     <string name="settings_dns_current">%1$s to %2$s</string>
-    <string name="settings_dns_with_fallback">fallback %1$s</string>
     <string name="dns_title">Encrypted DNS</string>
     <string name="dns_status">Status</string>
     <string name="dns_status_off">Protection is off. These choices apply when it is on.</string>

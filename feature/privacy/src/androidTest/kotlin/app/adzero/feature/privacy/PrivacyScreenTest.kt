@@ -179,6 +179,20 @@ class PrivacyScreenTest {
         compose.assertNoNumbers()
     }
 
+    @Test fun checksThatCouldNotRunForOneReasonAreOneLine() {
+        compose.setContent {
+            Screen(
+                data = PrivacyData(emptyList(), emptyList(), emptyList()),
+                checks = listOf(
+                    CheckResult.CouldNotCheck(CheckId.ALWAYS_ON, "protection is off"),
+                    CheckResult.CouldNotCheck(CheckId.LOCKDOWN, "protection is off"),
+                ),
+            )
+        }
+        compose.onNodeWithTag(PrivacyTags.SCORE).assertTextContains("2 checks could not run · protection is off")
+        compose.onNodeWithTag(PrivacyTags.check(CheckId.ALWAYS_ON)).assertDoesNotExist()
+    }
+
     @Test fun failedCheckShowsWeightAndFix() {
         compose.setContent {
             Screen(checks = listOf(CheckResult.Failed(CheckId.LOCKDOWN, "Lockdown is off", "Open VPN settings")))
