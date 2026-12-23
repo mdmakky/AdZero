@@ -2,7 +2,9 @@ package app.adzero.vpn
 
 import app.adzero.firewall.FirewallStatus
 
+import android.content.ComponentName
 import android.content.Context
+import android.service.quicksettings.TileService
 import app.adzero.engine.ResolverStatus
 import app.adzero.firewall.LiveConnection
 import android.content.Intent
@@ -106,7 +108,7 @@ class Protection @Inject constructor(
     }
 
     @Suppress("DEPRECATION") // allNetworks: the replacement is asynchronous and this is a one-off check
-    internal fun anotherVpnIsActive(): Boolean {
+    fun anotherVpnIsActive(): Boolean {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         return connectivity.allNetworks.any {
             connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
@@ -116,16 +118,28 @@ class Protection @Inject constructor(
     internal fun setAlwaysOn(alwaysOn: Boolean, lockdown: Boolean) =
         mutable.update { it.copy(alwaysOn = alwaysOn, lockdown = lockdown) }
 
-    internal fun set(state: ProtectionState) = mutable.update {
-        if (state == ProtectionState.STARTING) {
-            networkChanges = 0
-            ProtectionStatus(state)
-        } else {
-            it.copy(state = state)
+    internal fun set(state: ProtectionState) {
+        mutable.update {
+            if (state == ProtectionState.STARTING) {
+                networkChanges = 0
+                ProtectionStatus(state)
+            } else {
+                it.copy(state = state)
+            }
         }
+        refreshTiles()
     }
 
-    internal fun setFirewall(status: FirewallStatus?) = mutable.update { it.copy(firewall = status) }
+    internal fun setFirewall(status: FirewallStatus?) {
+        val was = mutable.value.firewall != null
+        mutable.update { it.copy(firewall = status) }
+        if (was != (status != null)) refreshTiles()
+    }
+
+    /** M7: asks Android to redraw the tiles from the real state; they are not listening while the panel is closed. */
+    fun refreshTiles() {
+        for (name in TILES) runCatching { TileService.requestListeningState(context, ComponentName(context.packageName, name)) }
+    }
 
     internal fun setProfile(name: String?) = mutable.update { it.copy(activeProfile = name) }
 
@@ -144,6 +158,7 @@ class Protection @Inject constructor(
     }
 
     private companion object {
+        val TILES = listOf("app.adzero.ProtectionTileService", "app.adzero.FirewallTileService")
         val RUNNING = setOf(ProtectionState.STARTING, ProtectionState.ON, ProtectionState.RECOVERING)
     }
 }

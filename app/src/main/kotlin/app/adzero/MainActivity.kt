@@ -177,7 +177,18 @@ class MainActivity : ComponentActivity() {
         }
         // The profile tile's long press (QS_TILE_PREFERENCES) opens the profile list, after the graph is set.
         val fromTile = intent?.action == TileService.ACTION_QS_TILE_PREFERENCES
-        LaunchedEffect(fromTile) { if (fromTile) open(PROFILES) }
+        val tile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent?.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME, android.content.ComponentName::class.java)
+        } else {
+            @Suppress("DEPRECATION") intent?.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME)
+        }
+        LaunchedEffect(fromTile) {
+            if (fromTile) when (tile?.className) {
+                ProtectionTileService::class.java.name -> Unit // Home is already showing
+                FirewallTileService::class.java.name -> open(FIREWALL)
+                else -> open(PROFILES)
+            }
+        }
         val route = pendingRoute.value
         LaunchedEffect(route) { route?.let { open(it); pendingRoute.value = null } }
     }
