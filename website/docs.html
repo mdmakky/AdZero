@@ -42,7 +42,7 @@
   </div>
 </header>
 <main id="main" class="wrap doc">
-<nav class="doc-nav" aria-label="On this page"><a href="#install">Install</a><a href="#first">First run</a><a href="#fix">Fix a broken app or site</a><a href="#lists">Blocklists</a><a href="#dns">Encrypted DNS</a><a href="#firewall">App firewall</a><a href="#profiles">Profiles and automation</a><a href="#backup">Backup and upgrade</a><a href="#limits">Limits</a></nav>
+<nav class="doc-nav" aria-label="On this page"><a href="#install">Install</a><a href="#first">First run</a><a href="#fix">Fix a broken app or site</a><a href="#lists">Blocklists</a><a href="#dns">Encrypted DNS</a><a href="#firewall">App firewall</a><a href="#banking">Banking mode</a><a href="#profiles">Profiles and automation</a><a href="#backup">Backup and upgrade</a><a href="#limits">Limits</a></nav>
 <article>
 <h1>Documentation</h1>
 <p class="lede">How to install AdZero, set it up, and fix things when a block gets in the way.</p>
@@ -54,7 +54,7 @@
 <ol><li>Download <code>AdZero-0.8.0.apk</code> and its <code>.sha256</code> file.</li><li>On a computer, run <code>shasum -a 256 AdZero-0.8.0.apk</code> and check that the result matches the published checksum.</li><li>Open the APK on your phone and allow “install unknown apps” when Android asks.</li></ol>
 <h2 id="first">First run</h2>
 <p>Turn on Protection. Android asks you to allow a VPN connection. It ends on your phone and there is no AdZero server behind it. Android runs one VPN at a time, so another VPN app has to be off.</p>
-<p>Two things are optional. Usage access lets AdZero show data use per app. Quick Settings tiles let you switch protection, the firewall or a profile from the notification shade.</p>
+<p>Two things are optional. Usage access lets AdZero show data use per app, and Banking mode needs it. Quick Settings tiles let you switch protection, the firewall or a profile from the notification shade.</p>
 <p>If you set a Private DNS hostname in Android settings, change it to Automatic. Otherwise sites stop loading while AdZero is on.</p>
 <h2 id="fix">Fix a broken app or site</h2>
 <ol><li>Open Activity, then Log, then Blocked.</li><li>Find the name that was blocked when the problem happened.</li><li>Tap it and choose Always allow. It can take about a minute to apply.</li></ol>
@@ -66,10 +66,15 @@
 <p>Choose Cloudflare, Quad9 or your own resolver, over HTTPS or TLS. You can add an encrypted fallback for when the main one stops answering. If none answers, lookups fail. They are never sent unencrypted.</p>
 <h2 id="firewall">App firewall</h2>
 <p>The firewall is experimental and off by default. Find it under Advanced. Each app can be allowed or blocked on Wi-Fi, on mobile data, while roaming, and when the screen is off. Turning it on or off restarts protection, so open connections reconnect. Android system components are never blocked.</p>
+<h2 id="banking">Banking mode</h2>
+<p>Some banking and payment apps refuse to run while a VPN is on. Banking mode turns AdZero’s VPN off while one you picked is open.</p>
+<ol><li>Open Advanced, then Banking mode.</li><li>Allow Usage access when asked. It tells AdZero which app is open.</li><li>Add your apps and turn on Banking mode.</li></ol>
+<p>Protection comes back 8 seconds after you leave the app. You can change that to 5, 15 or 30 seconds, or tap Resume now in the notification.</p>
+<ul><li>While paused, nothing is filtered in any app, and the app firewall is off.</li><li>A pause ends after 30 minutes at most, even if the app is still open.</li><li>Pausing takes a second or two. If the app complains the first time, close it and open it again.</li><li>It can’t pause while Android’s “Block connections without VPN” is on, because the banking app would lose its internet.</li></ul>
 <h2 id="profiles">Profiles and automation</h2>
 <p>A profile holds app rules, the default for other apps, and domain rules. Lists, DNS provider and logging apply to every profile. Switch profiles by hand, on a schedule, or when the screen turns off or the network changes. A profile you choose by hand stays until the next change.</p>
 <h2 id="backup">Backup and upgrade</h2>
-<p>Settings can export your rules, profiles and settings to a file, with an optional password. AdZero never stores the password, so a forgotten one can’t be recovered. Logs and statistics are not included.</p>
+<p>Settings can export your rules, profiles and settings to a file, with an optional password. AdZero never stores the password, so a forgotten one can’t be recovered. Logs, statistics and Banking mode choices are not included.</p>
 <p>To upgrade, install the new APK over the old one. Android accepts it only if both were signed with the same key.</p>
 <h2 id="limits">Limits</h2>
 <ul><li>Ads served from the same address as the content, as on YouTube and many social feeds, can’t be separated.</li><li>Apps with their own encrypted DNS or fixed server addresses can skip the check.</li><li>Names that exist only on your home or work network don’t resolve while AdZero is on.</li><li>If Android stops AdZero, lookups go unfiltered until it restarts, which can take about 15 minutes.</li><li>A threat list names sites its publisher reported. A listing is not proof, and lists can be wrong.</li></ul>

@@ -167,6 +167,13 @@ p { color: var(--text-2); text-wrap: pretty; }
 .f-pair section + section { margin-top: clamp(0px, 10vw, 152px); }
 .f-pair .ui { width: 100%; }
 
+/* Banking mode: two phones flank the text and sink below the section edge */
+.f-bank { --pw: clamp(200px, 21vw, 300px); margin-top: var(--gap); border-bottom: 1px solid var(--line-2); overflow: clip; }
+.f-bank-in { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: clamp(32px, 6vw, 96px); min-height: calc(var(--pw) * 1.9); }
+.f-bank .phone { align-self: start; margin-bottom: calc(var(--pw) * -.5); }
+.f-bank .f-text { align-self: center; padding-bottom: 40px; }
+.f-bank .phone:last-child { margin-top: calc(var(--pw) * .3); margin-bottom: calc(var(--pw) * -.8); }
+
 .f-prof { margin-top: var(--gap); }
 .prof { margin-top: 48px; border-top: 1px solid var(--line-2); }
 .prof label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 32px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
@@ -335,6 +342,9 @@ p { color: var(--text-2); text-wrap: pretty; }
   .f-dns-art .phone { left: 0; }
   .f-dns-art .phone + .phone { right: 0; }
   .f-fire .f-text { order: -1; }
+  .f-bank { --pw: clamp(130px, 42vw, 300px); }
+  .f-bank-in { grid-template-columns: auto auto; justify-content: space-between; gap: 40px 16px; min-height: 0; }
+  .f-bank .f-text { grid-column: 1 / -1; order: -1; padding: 0; }
   .f-pair section + section { margin-top: 32px; }
   .prof label { grid-template-columns: 1fr; padding: 12px 0; }
   .prof span { max-height: 0; font-size: 1.0625rem; transition: opacity .28s; translate: 12px !important; }

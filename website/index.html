@@ -152,6 +152,18 @@ FIRST VIEWPORT: Giant ring centred, tilted phone through it. "Your Phone." upper
     </section>
   </div>
 
+  <section class="f-bank" aria-labelledby="bank-h">
+    <div class="wrap f-bank-in">
+      <div class="phone"><div class="screen"><img src="assets/screens/banking.webp" width="720" height="1600" loading="lazy" alt="Banking mode screen: on, with one app picked, resuming 8 seconds after you leave it."></div></div>
+      <div class="f-text">
+        <h2 id="bank-h">Steps aside for your bank</h2>
+        <p>Some banking apps won’t run while a VPN is on. Pick yours, and Banking mode turns AdZero’s VPN off while one is open. Protection comes back seconds after you leave.</p>
+        <p class="caveat">While paused, nothing is filtered in any app, and the firewall is off too. A pause lasts 30 minutes at most. It needs Usage access, so AdZero can see which app is open.</p>
+      </div>
+      <div class="phone"><div class="screen"><img src="assets/screens/paused.webp" width="720" height="1600" loading="lazy" alt="Home screen reading: Paused for Demo Bank. Nothing is filtered right now."></div></div>
+    </div>
+  </section>
+
   <section class="f-prof wrap" aria-labelledby="prof-h">
     <div class="f-text">
       <h2 id="prof-h">A profile for each part of the day</h2>
@@ -231,7 +243,7 @@ FIRST VIEWPORT: Giant ring centred, tilted phone through it. "Your Phone." upper
     <figure><div class="phone"><div class="screen"><img src="assets/screens/fw.webp" width="720" height="1600" loading="lazy" alt="App firewall list with YouTube set to Wi-Fi only."></div></div><figcaption><b>App firewall</b> Every rule readable at a glance.</figcaption></figure>
     <figure><div class="phone"><div class="screen"><img src="assets/screens/templates.webp" width="720" height="1600" loading="lazy" alt="New profile dialog with Home, Work, Study, Sleep and Gaming templates."></div></div><figcaption><b>Profiles</b> Start from a template.</figcaption></figure>
   </div>
-  <p class="wrap fine">Captured from AdZero 0.8.0 on an Android 15 test device. The figures are from that test session. App names and logos belong to their owners.</p>
+  <p class="wrap fine">Captured from AdZero 0.8.0 on an Android 15 test device. The figures are from that test session. Demo Bank is a stand-in app made for these screens. Other app names and logos belong to their owners.</p>
 </section>
 
 <section class="faq wrap" id="faq" aria-labelledby="faq-h">
@@ -240,6 +252,7 @@ FIRST VIEWPORT: Giant ring centred, tilted phone through it. "Your Phone." upper
     <details open><summary>What can’t AdZero block?</summary><p>Ads that come from the same address as the content, as on YouTube and many social feeds. Blocking a lookup can’t separate the two. Apps with their own encrypted DNS or fixed server addresses can also skip the check. AdZero removes many ads, not all of them.</p></details>
     <details><summary>Which phones does it work on?</summary><p>Android 10 or later. The app firewall needs a 64-bit phone; on 32-bit phones AdZero still blocks ads and trackers through DNS. Root is not needed.</p></details>
     <details><summary>Why does it ask for VPN permission?</summary><p>Android’s VPN connection is the way an app without root can check lookups from other apps. AdZero’s connection ends on your phone. It does not hide your IP address or change your location.</p><p>Android runs one VPN at a time, so AdZero can’t run alongside another VPN app.</p></details>
+    <details><summary>Will my banking app work?</summary><p>If it refuses to run behind a VPN, add it to Banking mode. AdZero then turns its VPN off while that app is open. The pause takes a second or two, so the app may still complain the first time; close it and open it again. AdZero does not hide the VPN from other apps, and it can’t fix a bank app that refuses for another reason.</p><p>Banking mode can’t pause while Android’s “Block connections without VPN” is on.</p></details>
     <details><summary>How does DNS protection work?</summary><p>Each name an app looks up is checked against your rules and lists. Blocked names get an empty answer. Allowed names go encrypted to the resolver you chose. If you set a Private DNS hostname in Android settings, sites stop loading while AdZero is on; the app detects this and tells you.</p></details>
     <details><summary>Is the app firewall finished?</summary><p>It works, and it is labelled Experimental in the app. It is off until you turn it on. When it is on, app traffic passes through AdZero’s engine on the phone so each app’s rule can be applied.</p></details>
     <details><summary>What does AdZero know about me?</summary><p>The people who make AdZero receive nothing from the app. Your lookup history stays on the phone, limited in size and age, and you can clear it or turn it off. Your DNS provider does see the names it answers.</p></details>
