@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: a catalog of the design system for visual review. Not in release. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".DesignCatalogActivity"
+            android:exported="true"
+            android:label="AdZero design catalog"
+            android:theme="@style/Theme.AdZero" />
+    </application>
+</manifest>
