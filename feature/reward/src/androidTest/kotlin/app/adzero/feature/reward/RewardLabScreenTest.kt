@@ -1,5 +1,6 @@
 package app.adzero.feature.reward
 
+import app.adzero.engine.Mask
 import app.adzero.design.TIPS_TAG
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +38,8 @@ class RewardLabScreenTest {
     private fun show(selected: String? = "com.example.towers", dark: Boolean = true) = compose.setContent {
         Themed(dark) {
             RewardLabScreen(
-                names.keys.toList(), selected, "Home", rows, NOW, names::get, ::familyName,
-                onSelectApp = { log += it }, onSwitchProfile = { log += "switch" }, onBack = {},
+                names.keys.toList(), selected, rows, NOW, names::get, ::familyName,
+                onSelectApp = { log += it }, onBack = {},
             )
         }
     }
@@ -65,19 +66,32 @@ class RewardLabScreenTest {
         assertEquals(listOf("com.example.puzzle", null), log)
     }
 
-    @Test fun profileIsReadOnlyWithASwitchLink() {
+    @Test fun anyAppHasNoSameAsNoteAndTipsExplainTheLimits() {
         show(selected = null)
         compose.onNodeWithTag(RewardTags.APP_PICKER).assertTextContains("Any app")
-        compose.onNodeWithText("Home").assertIsDisplayed().performClick() // the profile row opens the switcher
+        compose.onNodeWithText("Same as any app", substring = true).assertDoesNotExist()
         compose.onNodeWithTag(TIPS_TAG).performClick()
         compose.onNodeWithText("go around AdZero", substring = true).assertIsDisplayed()
-        assertEquals(listOf("switch"), log)
+    }
+
+    @Test fun aFirewallBlockedAppSaysNoAdsLoad() {
+        compose.setContent {
+            Themed { RewardLabScreen(names.keys.toList(), "com.example.puzzle", rows, NOW, names::get, ::familyName, {}, {}, firewallBlocks = Mask.ALL_NETWORKS) }
+        }
+        compose.onNodeWithTag(RewardTags.LAB_SUMMARY).assertTextContains("firewall blocks this app’s internet", substring = true)
+    }
+
+    @Test fun anAppWithoutAllowanceSaysItIsTheSameAsAnyApp() {
+        compose.setContent {
+            Themed { RewardLabScreen(names.keys.toList(), "com.example.puzzle", rows.map { it.copy(allowedUntil = null) }, NOW, names::get, ::familyName, {}, {}) }
+        }
+        compose.onNodeWithTag(RewardTags.LAB_SUMMARY).assertTextContains("Same as any app", substring = true)
     }
 
     @Test fun screenshots() {
         var dark by mutableStateOf(true)
         compose.setContent {
-            Themed(dark) { RewardLabScreen(names.keys.toList(), "com.example.towers", "Home", rows, NOW, names::get, ::familyName, {}, {}, {}) }
+            Themed(dark) { RewardLabScreen(names.keys.toList(), "com.example.towers", rows, NOW, names::get, ::familyName, {}, {}) }
         }
         compose.capture("reward-lab-dark")
         dark = false

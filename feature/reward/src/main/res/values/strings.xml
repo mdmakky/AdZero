@@ -96,7 +96,6 @@
     <string name="reward_rule_low">Low: a single blocked lookup, only unlisted ad hosts, or an app Android did not name.</string>
 
     <string name="reward_lab_any_app">Any app</string>
-    <string name="reward_lab_profile">Profile</string>
     <string name="reward_lab_limits">This shows what AdZero would answer, worked out on this phone with no network request. Apps that use their own encrypted DNS or fixed addresses go around AdZero.</string>
     <string name="reward_role_config">Config</string>
     <string name="reward_role_ad_request">Ad request</string>
@@ -113,7 +112,7 @@
     <string name="reward_verdict_malware">Blocked by a malware list</string>
     <string name="reward_verdict_failed">Could not check</string>
     <string name="reward_lab_lede">Which ad servers AdZero blocks right now.</string>
-    <string name="reward_lab_how">Pick an app to see what AdZero answers for it, including any time-limited allowance you gave it. Switch profile to compare.</string>
+    <string name="reward_lab_how">Lists and rules work the same for every app. Pick an app to also see its ad allowance and whether the firewall blocks it. The active profile’s rules are included.</string>
     <string name="reward_lab_app_label">App</string>
     <string name="reward_lab_count">%1$d of %2$d blocked</string>
     <string name="reward_lab_all_blocked">Ads from these networks won’t load.</string>
@@ -122,4 +121,8 @@
     <string name="reward_lab_blocked">Blocked</string>
     <string name="reward_lab_allowed">Allowed</string>
     <string name="reward_lab_unknown">Unknown</string>
+    <string name="reward_lab_same_as_any">Same as any app: this app has no ad allowance.</string>
+    <string name="reward_lab_firewall_all">The firewall blocks this app’s internet, so no ads load in it.</string>
+    <string name="reward_lab_firewall_wifi">The firewall blocks this app on Wi-Fi, so no ads load there.</string>
+    <string name="reward_lab_firewall_mobile">The firewall blocks this app on mobile data, so no ads load there.</string>
 </resources>
