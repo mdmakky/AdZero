@@ -11,12 +11,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,8 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.adzero.design.AdZero
+import app.adzero.design.AzButton
+import app.adzero.design.AzButtonKind
+import app.adzero.design.AzPillButton
 import app.adzero.design.ScreenHeader
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.vpn.NetAction
 import app.adzero.vpn.NetCheck
 import app.adzero.vpn.NetCheckId
@@ -78,45 +80,48 @@ fun NetworkDiagnosticsScreen(
                 )
                 Small(stringResource(R.string.diag_read_only))
             }
-            Row(Modifier.padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                Button(onRun, Modifier.testTag(DiagnosticsTags.RUN), enabled = !running) {
-                    Text(stringResource(if (running) R.string.diag_running_short else if (checks.isEmpty()) R.string.diag_run else R.string.diag_run_again))
-                }
+            Row(Modifier.padding(start = Space.l, end = Space.l, top = Space.s, bottom = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                AzButton(
+                    stringResource(if (running) R.string.diag_running_short else if (checks.isEmpty()) R.string.diag_run else R.string.diag_run_again),
+                    onRun,
+                    Modifier.testTag(DiagnosticsTags.RUN),
+                    enabled = !running,
+                )
                 if (!running && checks.any { it.status == NetStatus.FAILED || it.status == NetStatus.WARNING }) {
-                    OutlinedButton(onRerunFailed, Modifier.testTag(DiagnosticsTags.RERUN_FAILED)) { Text(stringResource(R.string.diag_rerun_failed)) }
+                    AzButton(stringResource(R.string.diag_rerun_failed), onRerunFailed, Modifier.testTag(DiagnosticsTags.RERUN_FAILED), AzButtonKind.Ghost)
                 }
             }
         }
-        items(checks, key = { it.id }) { CheckRow(it, onAction) }
+        itemsIndexed(checks, key = { _, it -> it.id }) { i, c -> CheckRow(c, onAction, Modifier.azGroupItem(i, checks.size)) }
     }
 }
 
 @Composable
-private fun CheckRow(c: NetCheck, onAction: (NetAction) -> Unit) {
+private fun CheckRow(c: NetCheck, onAction: (NetAction) -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable(c.id) { mutableStateOf(c.status == NetStatus.FAILED) }
     val status = stringResource(c.status.label)
     Column(
-        Modifier.fillMaxWidth().animateContentSize().clickable { open = !open }.heightIn(min = 56.dp)
-            .padding(horizontal = Space.l, vertical = Space.s).testTag(DiagnosticsTags.ROW),
+        modifier.fillMaxWidth().animateContentSize().clickable { open = !open }.heightIn(min = 56.dp)
+            .padding(horizontal = Space.m, vertical = Space.sm).testTag(DiagnosticsTags.ROW),
     ) {
         Row(Modifier.semantics(mergeDescendants = true) { stateDescription = status }, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
             Text(status, style = MaterialTheme.typography.labelLarge, color = c.status.color())
             Column(Modifier.weight(1f)) {
-                Text(stringResource(c.id.label), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(c.id.label), style = MaterialTheme.typography.titleMedium)
                 Small(c.summary)
             }
         }
         if (open) {
             Small(c.detail, Modifier.padding(top = Space.xs))
-            c.action?.let { a -> TextButton({ onAction(a) }) { Text(stringResource(a.label)) } }
+            c.action?.let { a -> AzPillButton(stringResource(a.label), { onAction(a) }, Modifier.padding(top = Space.s)) }
         }
     }
 }
 
 @Composable
 internal fun NetStatus.color(): Color = when (this) {
-    NetStatus.PASSED -> MaterialTheme.colorScheme.primary
-    NetStatus.WARNING -> MaterialTheme.colorScheme.tertiary
+    NetStatus.PASSED -> AdZero.colors.ok
+    NetStatus.WARNING -> AdZero.colors.warn
     NetStatus.FAILED -> MaterialTheme.colorScheme.error
     NetStatus.UNSUPPORTED -> MaterialTheme.colorScheme.onSurfaceVariant
 }

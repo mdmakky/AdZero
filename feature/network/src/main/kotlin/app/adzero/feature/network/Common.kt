@@ -1,5 +1,6 @@
 package app.adzero.feature.network
 
+import app.adzero.design.AdZero
 import android.text.format.Formatter
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.adzero.data.DayUsage
 import app.adzero.design.Space
+import app.adzero.design.azFilterChipColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -60,7 +62,7 @@ internal fun RangeChips(range: NetRange, onChange: (NetRange) -> Unit) {
                 NetRange.WEEK -> R.string.net_range_week
                 NetRange.MONTH -> R.string.net_range_month
             }
-            FilterChip(selected = r == range, onClick = { onChange(r) }, label = { Text(stringResource(label)) })
+            FilterChip(selected = r == range, onClick = { onChange(r) }, label = { Text(stringResource(label)) }, colors = azFilterChipColors())
         }
     }
 }
@@ -79,17 +81,27 @@ internal fun Bars(epochDays: List<Long>, lower: List<Long>, upper: List<Long>, l
     val max = totals.max().coerceAtLeast(1)
     val peak = totals.indices.maxBy { totals[it] }
     val description = stringResource(R.string.net_chart_description, epochDays.size, format(totals[peak]), day(epochDays[peak]))
+    val past = c.surfaceContainerHigh
+    val pastTop = c.surfaceContainerHighest
     Column(Modifier.padding(horizontal = Space.l, vertical = Space.s)) {
-        Canvas(Modifier.fillMaxWidth().height(96.dp).semantics { contentDescription = description }) {
+        // Prototype bars: rounded columns, earlier days muted, the last day (today) in Mangrove and Mint.
+        Canvas(Modifier.fillMaxWidth().height(112.dp).semantics { contentDescription = description }) {
             val slot = size.width / epochDays.size
-            val w = (slot * 0.6f).coerceAtLeast(2f)
+            val w = (slot * 0.72f).coerceAtLeast(2f)
+            val r = CornerRadius(minOf(w / 4, 6.dp.toPx()))
+            val floor = 3.dp.toPx() // an empty day still shows a stub
             for (i in epochDays.indices) {
+                val today = i == epochDays.lastIndex
                 val x = i * slot + (slot - w) / 2
                 val low = size.height * lower[i] / max
                 val up = size.height * upper[i] / max
-                drawRoundRect(c.surfaceContainerHighest, Offset(x, 0f), Size(w, size.height), CornerRadius(w / 4))
-                drawRect(c.primary, Offset(x, size.height - low), Size(w, low))
-                drawRect(c.tertiary, Offset(x, size.height - low - up), Size(w, up))
+                val all = (low + up).coerceAtLeast(floor)
+                drawRoundRect(if (today) c.primary.copy(alpha = 0.55f) else pastTop, Offset(x, size.height - all), Size(w, all), r)
+                if (low > 0f) {
+                    val lowColor = if (today) c.primaryContainer else past
+                    drawRoundRect(lowColor, Offset(x, size.height - low), Size(w, low), r)
+                    if (up > 0f) drawRect(lowColor, Offset(x, size.height - low), Size(w, minOf(low, r.y)))
+                }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = Space.xs), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -117,9 +129,14 @@ internal fun Body(text: String, modifier: Modifier = Modifier) = Text(
 
 /** A number with its label under it; [value] in the display style. */
 @Composable
-internal fun Figure(value: String, label: String, modifier: Modifier = Modifier) {
+internal fun Figure(value: String, label: String, modifier: Modifier = Modifier, accent: Boolean = false) {
     Column(modifier.semantics(mergeDescendants = true) {}) {
-        Text(value, style = MaterialTheme.typography.titleLarge)
+        Text(
+            value,
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+            color = if (accent) AdZero.colors.accentText else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
         Small(label)
     }
 }
@@ -131,24 +148,24 @@ internal fun ValueRow(title: String, detail: String?, value: String, onClick: ((
         modifier.fillMaxWidth()
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .heightIn(min = 56.dp)
-            .padding(horizontal = Space.l, vertical = Space.s)
+            .padding(horizontal = Space.m, vertical = Space.s)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.m),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             detail?.let { Small(it) }
         }
-        Text(value, style = MaterialTheme.typography.labelLarge)
+        Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** A thin proportion bar under a list row. */
+/** A thin proportion bar under a list row; drawn inside a grouped item, so its track sits on surfaceContainerLow. */
 @Composable
-internal fun Share(fraction: Float) {
+internal fun Share(fraction: Float, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    Canvas(Modifier.fillMaxWidth().height(4.dp).padding(horizontal = Space.l)) {
+    Canvas(modifier.fillMaxWidth().padding(horizontal = Space.m).height(4.dp)) {
         drawRoundRect(c.surfaceContainerHighest, cornerRadius = CornerRadius(size.height / 2))
         drawRoundRect(c.primary, size = Size(size.width * fraction.coerceIn(0f, 1f), size.height), cornerRadius = CornerRadius(size.height / 2))
     }

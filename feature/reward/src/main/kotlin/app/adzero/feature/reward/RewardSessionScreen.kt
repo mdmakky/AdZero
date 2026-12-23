@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,12 +20,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import app.adzero.data.AdSession
 import app.adzero.data.AdSessionDomain
+import app.adzero.design.AzGroup
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.engine.AdFinding
+import app.adzero.design.AzDialog
+import app.adzero.design.Tone
+import app.adzero.design.R as DesignR
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 
 /**
  * One ad activity: facts first, then each domain with its verdict, then one inference with its confidence.
@@ -52,14 +59,16 @@ fun RewardSessionScreen(
         if (session == null) return@LazyColumn
         item {
             SectionTitle(stringResource(R.string.reward_facts))
-            InfoRow(stringResource(R.string.reward_fact_started), time(session.startedAt))
-            InfoRow(stringResource(R.string.reward_fact_last), time(session.lastAt))
-            InfoRow(stringResource(R.string.reward_fact_app), appLabel(session.uid, session.packageName, appName))
-            InfoRow(stringResource(R.string.reward_fact_networks), networks(familiesOf(session.families), familyName))
+            AzGroup(dividerInset = 16.dp) {
+                row { InfoRow(stringResource(R.string.reward_fact_started), time(session.startedAt)) }
+                row { InfoRow(stringResource(R.string.reward_fact_last), time(session.lastAt)) }
+                row { InfoRow(stringResource(R.string.reward_fact_app), appLabel(session.uid, session.packageName, appName)) }
+                row { InfoRow(stringResource(R.string.reward_fact_networks), networks(familiesOf(session.families), familyName)) }
+            }
         }
         if (!domains.isNullOrEmpty()) {
             item { SectionTitle(stringResource(R.string.reward_domains)) }
-            items(domains, key = { "${it.domain}-${it.blocked}" }) { d ->
+            itemsIndexed(domains, key = { _, it -> "${it.domain}-${it.blocked}" }) { i, d ->
                 InfoRow(
                     d.domain,
                     stringResource(
@@ -72,13 +81,14 @@ fun RewardSessionScreen(
                                 ?: stringResource(R.string.reward_blocked)
                         },
                     ),
+                    Modifier.azGroupItem(i, domains.size),
                 )
             }
         }
         item {
             SectionTitle(stringResource(R.string.reward_inference))
             Column(
-                Modifier.padding(horizontal = Space.l, vertical = Space.xs).testTag(RewardTags.INFERENCE),
+                Modifier.padding(start = Space.l, end = Space.l, top = Space.xs, bottom = Space.l).testTag(RewardTags.INFERENCE),
                 verticalArrangement = Arrangement.spacedBy(Space.s),
             ) {
                 Text(
@@ -100,17 +110,19 @@ fun RewardSessionScreen(
         }
     }
     if (rules) {
-        AlertDialog(
-            onDismissRequest = { rules = false },
-            title = { Text(stringResource(R.string.reward_rules_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                    listOf(R.string.reward_rule_high, R.string.reward_rule_medium, R.string.reward_rule_low)
-                        .forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
-                }
-            },
-            confirmButton = { TextButton({ rules = false }) { Text(stringResource(R.string.reward_ok)) } },
-        )
+        AzDialog(
+            title = stringResource(R.string.reward_rules_title),
+            confirmLabel = stringResource(R.string.reward_ok),
+            onConfirm = { rules = false },
+            onDismiss = { rules = false },
+            icon = painterResource(DesignR.drawable.ic_info),
+            tone = Tone.Neutral,
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                listOf(R.string.reward_rule_high, R.string.reward_rule_medium, R.string.reward_rule_low)
+                    .forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
     }
 }
 

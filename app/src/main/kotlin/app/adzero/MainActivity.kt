@@ -11,6 +11,13 @@ import androidx.annotation.RequiresApi
 import android.os.Bundle
 import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import app.adzero.data.InstalledPackage
 import app.adzero.feature.network.AppUsageScreen
 import app.adzero.feature.settings.EncryptedDnsScreen
@@ -37,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +59,15 @@ import androidx.navigation.navArgument
 import app.adzero.data.Settings
 import app.adzero.data.ThemeMode
 import app.adzero.design.AdZeroTheme
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.unit.IntOffset
+import androidx.navigation.NavBackStackEntry
+import app.adzero.design.Motion
 import app.adzero.feature.activity.ActivityScreen
 import app.adzero.feature.filters.FiltersScreen
 import app.adzero.feature.filters.ListPreset
@@ -136,11 +153,53 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Destinations(settings: Settings) {
         val nav = rememberNavController()
-        val back: () -> Unit = { nav.popBackStack(HOME, inclusive = false) }
+        val entry by nav.currentBackStackEntryAsState()
+        val tab = tabOf(entry?.destination?.route)
+        // "Back" from a tab's first screen returns to that tab's root; from a tab root, to Home.
+        val back: () -> Unit = {
+            val root = tabOf(nav.currentDestination?.route).root
+            if (nav.currentDestination?.route == root || !nav.popBackStack(root, inclusive = false)) nav.popBackStack(HOME, inclusive = false)
+        }
         fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
 
-        NavHost(nav, startDestination = HOME) {
+        // ponytail: one back stack; a tab tap starts that tab fresh. Per-tab saved stacks if people miss their place.
+        fun select(t: Tab) {
+            nav.popBackStack(HOME, inclusive = false)
+            if (t != Tab.Home) open(t.root)
+        }
+
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0),
+            bottomBar = { AdZeroNavBar(tab, ::select) },
+        ) { pad ->
+        // Push/pop: 280 ms shared-axis slide. Tab to tab: a plain fade. The system animation scale (0 = reduced motion) applies.
+        fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSwitch() =
+            Tab.entries.any { it.root == initialState.destination.route } && Tab.entries.any { it.root == targetState.destination.route }
+        val slide = tween<IntOffset>(Motion.MEDIUM, easing = Motion.Emphasized)
+        NavHost(
+            nav, startDestination = HOME, modifier = Modifier.padding(pad).consumeWindowInsets(pad),
+            enterTransition = { if (tabSwitch()) fadeIn(tween(Motion.MEDIUM)) else slideInHorizontally(slide) { it / 10 } + fadeIn(tween(Motion.MEDIUM)) },
+            exitTransition = { if (tabSwitch()) fadeOut(tween(Motion.FAST)) else slideOutHorizontally(slide) { -it / 10 } + fadeOut(tween(Motion.FAST)) },
+            popEnterTransition = { if (tabSwitch()) fadeIn(tween(Motion.MEDIUM)) else slideInHorizontally(slide) { -it / 10 } + fadeIn(tween(Motion.MEDIUM)) },
+            popExitTransition = { if (tabSwitch()) fadeOut(tween(Motion.FAST)) else slideOutHorizontally(slide) { it / 10 } + fadeOut(tween(Motion.FAST)) },
+        ) {
             composable(HOME) { Home(settings, onOpen = ::open) }
+            composable(PROTECTION) {
+                val profiles: ProfilesViewModel = hiltViewModel()
+                val all by profiles.all.collectAsStateWithLifecycle()
+                ProtectionHub(settings.primary.label, all?.firstOrNull { it.active }?.name, onOpen = ::open)
+            }
+            composable(INSIGHTS) {
+                // The prototype's Insights: one tab, switched between Privacy, Network and the log.
+                var segment by rememberSaveable { mutableIntStateOf(0) }
+                val top: @Composable () -> Unit = { InsightsHeader(segment) { segment = it } }
+                when (segment) {
+                    0 -> Privacy(settings, onOpen = ::open, onBack = back, top = top) { InsightsRewardLink(::open) }
+                    1 -> Network(onOpen = ::open, onBack = back, top = top) { InsightsHealthLink(::open) }
+                    else -> Activity(settings, back, top)
+                }
+            }
             composable(ACTIVITY) { Activity(settings, back) }
             composable(FILTERS) { Filters(settings, onOpen = ::open, onBack = back) }
             composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = back) }
@@ -183,6 +242,7 @@ class MainActivity : ComponentActivity() {
             // Also opened from the firewall settings; from home `popBackStack` is the same as `back`.
             composable(SETTINGS) { Settings(settings, viewModel, onOpen = ::open, onBack = { nav.popBackStack() }) }
         }
+        }
         // The profile tile's long press (QS_TILE_PREFERENCES) opens the profile list, after the graph is set.
         val fromTile = intent?.action == TileService.ACTION_QS_TILE_PREFERENCES
         val tile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -193,8 +253,11 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(fromTile) {
             if (fromTile) when (tile?.className) {
                 ProtectionTileService::class.java.name -> Unit // Home is already showing
-                FirewallTileService::class.java.name -> open(FIREWALL)
-                else -> open(PROFILES)
+                FirewallTileService::class.java.name -> select(Tab.Apps)
+                else -> {
+                    select(Tab.Protection)
+                    open(PROFILES)
+                }
             }
         }
         val route = pendingRoute.value
@@ -228,6 +291,7 @@ class MainActivity : ComponentActivity() {
             status = status,
             consentDenied = consentDenied,
             dnsProvider = settings.primary.label,
+            firewallOn = settings.firewallEnabled,
             onTurnOn = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -238,17 +302,13 @@ class MainActivity : ComponentActivity() {
                 }
             },
             onTurnOff = viewModel::stopProtection,
-            onOpenActivity = { onOpen(ACTIVITY) },
             onOpenFilters = { onOpen(FILTERS) },
             onOpenFirewall = { onOpen(FIREWALL) },
             onOpenSettings = { onOpen(SETTINGS) },
             profileChip = { snackbar ->
                 ProfileChip(all.orEmpty(), profiles::setActive, onManage = { onOpen(PROFILES) }, snackbar = snackbar)
             },
-            onOpenPrivacy = { onOpen(PRIVACY) },
-            onOpenReward = { onOpen(REWARD) },
-            onOpenNetwork = { onOpen(NETWORK) },
-            onOpenHealth = { onOpen(HEALTH) },
+            onOpenDns = { onOpen(ENCRYPTED_DNS) },
         )
     }
 
@@ -267,7 +327,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Network(onOpen: (String) -> Unit, onBack: () -> Unit) {
+    private fun Network(onOpen: (String) -> Unit, onBack: () -> Unit, top: (@Composable () -> Unit)? = null, bottom: (@Composable () -> Unit)? = null) {
         val model: NetworkViewModel = hiltViewModel()
         val apps = names(model)
         val usage by model.todayUsage.collectAsStateWithLifecycle()
@@ -296,6 +356,8 @@ class MainActivity : ComponentActivity() {
             onRunDiagnostics = { model.runChecks() },
             onOpenReports = { onOpen(NETWORK_REPORTS) },
             onBack = onBack,
+            top = top,
+            bottom = bottom,
         )
     }
 
@@ -376,7 +438,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Activity(settings: Settings, onBack: () -> Unit) {
+    private fun Activity(settings: Settings, onBack: () -> Unit, top: (@Composable () -> Unit)? = null) {
         val model: FiltersViewModel = hiltViewModel()
         val events by model.events.collectAsStateWithLifecycle()
         val blockedOnly by model.blockedOnly.collectAsStateWithLifecycle()
@@ -388,6 +450,7 @@ class MainActivity : ComponentActivity() {
             onSetRule = model::setRule,
             onClear = model::clearLog,
             onBack = onBack,
+            top = top,
         )
     }
 
@@ -487,7 +550,13 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Privacy(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+    private fun Privacy(
+        settings: Settings,
+        onOpen: (String) -> Unit,
+        onBack: () -> Unit,
+        top: (@Composable () -> Unit)? = null,
+        bottom: (@Composable () -> Unit)? = null,
+    ) {
         val model: PrivacyViewModel = hiltViewModel()
         val data by model.data.collectAsStateWithLifecycle()
         val range by model.range.collectAsStateWithLifecycle()
@@ -509,6 +578,8 @@ class MainActivity : ComponentActivity() {
             onOpenChecks = { onOpen(PRIVACY_CHECKS) },
             onFix = { fix(checklist, it, onOpen) },
             onBack = onBack,
+            top = top,
+            bottom = bottom,
         )
     }
 
@@ -863,8 +934,10 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private companion object {
+    internal companion object {
         const val HOME = "home"
+        const val PROTECTION = "protection"
+        const val INSIGHTS = "insights"
         const val ACTIVITY = "activity"
         const val FILTERS = "filters"
         const val SETTINGS = "settings"

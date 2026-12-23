@@ -1,5 +1,15 @@
 package app.adzero.feature.privacy
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import app.adzero.design.Brand
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -10,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -29,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.adzero.data.DomainStat
 import app.adzero.design.Space
+import app.adzero.design.azFilterChipColors
 import app.adzero.engine.AID_DNS
 import app.adzero.engine.Category
 import java.text.NumberFormat
@@ -119,28 +131,61 @@ internal fun RangeChips(range: PrivacyRange, onRangeChange: (PrivacyRange) -> Un
                         },
                     )
                 },
+                colors = azFilterChipColors(),
             )
         }
     }
 }
 
+/** One colour per [SPLIT_ORDER] slot: trackers Mint, ads Mangrove, malware red, other lists Leaf, your rules muted. */
+@Composable
+internal fun categoryColors(): List<Color> {
+    val c = MaterialTheme.colorScheme
+    return listOf(c.primary, c.primaryContainer, c.error, Brand.Leaf.copy(alpha = 0.7f), c.primaryContainer.copy(alpha = 0.45f))
+}
+
 /**
- * One stacked bar of blocked lookups by category, in violet shades only. Decorative: the same split is
- * always written out beside it.
+ * One stacked bar of blocked lookups by category, with a small gap between parts. Decorative: the same split
+ * is always written out in [CategoryLegend].
  */
 @Composable
 internal fun CategoryBar(parts: List<Long>) {
-    val c = MaterialTheme.colorScheme
-    val shades = listOf(c.primary, c.primaryContainer, c.secondary, c.outline, c.outlineVariant)
+    val track = MaterialTheme.colorScheme.surfaceContainerLow
+    val shades = categoryColors()
     val total = parts.sum().toFloat()
     Canvas(Modifier.fillMaxWidth().height(10.dp).padding(horizontal = Space.l)) {
-        drawRoundRect(c.surfaceContainerHighest, cornerRadius = CornerRadius(size.height / 2))
+        drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
+        val gap = 3.dp.toPx()
         var x = 0f
         parts.forEachIndexed { i, n ->
             if (n == 0L) return@forEachIndexed
             val w = size.width * n / total
-            drawRect(shades[i % shades.size], Offset(x, 0f), Size(w, size.height))
+            drawRoundRect(shades[i % shades.size], Offset(x, 0f), Size((w - gap).coerceAtLeast(2f), size.height), CornerRadius(size.height / 2))
             x += w
+        }
+    }
+}
+
+/** Dot, name and count per non-empty part; read out as one sentence, as [text]. */
+@Composable
+internal fun CategoryLegend(parts: List<Pair<String, Long>>, text: String) {
+    val shades = categoryColors()
+    FlowRow(
+        Modifier.padding(start = Space.l, end = Space.l, top = Space.sm).clearAndSetSemantics { this.text = AnnotatedString(text) },
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+        verticalArrangement = Arrangement.spacedBy(Space.xs),
+    ) {
+        parts.forEachIndexed { i, (label, n) ->
+            if (n == 0L) return@forEachIndexed
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(shades[i % shades.size]))
+                Text(
+                    "$label ${n.formatted()}",
+                    Modifier.padding(start = 6.dp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -153,15 +198,15 @@ internal fun LinkRow(title: String, detail: String, onClick: () -> Unit, modifie
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .heightIn(min = 56.dp)
-            .padding(horizontal = Space.l, vertical = Space.s),
+            .padding(horizontal = Space.m, vertical = Space.s),
         horizontalArrangement = Arrangement.spacedBy(Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(painterResource(DesignR.drawable.ic_next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(painterResource(DesignR.drawable.ic_next), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.outline)
     }
 }
 

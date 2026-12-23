@@ -108,12 +108,14 @@ class ProfilesTest {
         compose.onNodeWithText("A new profile starts with no rules. The template only sets its name and icon.").assertExists()
         val name = compose.onNode(hasSetTextAction())
         name.assertTextContains("Home")
-        template("Work").performClick() // suggestion follows the template
+        template("Work").performScrollTo().performClick() // suggestion follows the template
         name.assertTextContains("Work")
-        template("Custom").performClick()
+        template("Gaming").performScrollTo().performClick()
+        name.assertTextContains("Gaming")
+        template("Custom").performScrollTo().performClick()
         compose.onNodeWithText("Create").assertIsNotEnabled()
         name.performTextInput("Gym")
-        template("Home").performClick() // a typed name is kept
+        template("Home").performScrollTo().performClick() // a typed name is kept
         name.assertTextContains("Gym")
         compose.onNodeWithText("Create").assertIsEnabled().performClick()
         assertEquals(listOf("create=Gym,HOME"), calls)
@@ -171,10 +173,10 @@ class ProfilesTest {
         compose.onNodeWithTag(ProfileTags.APP_RULES).assertTextContains("40 app rules").performClick()
         val field = compose.onNode(hasSetTextAction())
         field.performScrollTo().performTextInput("nope")
-        compose.onNodeWithText("Block").performClick()
+        compose.onNodeWithText("Block").performScrollTo().performClick()
         compose.onNodeWithText("Enter a domain like example.com").assertExists()
         field.performTextReplacement("https://Ads.Example.com/path")
-        compose.onNodeWithText("Block").performClick()
+        compose.onNodeWithText("Block").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Delete rule for cdn.example.com").performScrollTo().performClick()
         assertEquals(listOf("unruled=${Mask.ALL_NETWORKS}", "apps", "rule=ads.example.com,false", "unrule=cdn.example.com"), calls)
     }

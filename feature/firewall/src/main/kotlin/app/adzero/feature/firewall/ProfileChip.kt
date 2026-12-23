@@ -1,6 +1,8 @@
 package app.adzero.feature.firewall
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -12,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.adzero.data.ProfileSummary
+import app.adzero.design.AzButton
+import app.adzero.design.AzButtonKind
+import app.adzero.design.AzPickCard
+import app.adzero.design.AzSheetHeader
 import app.adzero.design.Space
 import app.adzero.design.R as DesignR
 
@@ -53,19 +58,35 @@ fun ProfileChip(
         modifier = modifier.testTag(ProfileTags.CHIP),
     )
     if (open) {
-        ModalBottomSheet(onDismissRequest = { open = false }, modifier = Modifier.testTag(ProfileTags.SHEET)) {
+        ModalBottomSheet(
+            onDismissRequest = { open = false },
+            modifier = Modifier.testTag(ProfileTags.SHEET),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Space.l)) {
-                Text(
+                AzSheetHeader(
                     stringResource(R.string.profiles_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = Space.l).padding(bottom = Space.s).semantics { heading() },
+                    Modifier.semantics { heading() },
+                    icon = painterResource(DesignR.drawable.ic_user),
                 )
-                Column(Modifier.selectableGroup()) {
-                    profiles.forEach { p -> ProfileRow(p, { open = false; switch(p) }) }
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    profiles.forEach { p ->
+                        AzPickCard(
+                            title = p.name,
+                            selected = p.active,
+                            onClick = { open = false; switch(p) },
+                            modifier = Modifier.testTag(ProfileTags.row(p.id)),
+                            detail = counts(p),
+                            icon = painterResource(p.template.icon),
+                        )
+                    }
                 }
-                TextButton({ open = false; onManage() }, Modifier.padding(horizontal = Space.s)) {
-                    Text(stringResource(R.string.profile_manage))
-                }
+                AzButton(
+                    stringResource(R.string.profile_manage),
+                    { open = false; onManage() },
+                    Modifier.fillMaxWidth().padding(horizontal = Space.m).padding(top = Space.m),
+                    kind = AzButtonKind.Ghost,
+                )
             }
         }
     }

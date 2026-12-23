@@ -11,16 +11,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,7 +49,19 @@ import app.adzero.data.Blocklist
 import app.adzero.data.ImportError
 import app.adzero.data.Rule
 import app.adzero.data.Settings
+import app.adzero.design.AdZero
+import app.adzero.design.AzButton
+import app.adzero.design.AzButtonKind
+import app.adzero.design.AzGroup
+import app.adzero.design.AzLeadIcon
+import app.adzero.design.AzPillButton
+import app.adzero.design.AzRow
+import app.adzero.design.AzSwitch
+import app.adzero.design.AzSwitchRow
+import app.adzero.design.Radius
 import app.adzero.design.ScreenHeader
+import app.adzero.design.azFilterChipColors
+import app.adzero.design.azGroupItem
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
 import app.adzero.engine.Category
@@ -59,6 +71,9 @@ import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 import app.adzero.design.R as DesignR
+import app.adzero.design.AzDialog
+import app.adzero.design.Tone
+import androidx.compose.material3.OutlinedTextFieldDefaults
 
 /**
  * A list the user can download (decision D1). Never bundled: the app fetches [url] only when the user adds it,
@@ -114,28 +129,39 @@ fun FiltersScreen(
 
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item { ScreenHeader(stringResource(R.string.filters_title), onBack) }
-        onOpenThreats?.let { open -> item { TextButton(open, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.threats_link)) } } }
+        onOpenThreats?.let { open ->
+            item {
+                AzGroup {
+                    row {
+                        AzRow(
+                            stringResource(R.string.threats_link),
+                            lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_alert), AdZero.colors.accentText) },
+                            chevron = true,
+                            onClick = open,
+                        )
+                    }
+                }
+            }
+        }
         item {
             SectionTitle(stringResource(R.string.filters_lists))
             Note(stringResource(R.string.filters_coverage))
         }
-        items(blocklists, key = { "list-${it.id}" }) { list ->
-            BlocklistRow(list, working, overlap?.get(list.id), { onToggleList(list.id, it) }, { onUpdateList(list.id) }, { onRemoveList(list.id) }) {
+        itemsIndexed(blocklists, key = { _, it -> "list-${it.id}" }) { i, list ->
+            BlocklistRow(list, working, overlap?.get(list.id), Modifier.azGroupItem(i, blocklists.size), { onToggleList(list.id, it) }, { onUpdateList(list.id) }, { onRemoveList(list.id) }) {
                 acceptSmaller = list.id
             }
         }
         if (onCheckOverlap != null && blocklists.count { it.enabled } > 1) {
             item {
-                TextButton(onCheckOverlap, Modifier.padding(horizontal = Space.s), enabled = !working) {
-                    Text(stringResource(R.string.filters_overlap_check))
-                }
+                AzPillButton(stringResource(R.string.filters_overlap_check), onCheckOverlap, Modifier.padding(start = Space.l, top = Space.sm), enabled = !working)
             }
         }
         item {
             CategoryPicker(category) { category = it }
-            FlowRow(Modifier.padding(horizontal = Space.m)) {
-                TextButton({ askUrl = true }, enabled = !working) { Text(stringResource(R.string.filters_add_url)) }
-                TextButton({ onAddFileAs(category) }, enabled = !working) { Text(stringResource(R.string.filters_add_file)) }
+            FlowRow(Modifier.padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                AzPillButton(stringResource(R.string.filters_add_url), { askUrl = true }, enabled = !working)
+                AzPillButton(stringResource(R.string.filters_add_file), { onAddFileAs(category) }, enabled = !working)
             }
             val message = if (working) R.string.filters_working else error?.message
             if (message != null) {
@@ -153,7 +179,9 @@ fun FiltersScreen(
             RuleEditor(onSetRule)
         }
         if (rules.isNotEmpty()) item { Note(stringResource(R.string.filters_rules_separate)) }
-        items(rules, key = { "rule-${it.domain}" }) { rule -> RuleRow(rule, ruleNotes[rule.domain]) { onDeleteRule(rule.domain) } }
+        itemsIndexed(rules, key = { _, it -> "rule-${it.domain}" }) { i, rule ->
+            RuleRow(rule, ruleNotes[rule.domain], Modifier.azGroupItem(i, rules.size)) { onDeleteRule(rule.domain) }
+        }
         item { AutoUpdate(settings, onAutoUpdate, onUpdateInterval, onUnmeteredOnly) }
         if (offered.isNotEmpty()) {
             item {
@@ -162,23 +190,24 @@ fun FiltersScreen(
                     stringResource(R.string.filters_presets_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = Space.l),
+                    modifier = Modifier.padding(start = Space.l, end = Space.l, bottom = Space.s),
                 )
             }
-            items(offered, key = { "preset-${it.url}" }) { PresetRow(it, working) { onAddPreset(it) } }
+            itemsIndexed(offered, key = { _, it -> "preset-${it.url}" }) { i, p -> PresetRow(p, working, Modifier.azGroupItem(i, offered.size)) { onAddPreset(p) } }
         }
     }
 
     if (askUrl) UrlDialog(onAdd = { askUrl = false; onAddUrlAs(it, category) }, onDismiss = { askUrl = false })
     acceptSmaller?.let { id ->
-        AlertDialog(
-            onDismissRequest = { acceptSmaller = null },
-            title = { Text(stringResource(R.string.filters_smaller_title)) },
-            text = { Text(stringResource(R.string.filters_smaller_body)) },
-            confirmButton = {
-                TextButton({ acceptSmaller = null; onAcceptSmaller(id) }) { Text(stringResource(R.string.filters_smaller_confirm)) }
-            },
-            dismissButton = { TextButton({ acceptSmaller = null }) { Text(stringResource(R.string.filters_cancel)) } },
+        AzDialog(
+            title = stringResource(R.string.filters_smaller_title),
+            confirmLabel = stringResource(R.string.filters_smaller_confirm),
+            onConfirm = { acceptSmaller = null; onAcceptSmaller(id) },
+            onDismiss = { acceptSmaller = null },
+            text = stringResource(R.string.filters_smaller_body),
+            icon = painterResource(DesignR.drawable.ic_alert),
+            tone = Tone.Warn,
+            dismissLabel = stringResource(R.string.filters_cancel),
         )
     }
 }
@@ -186,37 +215,28 @@ fun FiltersScreen(
 /** D3: off until the user turns it on; weekly by default. */
 @Composable
 private fun AutoUpdate(settings: Settings, onAutoUpdate: (Boolean) -> Unit, onInterval: (Long) -> Unit, onUnmeteredOnly: (Boolean) -> Unit) {
-    SectionTitle(stringResource(R.string.filters_auto_title))
-    ToggleRow(R.string.filters_auto_update, R.string.filters_auto_body, settings.autoUpdate, onAutoUpdate)
-    if (!settings.autoUpdate) return
-    FlowRow(Modifier.padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        listOf(DAILY to R.string.filters_daily, WEEKLY to R.string.filters_weekly).forEach { (hours, label) ->
-            FilterChip(selected = settings.updateIntervalHours == hours, onClick = { onInterval(hours) }, label = { Text(stringResource(label)) })
+    AzGroup(Modifier.padding(bottom = Space.l), label = stringResource(R.string.filters_auto_title), dividerInset = Space.m) {
+        row { AzSwitchRow(stringResource(R.string.filters_auto_update), settings.autoUpdate, onAutoUpdate, detail = stringResource(R.string.filters_auto_body)) }
+        if (settings.autoUpdate) {
+            row {
+                FlowRow(Modifier.padding(horizontal = Space.m, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    listOf(DAILY to R.string.filters_daily, WEEKLY to R.string.filters_weekly).forEach { (hours, label) ->
+                        FilterChip(
+                            selected = settings.updateIntervalHours == hours,
+                            onClick = { onInterval(hours) },
+                            label = { Text(stringResource(label)) },
+                            colors = azFilterChipColors(),
+                        )
+                    }
+                }
+            }
+            row { AzSwitchRow(stringResource(R.string.filters_unmetered), settings.updateUnmeteredOnly, onUnmeteredOnly, detail = stringResource(R.string.filters_unmetered_body)) }
         }
     }
-    ToggleRow(R.string.filters_unmetered, R.string.filters_unmetered_body, settings.updateUnmeteredOnly, onUnmeteredOnly)
 }
 
 private const val DAILY = 24L
 private const val WEEKLY = Settings.DEFAULT_UPDATE_INTERVAL_HOURS
-
-@Composable
-private fun ToggleRow(@StringRes title: Int, @StringRes body: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth()
-            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = 60.dp)
-            .padding(horizontal = Space.l, vertical = Space.s),
-        horizontalArrangement = Arrangement.spacedBy(Space.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, onCheckedChange = null)
-    }
-}
 
 /**
  * The last check of a URL list, or null if it was never checked. "Up to date" only after a check that succeeded;
@@ -261,18 +281,19 @@ private fun BlocklistRow(
     list: Blocklist,
     working: Boolean,
     overlap: Int?,
+    modifier: Modifier,
     onToggle: (Boolean) -> Unit,
     onUpdate: () -> Unit,
     onRemove: () -> Unit,
     onAcceptSmaller: () -> Unit,
 ) {
     val status = checkStatus(list)
-    Column {
+    Column(modifier) {
         Row(
             Modifier.fillMaxWidth()
                 .toggleable(list.enabled, role = Role.Switch, onValueChange = onToggle)
                 .heightIn(min = 60.dp)
-                .padding(horizontal = Space.l, vertical = Space.s),
+                .padding(horizontal = Space.m, vertical = Space.s),
             horizontalArrangement = Arrangement.spacedBy(Space.m),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -308,14 +329,16 @@ private fun BlocklistRow(
                     )
                 }
             }
-            Switch(checked = list.enabled, onCheckedChange = null)
+            AzSwitch(list.enabled, null)
         }
-        Row(Modifier.padding(horizontal = Space.m)) {
-            if (list.url != null) TextButton(onUpdate, enabled = !working) { Text(stringResource(R.string.filters_update)) }
+        FlowRow(Modifier.padding(start = Space.m, end = Space.m, bottom = Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            if (list.url != null) AzPillButton(stringResource(R.string.filters_update), onUpdate, enabled = !working)
             if (list.url != null && list.lastError == ImportError.SHRANK.name) {
-                TextButton(onAcceptSmaller, enabled = !working) { Text(stringResource(R.string.filters_smaller_action)) }
+                AzPillButton(stringResource(R.string.filters_smaller_action), onAcceptSmaller, enabled = !working)
             }
-            TextButton(onRemove, enabled = !working) { Text(stringResource(R.string.filters_remove)) }
+            TextButton(onRemove, enabled = !working, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                Text(stringResource(R.string.filters_remove))
+            }
         }
     }
 }
@@ -332,7 +355,7 @@ private fun CategoryPicker(category: Category, onChange: (Category) -> Unit) {
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Category.entries.forEach {
-                FilterChip(selected = category == it, onClick = { onChange(it) }, label = { Text(stringResource(it.label)) })
+                FilterChip(selected = category == it, onClick = { onChange(it) }, label = { Text(stringResource(it.label)) }, colors = azFilterChipColors())
             }
         }
     }
@@ -340,9 +363,9 @@ private fun CategoryPicker(category: Category, onChange: (Category) -> Unit) {
 
 /** Name, category, source and licence are all shown before anything is downloaded. */
 @Composable
-private fun PresetRow(preset: ListPreset, working: Boolean, onAdd: () -> Unit) {
+private fun PresetRow(preset: ListPreset, working: Boolean, modifier: Modifier, onAdd: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = Space.l, end = Space.s, top = Space.s, bottom = Space.s)
+        modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = Space.m, end = Space.sm, top = Space.s, bottom = Space.s)
             .testTag("filters_preset"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -355,7 +378,7 @@ private fun PresetRow(preset: ListPreset, working: Boolean, onAdd: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onAdd, enabled = !working) { Text(stringResource(R.string.filters_add)) }
+        AzPillButton(stringResource(R.string.filters_add), onAdd, enabled = !working)
     }
 }
 
@@ -401,25 +424,25 @@ private fun RuleEditor(onSetRule: (String, Boolean) -> Unit) {
                 null
             },
             singleLine = true,
-            shape = MaterialTheme.shapes.small,
+            shape = RoundedCornerShape(Radius.m),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth().padding(top = Space.s),
         )
-        Row {
-            TextButton({ submit(true) }) { Text(stringResource(R.string.filters_allow)) }
-            TextButton({ submit(false) }) { Text(stringResource(R.string.filters_block)) }
+        Row(Modifier.padding(vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            AzButton(stringResource(R.string.filters_allow), { submit(true) }, Modifier.weight(1f), kind = AzButtonKind.Tonal)
+            AzButton(stringResource(R.string.filters_block), { submit(false) }, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun RuleRow(rule: Rule, note: RuleNote?, onDelete: () -> Unit) {
+private fun RuleRow(rule: Rule, note: RuleNote?, modifier: Modifier, onDelete: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = Space.l, end = Space.s),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Space.m, end = Space.xs, top = Space.s, bottom = Space.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(rule.domain, style = MaterialTheme.typography.bodyLarge)
+            Text(rule.domain, style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(if (rule.allow) R.string.filters_rule_allowed else R.string.filters_rule_blocked),
                 style = MaterialTheme.typography.bodySmall,
@@ -441,7 +464,7 @@ private fun RuleRow(rule: Rule, note: RuleNote?, onDelete: () -> Unit) {
             }
         }
         IconButton(onDelete) {
-            Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.filters_delete_rule, rule.domain))
+            Icon(painterResource(DesignR.drawable.ic_trash), stringResource(R.string.filters_delete_rule, rule.domain), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -450,24 +473,30 @@ private fun RuleRow(rule: Rule, note: RuleNote?, onDelete: () -> Unit) {
 private fun UrlDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
     var url by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.filters_url_title)) },
-        text = {
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text(stringResource(R.string.filters_url_label)) },
-                singleLine = true,
-                shape = MaterialTheme.shapes.small,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                modifier = Modifier.focusRequester(focus),
-            )
-            LaunchedEffect(Unit) { focus.requestFocus() }
-        },
-        confirmButton = { TextButton({ onAdd(url) }) { Text(stringResource(R.string.filters_add)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.filters_cancel)) } },
-    )
+    AzDialog(
+        title = stringResource(R.string.filters_url_title),
+        confirmLabel = stringResource(R.string.filters_add),
+        onConfirm = { onAdd(url) },
+        onDismiss = onDismiss,
+        icon = painterResource(DesignR.drawable.ic_globe),
+        dismissLabel = stringResource(R.string.filters_cancel),
+    ) {
+        OutlinedTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = { Text(stringResource(R.string.filters_url_label)) },
+            singleLine = true,
+            shape = RoundedCornerShape(Radius.m),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = AdZero.colors.accentText,
+                focusedLabelColor = AdZero.colors.accentText,
+                cursorColor = AdZero.colors.accentText,
+            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        )
+        LaunchedEffect(Unit) { focus.requestFocus() }
+    }
 }
 
 private val ImportError.message: Int

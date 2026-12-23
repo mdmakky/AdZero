@@ -10,23 +10,23 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +46,17 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.adzero.data.ProfileSummary
 import app.adzero.data.ProfileTemplate
+import app.adzero.design.AzLoading
+import app.adzero.design.AdZero
+import app.adzero.design.AzDialog
+import app.adzero.design.AzGroup
+import app.adzero.design.AzPickCard
+import app.adzero.design.AzLeadIcon
+import app.adzero.design.AzPillButton
+import app.adzero.design.AzRow
+import app.adzero.design.Radius
 import app.adzero.design.ScreenHeader
+import app.adzero.design.azGroupItem
 import app.adzero.design.Space
 import kotlinx.coroutines.launch
 import app.adzero.design.R as DesignR
@@ -89,16 +99,29 @@ fun ProfilesScreen(
             item { ScreenHeader(stringResource(R.string.profiles_title), onBack) }
             if (profiles == null) {
                 item {
-                    Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    AzLoading()
                 }
             } else {
-                items(profiles, key = { it.id }) { p -> ProfileRow(p, { switch(p) }, onEdit = { onOpen(p.id) }) }
+                itemsIndexed(profiles, key = { _, it -> it.id }) { i, p ->
+                    ProfileRow(p, { switch(p) }, Modifier.azGroupItem(i, profiles.size, dividerInset = 104.dp), onEdit = { onOpen(p.id) })
+                }
                 item {
-                    TextButton({ creating = true }, Modifier.padding(horizontal = Space.s).testTag(ProfileTags.NEW)) {
-                        Text(stringResource(R.string.profile_new))
+                    AzPillButton(stringResource(R.string.profile_new), { creating = true }, Modifier.padding(start = Space.l, top = Space.sm).testTag(ProfileTags.NEW))
+                    if (onOpenSchedules != null || onOpenAutomation != null) {
+                        AzGroup(Modifier.padding(top = Space.l)) {
+                            onOpenSchedules?.let { row { SchedulesLink(it) } }
+                            onOpenAutomation?.let { open ->
+                                row {
+                                    AzRow(
+                                        stringResource(R.string.automation_link),
+                                        lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_bolt), AdZero.colors.accentText) },
+                                        chevron = true,
+                                        onClick = open,
+                                    )
+                                }
+                            }
+                        }
                     }
-                    onOpenSchedules?.let { SchedulesLink(it) }
-                    onOpenAutomation?.let { TextButton(it, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.automation_link)) } }
                     Body(stringResource(R.string.profiles_holds), Modifier.padding(top = Space.m))
                     Body(stringResource(R.string.profiles_global), Modifier.padding(top = Space.s, bottom = Space.l))
                 }
@@ -111,36 +134,38 @@ fun ProfilesScreen(
 
 /** One profile: name, state and counts in one selectable node, so TalkBack reads the numbers with the name. */
 @Composable
-internal fun ProfileRow(profile: ProfileSummary, onSelect: () -> Unit, onEdit: (() -> Unit)? = null) {
+internal fun ProfileRow(profile: ProfileSummary, onSelect: () -> Unit, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .testTag(ProfileTags.row(profile.id))
             .selectable(profile.active, role = Role.RadioButton, onClick = onSelect)
             .heightIn(min = 60.dp)
-            .padding(start = Space.l, end = Space.s),
-        horizontalArrangement = Arrangement.spacedBy(Space.m),
+            .padding(start = Space.m, end = Space.xs),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = profile.active, onClick = null)
+        RadioButton(selected = profile.active, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = AdZero.colors.accentText))
         Icon(painterResource(profile.template.icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f).padding(vertical = Space.s)) {
             Text(profile.name, style = MaterialTheme.typography.titleMedium)
             Text(
                 counts(profile),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (profile.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (profile.active) AdZero.colors.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         onEdit?.let {
-            IconButton(it) { Icon(painterResource(DesignR.drawable.ic_next), stringResource(R.string.profile_edit, profile.name)) }
+            IconButton(it) {
+                Icon(painterResource(DesignR.drawable.ic_next), stringResource(R.string.profile_edit, profile.name), tint = MaterialTheme.colorScheme.outline)
+            }
         }
     }
 }
 
 /** "Active · 12 app rules · 3 domain rules"; domain rules only when there are some. */
 @Composable
-private fun counts(p: ProfileSummary) = listOfNotNull(
+internal fun counts(p: ProfileSummary) = listOfNotNull(
     if (p.active) stringResource(R.string.profile_active) else null,
     pluralStringResource(R.plurals.profile_app_rules, p.appRules, p.appRules),
     if (p.domainRules > 0) pluralStringResource(R.plurals.profile_domain_rules, p.domainRules, p.domainRules) else null,
@@ -150,6 +175,9 @@ internal val ProfileTemplate.icon
     get() = when (this) {
         ProfileTemplate.HOME -> R.drawable.ic_profile_home
         ProfileTemplate.WORK -> R.drawable.ic_profile_work
+        ProfileTemplate.STUDY -> R.drawable.ic_profile_study
+        ProfileTemplate.SLEEP -> DesignR.drawable.ic_moon
+        ProfileTemplate.GAMING -> R.drawable.ic_profile_gaming
         ProfileTemplate.CUSTOM -> R.drawable.ic_profile_custom
     }
 
@@ -157,6 +185,9 @@ private val ProfileTemplate.label
     get() = when (this) {
         ProfileTemplate.HOME -> R.string.profile_template_home
         ProfileTemplate.WORK -> R.string.profile_template_work
+        ProfileTemplate.STUDY -> R.string.profile_template_study
+        ProfileTemplate.SLEEP -> R.string.profile_template_sleep
+        ProfileTemplate.GAMING -> R.string.profile_template_gaming
         ProfileTemplate.CUSTOM -> R.string.profile_template_custom
     }
 
@@ -167,45 +198,40 @@ private fun NewProfileDialog(onCreate: (String, ProfileTemplate) -> Unit, onDism
     var template by rememberSaveable { mutableStateOf(ProfileTemplate.HOME) }
     var name by rememberSaveable { mutableStateOf(res.getString(R.string.profile_template_home)) }
     fun suggested(t: ProfileTemplate) = if (t == ProfileTemplate.CUSTOM) "" else res.getString(t.label)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.profile_new)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Column(Modifier.selectableGroup()) {
-                    ProfileTemplate.entries.forEach { t ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(t == template, role = Role.RadioButton) {
-                                    // Keep a name the user typed; replace only the previous suggestion.
-                                    if (name.isBlank() || name == suggested(template)) name = suggested(t)
-                                    template = t
-                                }
-                                .heightIn(min = 48.dp),
-                            horizontalArrangement = Arrangement.spacedBy(Space.m),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = t == template, onClick = null)
-                            Icon(painterResource(t.icon), null)
-                            Text(stringResource(t.label), style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
+    AzDialog(
+        title = stringResource(R.string.profile_new),
+        confirmLabel = stringResource(R.string.profile_create),
+        onConfirm = { onCreate(name.trim(), template) },
+        onDismiss = onDismiss,
+        icon = painterResource(DesignR.drawable.ic_user),
+        dismissLabel = stringResource(R.string.firewall_cancel),
+        confirmEnabled = name.isNotBlank(),
+    ) {
+        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                ProfileTemplate.entries.forEach { t ->
+                    AzPickCard(
+                        title = stringResource(t.label),
+                        selected = t == template,
+                        onClick = {
+                            // Keep a name the user typed; replace only the previous suggestion.
+                            if (name.isBlank() || name == suggested(template)) name = suggested(t)
+                            template = t
+                        },
+                        icon = painterResource(t.icon),
+                        inset = 0.dp,
+                    )
                 }
-                NameField(name) { name = it }
-                Text(
-                    stringResource(R.string.profile_new_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Space.s),
-                )
             }
-        },
-        confirmButton = {
-            TextButton({ onCreate(name.trim(), template) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.profile_create)) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.firewall_cancel)) } },
-    )
+            NameField(name) { name = it }
+            Text(
+                stringResource(R.string.profile_new_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Space.s),
+            )
+        }
+    }
 }
 
 @Composable
@@ -215,7 +241,12 @@ internal fun NameField(name: String, onChange: (String) -> Unit) {
         onValueChange = { onChange(it.take(NAME_MAX)) },
         label = { Text(stringResource(R.string.profile_name)) },
         singleLine = true,
-        shape = MaterialTheme.shapes.small,
+        shape = RoundedCornerShape(Radius.m),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = AdZero.colors.accentText,
+            focusedLabelColor = AdZero.colors.accentText,
+            cursorColor = AdZero.colors.accentText,
+        ),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth().padding(top = Space.s),
     )

@@ -1,5 +1,9 @@
 package app.adzero.feature.privacy
 
+import app.adzero.design.R as DesignR
+import androidx.compose.ui.res.painterResource
+import app.adzero.design.Tone
+import app.adzero.design.AzIconTile
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,12 +13,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,13 +26,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.adzero.design.AdZero
+import app.adzero.design.AzGroup
+import app.adzero.design.AzPillButton
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.engine.CheckId
 import app.adzero.engine.CheckResult
 import app.adzero.engine.PrivacyScore
 import app.adzero.engine.ScoreResult
+
+/** Hairline inset for check rows: past the glyph (16 padding + 20 glyph + 16 gap). */
+internal val CHECK_INSET = 64.dp
 
 @Composable
 internal fun checkTitle(id: CheckId): String = stringResource(
@@ -63,31 +73,26 @@ internal fun ScoreLine(result: ScoreResult) {
  * and the fix when there is one. Violet marks state; only a failed check uses the error colour.
  */
 @Composable
-internal fun CheckRow(result: CheckResult, onFix: (CheckId) -> Unit) {
+internal fun CheckRow(result: CheckResult, onFix: (CheckId) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val (glyph, state, detail) = when (result) {
-        is CheckResult.Passed -> Triple("✓", R.string.check_passed, result.detail)
-        is CheckResult.Failed -> Triple("✕", R.string.check_failed, result.detail)
-        is CheckResult.CouldNotCheck -> Triple("!", R.string.check_could_not, result.reason)
-        is CheckResult.NotApplicable -> Triple("–", R.string.check_not_applicable, null)
+        is CheckResult.Passed -> Triple(DesignR.drawable.ic_check to Tone.Accent, R.string.check_passed, result.detail)
+        is CheckResult.Failed -> Triple(DesignR.drawable.ic_alert to Tone.Bad, R.string.check_failed, result.detail)
+        is CheckResult.CouldNotCheck -> Triple(DesignR.drawable.ic_info to Tone.Warn, R.string.check_could_not, result.reason)
+        is CheckResult.NotApplicable -> Triple(DesignR.drawable.ic_info to Tone.Neutral, R.string.check_not_applicable, null)
     }
     val failed = result is CheckResult.Failed
-    Column(Modifier.fillMaxWidth().testTag(PrivacyTags.check(result.id))) {
+    Column(modifier.fillMaxWidth().testTag(PrivacyTags.check(result.id))) {
         Row(
             Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 56.dp)
-                .padding(horizontal = Space.l, vertical = Space.s),
+                .padding(horizontal = Space.m, vertical = Space.s),
             horizontalArrangement = Arrangement.spacedBy(Space.m),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Decorative: the state is written out below.
-            Text(
-                glyph,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (failed) c.error else c.primary,
-                modifier = Modifier.width(20.dp).clearAndSetSemantics {},
-            )
+            AzIconTile(painterResource(glyph.first), Modifier.clearAndSetSemantics {}, tone = glyph.second, size = 32.dp)
             Column(Modifier.weight(1f)) {
-                Text(checkTitle(result.id), style = MaterialTheme.typography.bodyLarge)
+                Text(checkTitle(result.id), style = MaterialTheme.typography.titleMedium)
                 Text(
                     listOfNotNull(stringResource(state), detail).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
@@ -103,7 +108,7 @@ internal fun CheckRow(result: CheckResult, onFix: (CheckId) -> Unit) {
             }
         }
         val fix = (result as? CheckResult.Failed)?.fix
-        if (fix != null) TextButton({ onFix(result.id) }, Modifier.padding(start = Space.xl)) { Text(fix) }
+        if (fix != null) AzPillButton(fix, { onFix(result.id) }, Modifier.padding(start = CHECK_INSET, bottom = Space.sm))
     }
 }
 
@@ -131,30 +136,37 @@ fun ChecksScreen(
             if (running) item { CircularProgressIndicator(Modifier.padding(Space.l)) }
         } else {
             item { Column(Modifier.padding(vertical = Space.s).testTag(PrivacyTags.CHECKLIST)) { ScoreLine(checklist) } }
-            items(checklist.checks, key = { it.id }) { CheckRow(it, onFix) }
+            itemsIndexed(checklist.checks, key = { _, it -> it.id }) { i, it -> CheckRow(it, onFix, Modifier.azGroupItem(i, checklist.checks.size, CHECK_INSET)) }
         }
         item {
-            TextButton(onRunAgain, Modifier.padding(horizontal = Space.s), enabled = !running) {
-                Text(stringResource(if (running) R.string.checks_running else R.string.checks_run_again))
-            }
+            AzPillButton(
+                stringResource(if (running) R.string.checks_running else R.string.checks_run_again),
+                onRunAgain,
+                Modifier.padding(start = Space.l, top = Space.m),
+                enabled = !running,
+            )
         }
         item {
             Column(Modifier.testTag(PrivacyTags.WEIGHTS)) {
                 SectionTitle(stringResource(R.string.checks_how))
                 Body(stringResource(R.string.checks_how_body))
                 // CheckId order is the on-screen order; the table itself lives in the engine.
-                CheckId.entries.forEach { id ->
-                    Row(
-                        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp)
-                            .padding(horizontal = Space.l),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(checkTitle(id), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Text(
-                            stringResource(R.string.checks_points, PrivacyScore.WEIGHTS.getValue(id)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                AzGroup(Modifier.padding(top = Space.s, bottom = Space.l), dividerInset = Space.m) {
+                    CheckId.entries.forEach { id ->
+                        row {
+                            Row(
+                                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp)
+                                    .padding(horizontal = Space.m),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(checkTitle(id), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(
+                                    stringResource(R.string.checks_points, PrivacyScore.WEIGHTS.getValue(id)),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -1,5 +1,16 @@
 package app.adzero.feature.firewall
 
+import androidx.compose.ui.res.painterResource
+import app.adzero.design.AzLoading
+import app.adzero.design.R as DesignR
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.lazy.itemsIndexed
+import app.adzero.design.AdZero
+import app.adzero.design.AzGroup
+import app.adzero.design.AzLeadIcon
+import app.adzero.design.AzPillButton
+import app.adzero.design.AzSwitch
+import app.adzero.design.azGroupItem
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -19,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -69,7 +79,7 @@ fun AppDetailScreen(
         item { ScreenHeader(group?.label ?: stringResource(R.string.firewall_title), onBack) }
         when {
             loading -> item {
-                Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                AzLoading()
             }
             group == null -> item { Body(stringResource(R.string.firewall_gone)) }
             else -> {
@@ -79,7 +89,7 @@ fun AppDetailScreen(
                 if (flows.isEmpty()) {
                     item { Body(stringResource(if (loggingEnabled) R.string.firewall_recent_empty else R.string.firewall_recent_off)) }
                 } else {
-                    items(flows, key = { it.id }) { ConnectionRow(it) }
+                    itemsIndexed(flows, key = { _, it -> it.id }) { i, f -> ConnectionRow(f, Modifier.azGroupItem(i, flows.size)) }
                 }
                 if (group.shared) item { SharedNotice(group) }
             }
@@ -101,7 +111,7 @@ private fun Header(group: AppGroup, unruled: Int, icon: IconLoader) {
         Text(
             stateText(group, unruled),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = AdZero.colors.accentText,
             modifier = Modifier.padding(top = Space.s),
         )
     }
@@ -156,29 +166,26 @@ private fun Rule(group: AppGroup, unruled: Int, onSetRule: (Int) -> Unit, onUseD
     val mobileBlocked = !allowed(Mask.MOBILE)
 
     Column(Modifier.animateContentSize()) {
-        SectionTitle(stringResource(R.string.firewall_network_access))
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = Space.m)
-                .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large)
-                .padding(vertical = Space.s),
-        ) {
-            SwitchRow(stringResource(R.string.firewall_net_wifi), allowed(Mask.WIFI)) { flip(Mask.WIFI) }
-            SwitchRow(stringResource(R.string.firewall_net_mobile), allowed(Mask.MOBILE)) { flip(Mask.MOBILE) }
-            SwitchRow(
-                stringResource(R.string.firewall_net_roaming),
-                checked = !mobileBlocked && allowed(Mask.ROAMING),
-                enabled = !mobileBlocked,
-                indent = true,
-                supporting = if (mobileBlocked) stringResource(R.string.firewall_net_roaming_off) else null,
-            ) { flip(Mask.ROAMING) }
-            SwitchRow(stringResource(R.string.firewall_net_screen_off), allowed(Mask.SCREEN_OFF)) { flip(Mask.SCREEN_OFF) }
+        AzGroup(label = stringResource(R.string.firewall_network_access)) {
+            row { SwitchRow(stringResource(R.string.firewall_net_wifi), allowed(Mask.WIFI), icon = DesignR.drawable.ic_wifi) { flip(Mask.WIFI) } }
+            row { SwitchRow(stringResource(R.string.firewall_net_mobile), allowed(Mask.MOBILE), icon = DesignR.drawable.ic_cell) { flip(Mask.MOBILE) } }
+            row {
+                SwitchRow(
+                    stringResource(R.string.firewall_net_roaming),
+                    checked = !mobileBlocked && allowed(Mask.ROAMING),
+                    enabled = !mobileBlocked,
+                    indent = true,
+                    supporting = if (mobileBlocked) stringResource(R.string.firewall_net_roaming_off) else null,
+                ) { flip(Mask.ROAMING) }
+            }
+            row { SwitchRow(stringResource(R.string.firewall_net_screen_off), allowed(Mask.SCREEN_OFF), icon = DesignR.drawable.ic_moon) { flip(Mask.SCREEN_OFF) } }
         }
         Body(stringResource(R.string.firewall_takes_effect), Modifier.padding(top = Space.s))
         if (group.conflicting) Body(stringResource(R.string.firewall_conflicting), Modifier.padding(top = Space.s))
         if (group.mask == null) {
             Body(stringResource(R.string.firewall_follows_default), Modifier.padding(top = Space.s))
         } else {
-            TextButton(onUseDefault, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.firewall_use_default)) }
+            AzPillButton(stringResource(R.string.firewall_use_default), onUseDefault, Modifier.padding(start = Space.l, top = Space.sm))
         }
     }
 }
@@ -192,28 +199,30 @@ internal fun SwitchRow(
     indent: Boolean = false,
     supporting: String? = null,
     modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
     onToggle: () -> Unit,
 ) {
     Row(
         modifier.fillMaxWidth()
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = { onToggle() })
             .heightIn(min = 56.dp)
-            .padding(start = if (indent) Space.xl else Space.m, end = Space.m),
-        horizontalArrangement = Arrangement.spacedBy(Space.m),
+            .padding(start = if (indent) 56.dp else Space.m, end = Space.m, top = Space.s, bottom = Space.s),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        icon?.let { AzLeadIcon(painterResource(it)) }
         Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(label, style = MaterialTheme.typography.titleMedium)
             supporting?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        AzSwitch(checked, null, enabled = enabled)
     }
 }
 
 @Composable
-private fun ConnectionRow(flow: FlowEvent) {
+private fun ConnectionRow(flow: FlowEvent, modifier: Modifier) {
     val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(flow.time))
     val proto = if (flow.protocol == 6) "TCP" else "UDP"
     val host = if (':' in flow.remoteAddress) "[${flow.remoteAddress}]" else flow.remoteAddress
@@ -222,12 +231,12 @@ private fun ConnectionRow(flow: FlowEvent) {
         stringResource(if (flow.verdict.blocked) R.string.firewall_blocked else R.string.firewall_allowed),
         time,
     ).joinToString(" · ")
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = Space.l, vertical = Space.s)) {
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = Space.m, vertical = Space.s)) {
         Text("$proto $host:${flow.remotePort}", style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"))
         Text(
             details,
             style = MaterialTheme.typography.bodySmall,
-            color = if (flow.verdict.blocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (flow.verdict.blocked) AdZero.colors.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

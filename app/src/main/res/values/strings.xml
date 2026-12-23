@@ -21,4 +21,33 @@
     <string name="tile_fw_unsupported">Needs a 64-bit phone</string>
     <string name="tile_fw_running">Filtering apps</string>
     <string name="tile_fw_waiting">On when protection runs</string>
+    <!-- Navigation bar -->
+    <string name="tab_home">Home</string>
+    <string name="tab_protection">Protection</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_insights">Insights</string>
+    <!-- Protection tab -->
+    <string name="hub_protection_lede">What AdZero blocks, and how your lookups leave the phone.</string>
+    <string name="hub_dns">DNS protection</string>
+    <string name="hub_dns_detail">%1$s · encrypted</string>
+    <string name="hub_filters">Blocklists and rules</string>
+    <string name="hub_filters_detail">Lists, and rules of your own</string>
+    <string name="hub_threats">Threat protection</string>
+    <string name="hub_threats_detail">Malware and phishing lists</string>
+    <string name="hub_switch">When to switch</string>
+    <string name="hub_profiles">Profiles</string>
+    <string name="hub_profiles_detail">%1$s is active</string>
+    <string name="hub_profiles_detail_none">Different rules for different times</string>
+    <string name="hub_automation">Automation</string>
+    <string name="hub_automation_detail">Switch profiles by network or time</string>
+    <string name="hub_schedules">Schedules</string>
+    <string name="hub_schedules_detail">Switch profiles at set times</string>
+    <!-- Insights tab -->
+    <string name="insights_log">Log</string>
+    <string name="hub_privacy">Privacy</string>
+    <string name="hub_network">Network</string>
+    <string name="hub_reward">Ads &amp; rewards</string>
+    <string name="hub_reward_detail">Rewarded ads AdZero let through</string>
+    <string name="hub_health">Protection health</string>
+    <string name="hub_health_detail">Is everything working as it should?</string>
 </resources>

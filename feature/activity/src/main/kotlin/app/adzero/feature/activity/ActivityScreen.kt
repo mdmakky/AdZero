@@ -1,9 +1,15 @@
 package app.adzero.feature.activity
 
+import androidx.compose.foundation.layout.Spacer
+import app.adzero.design.R as DesignR
+import androidx.compose.ui.res.painterResource
+import app.adzero.design.Tone
+import app.adzero.design.AzIconTile
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,8 +17,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,11 +34,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.adzero.data.Event
+import app.adzero.design.AdZero
 import app.adzero.design.ScreenHeader
 import app.adzero.design.Space
+import app.adzero.design.azFilterChipColors
+import app.adzero.design.azGroupItem
 import app.adzero.engine.Outcome
 import java.text.DateFormat
 import java.util.Date
+import app.adzero.design.AzDialog
+import app.adzero.design.AzButton
+import app.adzero.design.AzButtonKind
 
 @Composable
 fun ActivityScreen(
@@ -43,17 +55,26 @@ fun ActivityScreen(
     onSetRule: (domain: String, allow: Boolean) -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit,
+    /** Replaces the screen header; Clear then moves next to the filter chips. */
+    top: (@Composable () -> Unit)? = null,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val time = remember { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        ScreenHeader(stringResource(R.string.activity_title), onBack) {
-            if (events.isNotEmpty()) TextButton(onClear) { Text(stringResource(R.string.activity_clear)) }
+        val clear: @Composable () -> Unit = {
+            if (events.isNotEmpty()) TextButton(onClear, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                Text(stringResource(R.string.activity_clear))
+            }
         }
-        Row(Modifier.padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            FilterChip(!blockedOnly, { onBlockedOnlyChange(false) }, { Text(stringResource(R.string.activity_all)) })
-            FilterChip(blockedOnly, { onBlockedOnlyChange(true) }, { Text(stringResource(R.string.activity_blocked_only)) })
+        if (top != null) top() else ScreenHeader(stringResource(R.string.activity_title), onBack) { clear() }
+        Row(Modifier.fillMaxWidth().padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(!blockedOnly, { onBlockedOnlyChange(false) }, { Text(stringResource(R.string.activity_all)) }, colors = azFilterChipColors())
+            FilterChip(blockedOnly, { onBlockedOnlyChange(true) }, { Text(stringResource(R.string.activity_blocked_only)) }, colors = azFilterChipColors())
+            if (top != null) {
+                Spacer(Modifier.weight(1f))
+                clear()
+            }
         }
         if (!loggingEnabled || events.isEmpty()) {
             Text(
@@ -63,44 +84,59 @@ fun ActivityScreen(
                 modifier = Modifier.padding(horizontal = Space.l, vertical = Space.m),
             )
         }
-        LazyColumn(Modifier.fillMaxWidth()) {
-            items(events, key = Event::id) { event ->
-                EventRow(event, time.format(Date(event.time))) { selected = event.domain }
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = Space.s, bottom = Space.l)) {
+            itemsIndexed(events, key = { _, it -> it.id }) { i, event ->
+                EventRow(event, time.format(Date(event.time)), Modifier.azGroupItem(i, events.size, 64.dp)) { selected = event.domain }
             }
         }
     }
 
     selected?.let { domain ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(domain) },
-            text = { Text(stringResource(R.string.activity_rule_body)) },
-            confirmButton = {
-                TextButton({ onSetRule(domain, true); selected = null }) { Text(stringResource(R.string.activity_allow)) }
-            },
-            dismissButton = {
-                TextButton({ onSetRule(domain, false); selected = null }) { Text(stringResource(R.string.activity_block)) }
-            },
-        )
+        AzDialog(
+            title = domain,
+            confirmLabel = stringResource(R.string.activity_allow),
+            onConfirm = { onSetRule(domain, true); selected = null },
+            onDismiss = { selected = null },
+            text = stringResource(R.string.activity_rule_body),
+            icon = painterResource(DesignR.drawable.ic_shield),
+        ) {
+            AzButton(stringResource(R.string.activity_block), { onSetRule(domain, false); selected = null }, Modifier.fillMaxWidth(), kind = AzButtonKind.Tonal)
+        }
     }
 }
 
 @Composable
-private fun EventRow(event: Event, time: String, onClick: () -> Unit) {
+private fun EventRow(event: Event, time: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 60.dp)
-            .padding(horizontal = Space.l, vertical = Space.s),
-        horizontalArrangement = Arrangement.spacedBy(Space.m),
+        modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 60.dp)
+            .padding(horizontal = Space.m, vertical = Space.s),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Decorative: the outcome is written out under the name.
+        AzIconTile(
+            painterResource(
+                when {
+                    event.outcome.blocked -> DesignR.drawable.ic_shield
+                    event.outcome == Outcome.FAILED -> DesignR.drawable.ic_alert
+                    else -> DesignR.drawable.ic_globe
+                },
+            ),
+            tone = when {
+                event.outcome.blocked -> Tone.Accent
+                event.outcome == Outcome.FAILED -> Tone.Bad
+                else -> Tone.Neutral
+            },
+            size = 36.dp,
+        )
         Column(Modifier.weight(1f)) {
-            Text(event.domain, style = MaterialTheme.typography.bodyMedium)
+            Text(event.domain, style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(event.outcome.label),
                 style = MaterialTheme.typography.bodySmall,
                 color = when {
-                    event.outcome.blocked -> colors.primary
+                    event.outcome.blocked -> AdZero.colors.accentText
                     event.outcome == Outcome.FAILED -> colors.error
                     else -> colors.onSurfaceVariant
                 },

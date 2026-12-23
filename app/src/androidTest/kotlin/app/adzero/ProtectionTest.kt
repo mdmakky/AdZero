@@ -12,10 +12,13 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.adzero.feature.home.POWER_TAG
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
@@ -57,13 +60,13 @@ class ProtectionTest {
         shell("appops set app.adzero ACTIVATE_VPN allow") // the consent dialog belongs to Android
         shell("pm grant app.adzero android.permission.POST_NOTIFICATIONS")
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(5_000) { shown("Continue") || shown("Turn on") }
+        compose.waitUntil(5_000) { shown("Continue") || shown("Not protected") || shown("Protected") }
         if (shown("Continue")) {
             repeat(3) { tap("Continue") }
             tap("Get started")
         }
-        tap("Turn on")
-        waitFor("Protection is on")
+        if (shown("Not protected")) power()
+        waitFor("Protected")
     }
 
     @After fun turnOff() {
@@ -71,10 +74,10 @@ class ProtectionTest {
         // Relaunched because a failed test can leave any screen open.
         scenario.close()
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(5_000) { shown("Turn off") || shown("Turn on") }
-        if (shown("Turn off")) {
-            tap("Turn off")
-            waitFor("Protection is off")
+        compose.waitUntil(5_000) { shown("Protected") || shown("Not protected") }
+        if (shown("Protected")) {
+            power()
+            waitFor("Not protected")
         }
         scenario.close()
     }
@@ -107,6 +110,8 @@ class ProtectionTest {
         // A rule added in the UI applies without restarting.
         tap("Blocklists and rules")
         waitFor("StevenBlack hosts")
+        // The nav bar leaves less room, so the rule field starts below the fold.
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasSetTextAction())
         compose.onNode(hasSetTextAction()).performTextInput("iana.org")
         compose.onNodeWithText("Block").performSemanticsAction(SemanticsActions.OnClick) // the keyboard is still moving
         compose.waitUntil(5_000) {
@@ -119,13 +124,14 @@ class ProtectionTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         compose.onNodeWithContentDescription("Back").performClick()
 
-        tap("Activity")
+        tap("Insights")
+        tap("Log")
         tap("Blocked")
         compose.waitUntil(5_000) { shown("www.iana.org") }
         compose.onNodeWithText("Clear").performClick()
         compose.waitUntil(5_000) { !shown("www.iana.org") }
-        compose.onNodeWithContentDescription("Back").performClick()
-        waitFor("Protection is on")
+        tap("Home") // the log is the Insights tab itself, so there is no Back
+        waitFor("Protected")
     }
 
     @Suppress("DEPRECATION") // allNetworks: a one-off check
@@ -142,19 +148,19 @@ class ProtectionTest {
             SystemClock.sleep(3_000)
             eventually { resolve(host).none(InetAddress::isAnyLocalAddress) }
             assertTrue(resolve("ad.doubleclick.net").all(InetAddress::isAnyLocalAddress))
-            assertTrue(shown("Protection is on"))
+            assertTrue(shown("Protected"))
         }
 
         shell("appops set app.adzero.test ACTIVATE_VPN allow")
         val result = shell("am broadcast -n app.adzero.test/app.adzero.rival.TakeOverReceiver")
         assertTrue(result, "result=1" in result)
-        compose.waitUntil(10_000) { shown("Protection is off") }
+        compose.waitUntil(10_000) { shown("Not protected") }
         assertTrue(compose.onAllNodesWithText("Another VPN", substring = true).fetchSemanticsNodes().isNotEmpty())
         eventually { resolve("example.com").none(InetAddress::isAnyLocalAddress) }
 
         shell("appops set app.adzero ACTIVATE_VPN allow")
-        tap("Turn on")
-        waitFor("Protection is on")
+        power()
+        waitFor("Protected")
         eventually { resolve("ad.doubleclick.net").all(InetAddress::isAnyLocalAddress) }
     }
 
@@ -205,6 +211,9 @@ class ProtectionTest {
     }
 
     private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    /** The Home protection switch row. */
+    private fun power() = compose.onNodeWithTag(POWER_TAG).performClick()
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { shown(text) }
 

@@ -1,7 +1,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:pathData="M54,33A14,14 0,0 1,68 47V61A14,14 0,0 1,40 61V47A14,14 0,0 1,54 33ZM49,60L59,48" android:strokeWidth="7" android:strokeLineCap="round">
         <aapt:attr name="android:strokeColor">
-            <gradient android:type="linear" android:startX="70" android:startY="30" android:endX="38" android:endY="78" android:startColor="#C3B5FF" android:endColor="#7658F6"/>
+            <gradient android:type="linear" android:startX="70" android:startY="30" android:endX="38" android:endY="78" android:startColor="#8BE6BD" android:endColor="#2FA477"/>
         </aapt:attr>
     </path>
 </vector>

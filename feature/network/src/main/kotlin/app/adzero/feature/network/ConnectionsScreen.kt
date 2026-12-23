@@ -7,22 +7,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -38,12 +37,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.adzero.design.AzButton
 import app.adzero.design.ScreenHeader
 import app.adzero.design.Space
+import app.adzero.design.azFilterChipColors
+import app.adzero.design.azGroupItem
 import app.adzero.engine.NetworkKind
 import app.adzero.firewall.LiveConnection
 import java.text.DateFormat
 import java.util.Date
+import app.adzero.design.AzDialog
+import app.adzero.design.Tone
+import app.adzero.design.R as DesignR
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.verticalScroll
 
 /** Why the list can be empty: only firewall mode routes app traffic through AdZero. */
 enum class ConnectionsMode { LIVE, FIREWALL_OFF, PROTECTION_OFF }
@@ -100,7 +107,7 @@ fun ConnectionsScreen(
             ConnectionsMode.PROTECTION_OFF -> item { Body(stringResource(R.string.conn_protection_off)) }
             ConnectionsMode.FIREWALL_OFF -> item {
                 Body(stringResource(R.string.conn_firewall_off))
-                Button(onOpenFirewall, Modifier.padding(horizontal = Space.l, vertical = Space.m)) { Text(stringResource(R.string.conn_open_firewall)) }
+                AzButton(stringResource(R.string.conn_open_firewall), onOpenFirewall, Modifier.padding(horizontal = Space.l, vertical = Space.m))
             }
             ConnectionsMode.LIVE -> {
                 item {
@@ -123,18 +130,19 @@ fun ConnectionsScreen(
                 item {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                         for (v in VerdictFilter.entries) {
-                            FilterChip(v == verdict, { verdict = v }, { Text(stringResource(v.label)) })
+                            FilterChip(v == verdict, { verdict = v }, { Text(stringResource(v.label)) }, colors = azFilterChipColors())
                         }
                         for (p in ProtocolFilter.entries.drop(1)) {
-                            FilterChip(p == protocol, { protocol = if (protocol == p) ProtocolFilter.ALL else p }, { Text(p.name) })
+                            FilterChip(p == protocol, { protocol = if (protocol == p) ProtocolFilter.ALL else p }, { Text(p.name) }, colors = azFilterChipColors())
                         }
                     }
                 }
                 if (shown.isEmpty()) {
                     item { Body(stringResource(if (connections.isEmpty()) R.string.conn_empty else R.string.conn_no_match), Modifier.padding(vertical = Space.m)) }
                 }
-                items(shown, key = { it.id }) { c ->
-                    ConnectionRow(c, names[c.uid].orEmpty(), packageOf(c.uid), icon) { selected = c.id }
+                if (shown.isNotEmpty()) item { Spacer(Modifier.height(Space.sm)) }
+                itemsIndexed(shown, key = { _, it -> it.id }) { i, c ->
+                    ConnectionRow(c, names[c.uid].orEmpty(), packageOf(c.uid), icon, Modifier.azGroupItem(i, shown.size, 68.dp)) { selected = c.id }
                 }
             }
         }
@@ -152,16 +160,23 @@ private val VerdictFilter.label
     }
 
 @Composable
-private fun ConnectionRow(c: LiveConnection, name: String, pkg: String?, icon: suspend (String) -> ImageBitmap?, onClick: () -> Unit) {
+private fun ConnectionRow(
+    c: LiveConnection,
+    name: String,
+    pkg: String?,
+    icon: suspend (String) -> ImageBitmap?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp)
-            .padding(horizontal = Space.l, vertical = Space.s).semantics(mergeDescendants = true) {}.testTag(ConnectionTags.ROW),
+        modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 64.dp)
+            .padding(horizontal = Space.m, vertical = Space.s).semantics(mergeDescendants = true) {}.testTag(ConnectionTags.ROW),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.m),
     ) {
         AppIcon(pkg, icon)
         Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.bodyLarge)
+            Text(name, style = MaterialTheme.typography.titleMedium)
             Small(c.domain?.let { stringResource(R.string.conn_looked_up, it) } ?: endpoint(c))
             Small(status(c))
         }
@@ -193,12 +208,15 @@ private fun status(c: LiveConnection): String {
 @Composable
 private fun ConnectionDetail(c: LiveConnection, name: String, pkg: String?, onDismiss: () -> Unit) {
     val time = { t: Long -> DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(t)) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.conn_close)) } },
-        title = { Text(name) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+    AzDialog(
+        title = name,
+        confirmLabel = stringResource(R.string.conn_close),
+        onConfirm = onDismiss,
+        onDismiss = onDismiss,
+        icon = painterResource(DesignR.drawable.ic_pulse),
+        tone = Tone.Neutral,
+    ) {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 pkg?.let { Detail(R.string.conn_d_package, it) }
                 Detail(R.string.conn_d_remote, endpoint(c))
                 Detail(R.string.conn_d_protocol, if (c.protocol == 6) "TCP" else "UDP")
@@ -211,8 +229,7 @@ private fun ConnectionDetail(c: LiveConnection, name: String, pkg: String?, onDi
                 Detail(R.string.conn_d_domain, c.domain ?: stringResource(R.string.conn_no_domain))
                 Small(stringResource(R.string.conn_domain_note))
             }
-        },
-    )
+    }
 }
 
 @Composable

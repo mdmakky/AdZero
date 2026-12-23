@@ -1,5 +1,7 @@
 package app.adzero.feature.firewall
 
+import app.adzero.design.R as DesignR
+import app.adzero.design.AzPillButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +31,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.adzero.data.Settings
+import app.adzero.design.AzGroup
+import app.adzero.design.AzRadioRow
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
@@ -57,17 +61,20 @@ fun FirewallDefaultsScreen(
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
         ScreenHeader(stringResource(R.string.firewall_defaults), onBack)
 
-        SectionTitle(stringResource(R.string.firewall_section_firewall))
-        SwitchRow(
-            stringResource(R.string.firewall_switch),
-            settings.firewallEnabled && supported,
-            enabled = supported,
-            modifier = Modifier.padding(horizontal = Space.s),
-        ) {
-            val wanted = !settings.firewallEnabled
-            if (status.running) confirm = wanted else onFirewallEnabledChange(wanted)
+        AzGroup(label = stringResource(R.string.firewall_section_firewall)) {
+            row {
+                SwitchRow(
+                    stringResource(R.string.firewall_switch),
+                    settings.firewallEnabled && supported,
+                    enabled = supported,
+                    icon = DesignR.drawable.ic_layers,
+                ) {
+                    val wanted = !settings.firewallEnabled
+                    if (status.running) confirm = wanted else onFirewallEnabledChange(wanted)
+                }
+            }
         }
-        Body(stringResource(if (supported) R.string.firewall_switch_body else R.string.firewall_unsupported))
+        Body(stringResource(if (supported) R.string.firewall_switch_body else R.string.firewall_unsupported), Modifier.padding(top = Space.s))
         // Said before the change takes effect, not only in the dialog.
         Body(stringResource(R.string.firewall_mode_body), Modifier.padding(top = Space.s))
 
@@ -86,7 +93,7 @@ fun FirewallDefaultsScreen(
 
         SectionTitle(stringResource(R.string.firewall_section_log))
         Body(stringResource(R.string.firewall_log_body))
-        TextButton(onOpenSettings, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.firewall_open_settings)) }
+        AzPillButton(stringResource(R.string.firewall_open_settings), onOpenSettings, Modifier.padding(start = Space.l, top = Space.s))
 
         SectionTitle(stringResource(R.string.firewall_section_keep_on))
         Body(stringResource(R.string.firewall_keep_on_body))
@@ -100,12 +107,10 @@ fun FirewallDefaultsScreen(
                 Modifier.padding(top = Space.s),
             )
         }
-        TextButton(onOpenVpnSettings, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.firewall_open_vpn_settings)) }
+        AzPillButton(stringResource(R.string.firewall_open_vpn_settings), onOpenVpnSettings, Modifier.padding(start = Space.l, top = Space.s, bottom = Space.s))
         Body(stringResource(R.string.firewall_keep_on_note))
 
-        TextButton({ about = true }, Modifier.padding(horizontal = Space.s, vertical = Space.m)) {
-            Text(stringResource(R.string.firewall_about))
-        }
+        AzPillButton(stringResource(R.string.firewall_about), { about = true }, Modifier.padding(start = Space.l, top = Space.l))
         Spacer(Modifier.height(Space.l))
     }
 
@@ -122,23 +127,10 @@ internal val unruledChoices = listOf(
     Mask.ALL_NETWORKS to R.string.firewall_unruled_all,
 )
 
-/** The radio pattern of SettingsScreen.Choices. */
+/** A grouped radio list. */
 @Composable
 internal fun <T> Choices(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
-    Column(Modifier.selectableGroup()) {
-        options.forEach { (value, label) ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .selectable(value == selected, role = Role.RadioButton) { onSelect(value) }
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = Space.l),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = value == selected, onClick = null)
-                Spacer(Modifier.width(Space.m))
-                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
-            }
-        }
+    AzGroup(Modifier.selectableGroup().padding(bottom = Space.s)) {
+        options.forEach { (value, label) -> row { AzRadioRow(stringResource(label), value == selected, { onSelect(value) }) } }
     }
 }

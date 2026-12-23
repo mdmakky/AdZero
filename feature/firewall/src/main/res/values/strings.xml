@@ -115,6 +115,9 @@
     <string name="profile_new">New profile</string>
     <string name="profile_template_home">Home</string>
     <string name="profile_template_work">Work</string>
+    <string name="profile_template_study">Study</string>
+    <string name="profile_template_sleep">Sleep</string>
+    <string name="profile_template_gaming">Gaming</string>
     <string name="profile_template_custom">Custom</string>
     <string name="profile_new_body">A new profile starts with no rules. The template only sets its name and icon.</string>
     <string name="profile_name">Name</string>

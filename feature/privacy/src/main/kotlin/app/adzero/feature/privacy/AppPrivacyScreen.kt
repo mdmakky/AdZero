@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -26,9 +24,12 @@ import androidx.compose.ui.unit.dp
 import app.adzero.data.DayTotal
 import app.adzero.data.DomainCount
 import app.adzero.data.DomainStat
+import app.adzero.design.AzLoading
+import app.adzero.design.AzPillButton
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.engine.AID_DNS
 
 /** An installed app as the privacy screens show it, from `InstalledApps`. [sharedBy] counts packages on the UID. */
@@ -86,19 +87,20 @@ fun AppPrivacyScreen(
         ownDns?.let {
             item { Body(stringResource(if (it) R.string.privacy_own_dns_yes else R.string.privacy_own_dns_no)) }
         }
-        onOpenFirewallRule?.let { item { TextButton(it, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.privacy_firewall_rule)) } } }
-        onOpenAdActivity?.let { item { TextButton(it, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.privacy_ad_activity)) } } }
+        onOpenFirewallRule?.let { item { AzPillButton(stringResource(R.string.privacy_firewall_rule), it, Modifier.padding(start = Space.l, top = Space.s)) } }
+        onOpenAdActivity?.let { item { AzPillButton(stringResource(R.string.privacy_ad_activity), it, Modifier.padding(start = Space.l, top = Space.s, bottom = Space.s)) } }
         if (!activityOn) {
             item { Notice(R.string.privacy_activity_off, PrivacyTags.ACTIVITY_OFF) }
         } else {
             item { RangeChips(range, onRangeChange) }
             when {
-                domains == null -> Unit
+                domains == null -> item { AzLoading() }
                 domains.isEmpty() -> item { Notice(R.string.privacy_app_empty, PrivacyTags.EMPTY) }
                 else -> {
                     item { Hero(domains.map { DayTotal(0, it.category, it.blocked, it.count) }) }
                     item { Section(R.string.privacy_app_domains, PrivacyTags.DOMAINS) }
-                    items(byDomain(domains), key = { "d-${it.domain}" }) { DomainRow(it, onOpenDomain) }
+                    val rows = byDomain(domains)
+                    itemsIndexed(rows, key = { _, it -> "d-${it.domain}" }) { i, it -> DomainRow(it, onOpenDomain, Modifier.azGroupItem(i, rows.size)) }
                     item { Body(stringResource(R.string.privacy_footnote), Modifier.padding(vertical = Space.m)) }
                 }
             }
