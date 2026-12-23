@@ -84,6 +84,21 @@ class PrivacyViewModel @Inject constructor(
         if (checklist.value == null) runChecks()
     }
 
+    private var recheck = false
+
+    /** A fix opened another screen (Android settings or AdZero's own): run the checks again on return. */
+    fun recheckOnReturn() {
+        recheck = true
+    }
+
+    /** Called when a screen showing the checklist resumes. */
+    fun onReturn() {
+        if (recheck) {
+            recheck = false
+            runChecks()
+        }
+    }
+
     /** What the filter decides for [domain] now, with the active profile's rules. */
     fun verdict(domain: String) = filters.filter.map { it.decide(domain) }
 

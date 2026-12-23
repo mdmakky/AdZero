@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -567,6 +568,10 @@ class MainActivity : ComponentActivity() {
         val packages by model.packages.collectAsStateWithLifecycle()
         val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { model.ensureChecks() }
+        LifecycleResumeEffect(Unit) {
+            model.onReturn()
+            onPauseOrDispose {}
+        }
         PrivacyScreen(
             data = data,
             range = range,
@@ -579,7 +584,7 @@ class MainActivity : ComponentActivity() {
             onOpenDomain = { onOpen("$PRIVACY/domain/${Uri.encode(it)}") },
             onOpenApp = { onOpen("$PRIVACY/app/$it") },
             onOpenChecks = { onOpen(PRIVACY_CHECKS) },
-            onFix = { fix(checklist, it, onOpen) },
+            onFix = { fix(model, checklist, it, onOpen) },
             onBack = onBack,
             top = top,
             bottom = bottom,
@@ -746,23 +751,28 @@ class MainActivity : ComponentActivity() {
         val checklist by model.checklist.collectAsStateWithLifecycle()
         val running by model.running.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { model.ensureChecks() }
+        LifecycleResumeEffect(Unit) {
+            model.onReturn()
+            onPauseOrDispose {}
+        }
         ChecksScreen(
             checklist = checklist,
             running = running,
             onRunAgain = model::runChecks,
-            onFix = { fix(checklist, it, onOpen) },
+            onFix = { fix(model, checklist, it, onOpen) },
             onBack = onBack,
         )
     }
 
     /** Opens what a failed check's fix names: Android's settings, or AdZero's own screens. */
-    private fun fix(checklist: ScoreResult?, id: CheckId, onOpen: (String) -> Unit) {
+    private fun fix(model: PrivacyViewModel, checklist: ScoreResult?, id: CheckId, onOpen: (String) -> Unit) {
         val failed = checklist?.checks?.find { it.id == id } as? CheckResult.Failed ?: return
+        model.recheckOnReturn()
         when (failed.fix) {
             Fix.VPN_SETTINGS -> startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
             // ponytail: Android has no public intent for the Private DNS page; it sits under network settings.
             Fix.PRIVATE_DNS_SETTINGS -> startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))
-            Fix.DNS_PROVIDER -> onOpen(SETTINGS)
+            Fix.DNS_PROVIDER -> onOpen(PROTECTION) // the DNS section is on the Blocking tab
             Fix.UPDATE_LISTS, Fix.ADD_TRACKER_LIST -> onOpen(FILTERS)
             // The check's detail names the apps; the fix is in each app's own settings.
             Fix.APP_SECURE_DNS -> onOpen(PRIVACY_CHECKS)

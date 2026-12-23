@@ -81,6 +81,17 @@ class PrivacyTest {
         scenario.close()
     }
 
+    /** A fix opens Android or AdZero settings; coming back must show the new state, not the old run. */
+    @Test fun checksRunAgainAfterAFix() {
+        privacy.ensureChecks()
+        val first = runBlocking { withTimeout(30_000) { privacy.checklist.first { it != null } } }
+        privacy.onReturn() // no fix pending: keeps the run
+        assertTrue(privacy.checklist.value === first)
+        privacy.recheckOnReturn()
+        privacy.onReturn()
+        runBlocking { withTimeout(30_000) { privacy.checklist.first { it != null && it !== first } } }
+    }
+
     @Test fun recordsEachProbesOwnUidInDnsOnlyMode() = assertAttributed("m1")
 
     @Test fun recordsEachProbesOwnUidInFirewallMode() {
