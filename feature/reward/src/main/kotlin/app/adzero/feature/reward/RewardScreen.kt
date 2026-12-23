@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import app.adzero.data.AdAllowance
 import app.adzero.data.AdSession
 import app.adzero.data.DomainStat
+import app.adzero.design.AzLoading
 import app.adzero.design.AzButton
 import app.adzero.design.AzButtonKind
 import app.adzero.design.AzPillButton
@@ -91,7 +92,7 @@ fun RewardScreen(
                 Notice(R.string.reward_activity_off, RewardTags.ACTIVITY_OFF)
                 AzPillButton(stringResource(R.string.reward_open_settings), onOpenSettings, Modifier.padding(horizontal = Space.l))
             }
-            sessions == null -> Unit
+            sessions == null -> item { AzLoading() }
             sessions.isEmpty() -> item { Notice(R.string.reward_empty, RewardTags.EMPTY) }
             else -> {
                 val (unknown, known) = sessions.partition { it.uid == DomainStat.NO_UID }

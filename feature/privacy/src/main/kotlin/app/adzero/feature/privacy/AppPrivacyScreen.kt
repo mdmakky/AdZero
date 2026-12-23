@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import app.adzero.data.DayTotal
 import app.adzero.data.DomainCount
 import app.adzero.data.DomainStat
+import app.adzero.design.AzLoading
 import app.adzero.design.AzPillButton
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
@@ -93,7 +94,7 @@ fun AppPrivacyScreen(
         } else {
             item { RangeChips(range, onRangeChange) }
             when {
-                domains == null -> Unit
+                domains == null -> item { AzLoading() }
                 domains.isEmpty() -> item { Notice(R.string.privacy_app_empty, PrivacyTags.EMPTY) }
                 else -> {
                     item { Hero(domains.map { DayTotal(0, it.category, it.blocked, it.count) }) }

@@ -2,6 +2,7 @@ package app.adzero.feature.privacy
 
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import app.adzero.design.AzLoading
 import app.adzero.design.AdZero
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,7 +80,7 @@ fun PrivacyScreen(
         if (!protectionOn) item { Notice(R.string.privacy_protection_off, PrivacyTags.PROTECTION_OFF) }
         when {
             !activityOn -> item { Notice(R.string.privacy_activity_off, PrivacyTags.ACTIVITY_OFF) }
-            data == null -> Unit
+            data == null -> item { AzLoading() }
             lookups == 0L -> item { Notice(R.string.privacy_empty, PrivacyTags.EMPTY) }
             else -> item { Hero(data.totals) }
         }

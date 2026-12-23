@@ -68,7 +68,8 @@ class FirewallScreenTest {
                 )
             }
         }
-        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertExists()
+        // AzLoading waits 300 ms before it shows, so quick loads don't flash.
+        compose.waitUntil(2_000) { compose.onAllNodes(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText("No apps to show").assertCountEquals(0)
         groups = listOf(chat, news)
         compose.onNodeWithText("Chat").assertExists()

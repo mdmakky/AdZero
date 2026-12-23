@@ -24,6 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -295,5 +301,15 @@ fun AzSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, m
                 )
             }
         }
+    }
+}
+
+/** Centered spinner that waits 300 ms before showing, so quick local loads don't flash. */
+@Composable
+fun AzLoading(modifier: Modifier = Modifier) {
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(300); show = true }
+    Box(modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) {
+        if (show) CircularProgressIndicator(color = AdZero.colors.accentText)
     }
 }

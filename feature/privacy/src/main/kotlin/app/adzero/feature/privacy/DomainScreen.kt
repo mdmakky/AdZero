@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.adzero.data.DomainDay
+import app.adzero.design.AzLoading
 import app.adzero.design.AdZero
 import app.adzero.design.AzPillButton
 import app.adzero.design.ScreenHeader
@@ -102,7 +103,7 @@ fun DomainScreen(
         } else {
             item { RangeChips(range, onRangeChange) }
             when {
-                days == null -> Unit
+                days == null -> item { AzLoading() }
                 days.isEmpty() -> item { Notice(R.string.privacy_domain_empty, PrivacyTags.EMPTY) }
                 else -> {
                     item {

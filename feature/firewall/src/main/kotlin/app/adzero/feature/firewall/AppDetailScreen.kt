@@ -1,6 +1,7 @@
 package app.adzero.feature.firewall
 
 import androidx.compose.ui.res.painterResource
+import app.adzero.design.AzLoading
 import app.adzero.design.R as DesignR
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,7 +30,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -79,7 +79,7 @@ fun AppDetailScreen(
         item { ScreenHeader(group?.label ?: stringResource(R.string.firewall_title), onBack) }
         when {
             loading -> item {
-                Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                AzLoading()
             }
             group == null -> item { Body(stringResource(R.string.firewall_gone)) }
             else -> {

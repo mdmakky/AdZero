@@ -21,7 +21,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -50,6 +49,7 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import app.adzero.data.ProfileSchedule
 import app.adzero.data.ProfileSummary
+import app.adzero.design.AzLoading
 import app.adzero.design.AdZero
 import app.adzero.design.AzDialog
 import app.adzero.design.AzLeadIcon
@@ -118,7 +118,7 @@ fun SchedulesScreen(
         }
         when {
             schedules == null -> item {
-                Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                AzLoading()
             }
             schedules.isEmpty() -> item { Body(stringResource(R.string.schedules_empty), Modifier.padding(vertical = Space.m).testTag(ScheduleTags.EMPTY)) }
             else -> itemsIndexed(schedules, key = { _, it -> it.id }) { i, s ->

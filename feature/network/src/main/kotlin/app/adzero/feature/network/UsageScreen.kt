@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import app.adzero.data.AppUsage
 import app.adzero.data.DayUsage
 import app.adzero.data.Usage
+import app.adzero.design.AzLoading
 import app.adzero.design.AzButton
 import app.adzero.design.AzGroup
 import app.adzero.design.ScreenHeader
@@ -160,5 +160,5 @@ private fun NoAccess(onGrant: () -> Unit) {
 
 @Composable
 internal fun Loading() {
-    Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    AzLoading()
 }

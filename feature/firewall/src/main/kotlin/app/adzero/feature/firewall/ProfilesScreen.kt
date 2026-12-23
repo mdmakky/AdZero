@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.adzero.data.ProfileSummary
 import app.adzero.data.ProfileTemplate
+import app.adzero.design.AzLoading
 import app.adzero.design.AdZero
 import app.adzero.design.AzDialog
 import app.adzero.design.AzGroup
@@ -99,7 +99,7 @@ fun ProfilesScreen(
             item { ScreenHeader(stringResource(R.string.profiles_title), onBack) }
             if (profiles == null) {
                 item {
-                    Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    AzLoading()
                 }
             } else {
                 itemsIndexed(profiles, key = { _, it -> it.id }) { i, p ->

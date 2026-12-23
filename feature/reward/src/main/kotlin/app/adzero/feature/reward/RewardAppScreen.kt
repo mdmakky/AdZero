@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import app.adzero.data.AdAllowance
 import app.adzero.data.AdSession
 import app.adzero.data.RewardApp
+import app.adzero.design.AzLoading
 import app.adzero.design.AzButton
 import app.adzero.design.AzButtonKind
 import app.adzero.design.AzGroup
@@ -91,7 +92,7 @@ fun RewardAppScreen(
         }
         item { SectionTitle(stringResource(R.string.reward_app_activity)) }
         when {
-            sessions == null -> Unit
+            sessions == null -> item { AzLoading() }
             sessions.isEmpty() -> item { Notice(R.string.reward_app_empty, RewardTags.EMPTY) }
             else -> itemsIndexed(sessions, key = { _, it -> it.id }) { i, s ->
                 SessionRow(s, now, familyName, Modifier.azGroupItem(i, sessions.size)) { onOpenSession(s.id) }
