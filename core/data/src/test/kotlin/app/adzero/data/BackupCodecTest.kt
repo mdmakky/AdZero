@@ -38,6 +38,11 @@ class BackupCodecTest {
         assertEquals(SAMPLE, BackupCodec.parse(BackupCodec.write(SAMPLE).toByteArray()))
     }
 
+    @Test fun rejectsAResolverThisAppCannotUse() {
+        val text = BackupCodec.write(SAMPLE).replace("preset:CLOUDFLARE:DOH", "plain:8.8.8.8")
+        assertTrue(rejected(text.toByteArray(), "resolver").any { "settings.fallbackResolver" in it })
+    }
+
     @Test fun corpusBaseIsValid() {
         BackupCodec.parse(corpus("valid.json").readBytes())
     }
@@ -156,6 +161,8 @@ class BackupCodecTest {
                 autoUpdate = true,
                 updateIntervalHours = 24,
                 updateUnmeteredOnly = false,
+                primaryResolver = "dot:dns.example:853|192.0.2.1",
+                fallbackResolver = "preset:CLOUDFLARE:DOH",
             ),
             rules = listOf(Rule("ads.example", false), Rule("ok.example", true)),
             lists = listOf(

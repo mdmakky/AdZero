@@ -3,6 +3,7 @@ package app.adzero.vpn
 import app.adzero.firewall.FirewallStatus
 
 import android.content.Context
+import app.adzero.engine.ResolverStatus
 import app.adzero.firewall.LiveConnection
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -72,6 +73,9 @@ class Protection @Inject constructor(
      * while this has subscribers, so collect it only while a screen shows it.
      */
     val connections = MutableStateFlow<List<LiveConnection>>(emptyList())
+
+    /** M7: the running tunnel's resolvers and their health; null while no tunnel runs. Changes only on a transition. */
+    val resolvers = MutableStateFlow<ResolverStatus?>(null)
 
     /** Network switches the running tunnel followed, and when the last one was (wall clock); reset on start. */
     @Volatile internal var networkChanges = 0

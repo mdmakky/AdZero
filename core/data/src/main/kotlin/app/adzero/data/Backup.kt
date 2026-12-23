@@ -48,6 +48,9 @@ data class BackupSettings(
     val autoUpdate: Boolean,
     val updateIntervalHours: Long,
     val updateUnmeteredOnly: Boolean,
+    /** M7; blank in older files. */
+    val primaryResolver: String = "",
+    val fallbackResolver: String = "",
 )
 
 /** A blocklist without its content. [url] null: imported from a file, so it cannot be fetched again. */

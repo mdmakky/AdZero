@@ -32,4 +32,26 @@
     <string name="settings_restore_settings_failed">Your rules and profiles were restored, but the other settings could not be saved and stay as they were.</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="settings_dns_advanced">Encrypted DNS</string>
+    <string name="settings_dns_current">%1$s to %2$s</string>
+    <string name="settings_dns_with_fallback">fallback %1$s</string>
+    <string name="dns_title">Encrypted DNS</string>
+    <string name="dns_status">Status</string>
+    <string name="dns_status_off">Protection is off. These choices apply when it is on.</string>
+    <string name="dns_strict">Lookups are only ever sent encrypted. If every resolver fails, lookups fail rather than go out unencrypted.</string>
+    <string name="dns_primary">Main resolver</string>
+    <string name="dns_fallback">Fallback</string>
+    <string name="dns_fallback_body">Used when the main resolver stops answering, then for a minute before the main one is tried again. The fallback also sees the domains you look up.</string>
+    <string name="dns_no_fallback">No fallback</string>
+    <string name="dns_health_unused">No lookups yet</string>
+    <string name="dns_health_ok">Answering</string>
+    <string name="dns_health_failing">Not answering: %1$s</string>
+    <string name="dns_in_use">In use</string>
+    <string name="dns_custom">Custom resolver</string>
+    <string name="dns_custom_doh">DoH address, like https://dns.example/dns-query</string>
+    <string name="dns_custom_dot">DoT host, like dns.example or dns.example:853</string>
+    <string name="dns_custom_ips">IP addresses (optional, comma-separated)</string>
+    <string name="dns_custom_body">AdZero sends a test lookup before saving. Without IP addresses it looks the host up once and keeps the result, because protection cannot look up its own resolver. If the resolver later moves, check it again.</string>
+    <string name="dns_use_main">Check and use</string>
+    <string name="dns_use_fallback">Use as fallback</string>
 </resources>

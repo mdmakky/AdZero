@@ -48,6 +48,9 @@ object BackupCodec {
         "themeMode", "dnsProvider", "logActivity", "firewallEnabled", "blockUnknownTraffic", "activeProfileId",
         "autoUpdate", "updateIntervalHours", "updateUnmeteredOnly",
     )
+
+    /** Added in M7; files from older versions lack them. */
+    private val OPTIONAL_SETTINGS_KEYS = setOf("primaryResolver", "fallbackResolver")
     private val LIST_KEYS = setOf("name", "url", "enabled", "category", "default")
     private val PROFILE_KEYS = setOf("id", "name", "blockUnruled", "template", "createdAt")
     private val APP_RULE_KEYS = setOf("profileId", "packageName", "mask", "updatedAt")
@@ -113,6 +116,8 @@ object BackupCodec {
         .put("autoUpdate", autoUpdate)
         .put("updateIntervalHours", updateIntervalHours)
         .put("updateUnmeteredOnly", updateUnmeteredOnly)
+        .put("primaryResolver", primaryResolver)
+        .put("fallbackResolver", fallbackResolver)
 
     private fun <T> List<T>.json(item: (T) -> JSONObject) = JSONArray().also { array -> forEach { array.put(item(it)) } }
 
@@ -187,7 +192,7 @@ object BackupCodec {
         val top = obj(root, "file", TOP_KEYS)
         val createdAt = top?.let { long(it, "createdAt", "file", 0..Long.MAX_VALUE) }
         val appVersion = top?.let { string(it, "app", "file") }
-        val settings = top?.let { obj(it.opt("settings"), "settings", SETTINGS_KEYS) }?.let { settings(it) }
+        val settings = top?.let { obj(it.opt("settings"), "settings", SETTINGS_KEYS, OPTIONAL_SETTINGS_KEYS) }?.let { settings(it) }
         val profiles = items(top, "profiles", MAX_PROFILES, PROFILE_KEYS) { o, at ->
             FirewallProfile(
                 id = long(o, "id", at, 1..Long.MAX_VALUE) ?: 0,
@@ -268,7 +273,17 @@ object BackupCodec {
         autoUpdate = bool(o, "autoUpdate", "settings") ?: false,
         updateIntervalHours = long(o, "updateIntervalHours", "settings", 1..MAX_INTERVAL_HOURS) ?: Settings.DEFAULT_UPDATE_INTERVAL_HOURS,
         updateUnmeteredOnly = bool(o, "updateUnmeteredOnly", "settings") ?: true,
+        primaryResolver = resolver(o, "primaryResolver"),
+        fallbackResolver = resolver(o, "fallbackResolver"),
     )
+
+    /** Optional (M7); a present value must decode, so a restore never installs a resolver the app cannot use. */
+    private fun Check.resolver(o: JSONObject, key: String): String {
+        if (!o.has(key)) return ""
+        val text = string(o, key, "settings") ?: return ""
+        if (text.isNotEmpty() && app.adzero.engine.Resolver.decode(text) == null) fail("settings.$key", "not a resolver this app can use")
+        return text
+    }
 
     /**
      * Collects problems with their place in the file, so the user sees all of them at once. Each reader returns
@@ -283,10 +298,10 @@ object BackupCodec {
         }
 
         /** [value] as an object with exactly [keys]: none missing, none unknown (strict in format 1). */
-        fun obj(value: Any?, at: String, keys: Set<String>): JSONObject? {
+        fun obj(value: Any?, at: String, keys: Set<String>, optional: Set<String> = emptySet()): JSONObject? {
             if (value !is JSONObject) return null.also { fail(at, "expected an object") }
             keys.filterNot(value::has).forEach { fail("$at.$it", "missing") }
-            value.keys().asSequence().filterNot(keys::contains).forEach { fail("$at.$it", "unknown field") }
+            value.keys().asSequence().filterNot { it in keys || it in optional }.forEach { fail("$at.$it", "unknown field") }
             return value.takeIf { keys.all(value::has) }
         }
 

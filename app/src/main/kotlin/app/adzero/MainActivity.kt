@@ -12,6 +12,7 @@ import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
 import app.adzero.data.InstalledPackage
 import app.adzero.feature.network.AppUsageScreen
+import app.adzero.feature.settings.EncryptedDnsScreen
 import app.adzero.feature.network.ConnectionsMode
 import app.adzero.feature.network.ConnectionsScreen
 import app.adzero.feature.network.DataUsageScreen
@@ -156,6 +157,7 @@ class MainActivity : ComponentActivity() {
             composable(REWARD_SESSION, listOf(navArgument("id") { type = NavType.LongType })) {
                 RewardSession(it.arguments!!.getLong("id"), onBack = pop)
             }
+            composable(ENCRYPTED_DNS) { EncryptedDns(settings, onBack = pop) }
             composable(NETWORK) { Network(onOpen = ::open, onBack = back) }
             composable(NETWORK_USAGE) { DataUsage(onOpen = ::open, onBack = pop) }
             composable(NETWORK_USAGE_APP, listOf(uid)) { AppUsage(it.arguments!!.getInt("uid"), onBack = pop) }
@@ -171,7 +173,7 @@ class MainActivity : ComponentActivity() {
             composable(PROFILE_APP, listOf(id, uid)) { AppDetail(it.arguments!!.getInt("uid"), settings, onBack = pop) }
             composable(FIREWALL_DEFAULTS) { FirewallDefaults(settings, onOpen = ::open, onBack = { nav.popBackStack() }) }
             // Also opened from the firewall settings; from home `popBackStack` is the same as `back`.
-            composable(SETTINGS) { Settings(settings, viewModel, onBack = { nav.popBackStack() }) }
+            composable(SETTINGS) { Settings(settings, viewModel, onOpen = ::open, onBack = { nav.popBackStack() }) }
         }
         // The profile tile's long press (QS_TILE_PREFERENCES) opens the profile list, after the graph is set.
         val fromTile = intent?.action == TileService.ACTION_QS_TILE_PREFERENCES
@@ -206,7 +208,7 @@ class MainActivity : ComponentActivity() {
         HomeScreen(
             status = status,
             consentDenied = consentDenied,
-            dnsProvider = settings.dnsProvider.label,
+            dnsProvider = settings.primary.label,
             onTurnOn = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -694,7 +696,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Settings(settings: Settings, viewModel: AppViewModel, onBack: () -> Unit) {
+    private fun Settings(settings: Settings, viewModel: AppViewModel, onOpen: (String) -> Unit, onBack: () -> Unit) {
         val backup: BackupViewModel = hiltViewModel()
         val prompt by backup.prompt.collectAsStateWithLifecycle()
         val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -713,7 +715,16 @@ class MainActivity : ComponentActivity() {
             onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
             onConfirmRestore = backup::restore,
             onDismissBackup = backup::dismiss,
+            onOpenEncryptedDns = { onOpen(ENCRYPTED_DNS) },
         )
+    }
+
+    @Composable
+    private fun EncryptedDns(settings: Settings, onBack: () -> Unit) {
+        val model: DnsViewModel = hiltViewModel()
+        val status by model.status.collectAsStateWithLifecycle()
+        val check by model.check.collectAsStateWithLifecycle()
+        EncryptedDnsScreen(settings.primary, settings.fallback, status, check, model::choose, model::checkAndUse, onBack)
     }
 
     @Composable
@@ -781,6 +792,7 @@ class MainActivity : ComponentActivity() {
         const val PRIVACY_DOMAIN = "privacy/domain/{name}"
         const val PRIVACY_APP = "privacy/app/{uid}"
         const val PRIVACY_CHECKS = "privacy/checks"
+        const val ENCRYPTED_DNS = "settings/dns"
         const val NETWORK = "network"
         const val NETWORK_USAGE = "network/usage"
         const val NETWORK_USAGE_APP = "network/usage/{uid}"

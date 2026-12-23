@@ -48,7 +48,7 @@ class BackupRepository @Inject constructor(
             version,
             BackupSettings(
                 s.themeMode, s.dnsProvider, s.logActivity, s.firewallEnabled, s.blockUnknownTraffic, s.activeProfileId,
-                s.autoUpdate, s.updateIntervalHours, s.updateUnmeteredOnly,
+                s.autoUpdate, s.updateIntervalHours, s.updateUnmeteredOnly, s.primaryResolver, s.fallbackResolver,
             ),
         )
     }
@@ -105,6 +105,8 @@ class BackupRepository @Inject constructor(
                 it[SettingsRepository.AUTO_UPDATE] = b.autoUpdate
                 it[SettingsRepository.UPDATE_INTERVAL_HOURS] = b.updateIntervalHours
                 it[SettingsRepository.UPDATE_UNMETERED_ONLY] = b.updateUnmeteredOnly
+                it[SettingsRepository.PRIMARY_RESOLVER] = b.primaryResolver
+                it[SettingsRepository.FALLBACK_RESOLVER] = b.fallbackResolver
                 // A manual profile hold referred to the replaced profiles; schedules decide again.
                 it[SettingsRepository.MANUAL_PROFILE_UNTIL] = 0
             }

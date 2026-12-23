@@ -33,7 +33,10 @@ import app.adzero.data.PrivacyStats
 import app.adzero.data.RewardAppSettings
 import app.adzero.data.SettingsRepository
 import app.adzero.engine.DnsEngine
-import app.adzero.engine.DohUpstream
+import app.adzero.engine.FallbackUpstream
+import app.adzero.engine.Resolver
+import app.adzero.engine.ResolverHealth
+import app.adzero.engine.ResolverStatus
 import app.adzero.engine.DomainHints
 import app.adzero.engine.Filter
 import app.adzero.engine.FirewallPolicy
@@ -207,10 +210,18 @@ class AdZeroVpnService : VpnService() {
             lockdown -> FirewallPolicy.OPEN
             else -> null
         }
-        val provider = settings.settings.map { it.dnsProvider }.distinctUntilChanged()
+        val provider = settings.settings.map { it.primary to it.fallback }.distinctUntilChanged()
         val sockets = ProtectedSocketFactory(this)
+        // Primary, then an encrypted fallback; never plaintext (M7).
+        fun build(r: Pair<Resolver, Resolver?>): FallbackUpstream {
+            val (p, f) = r
+            protection.resolvers.value = ResolverStatus(ResolverHealth(p.label, null, null), f?.let { ResolverHealth(it.label, null, null) }, false)
+            return FallbackUpstream(p.label, p.upstream(sockets), f?.label, f?.upstream(sockets), SystemClock::elapsedRealtime) {
+                protection.resolvers.value = it
+            }
+        }
         // Everything is loaded before the tunnel opens, so no lookup slips through unfiltered.
-        val upstream = AtomicReference(DohUpstream(provider.first(), sockets))
+        val upstream = AtomicReference(build(provider.first()))
         val engine = DnsEngine(upstream.get(), filterUpdates.receive(), SystemClock::elapsedRealtime) {
             protection.count(it)
             hints.record(it)
@@ -278,7 +289,7 @@ class AdZeroVpnService : VpnService() {
                         provider.collect {
                             if (it == current) return@collect
                             current = it
-                            val new = DohUpstream(it, sockets)
+                            val new = build(it)
                             engine.upstream = new
                             engine.clearCache()
                             upstream.getAndSet(new).close()
@@ -319,6 +330,7 @@ class AdZeroVpnService : VpnService() {
             }
         } finally {
             protection.engine = null
+            protection.resolvers.value = null
             runCatching { connectivity.unregisterNetworkCallback(callback) }
             upstream.get().close()
         }
