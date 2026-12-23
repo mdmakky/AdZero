@@ -59,9 +59,13 @@ fun NetworkScreen(
     onRunDiagnostics: () -> Unit,
     onOpenReports: () -> Unit,
     onBack: () -> Unit,
+    /** Replaces the screen header, e.g. the Insights tab title and switch. */
+    top: (@Composable () -> Unit)? = null,
+    /** Extra content after the screen's own. */
+    bottom: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
-        item { ScreenHeader(stringResource(R.string.net_title), onBack) }
+        item { top?.invoke() ?: ScreenHeader(stringResource(R.string.net_title), onBack) }
 
         item { SectionTitle(stringResource(R.string.net_today)) }
         when (usage) {
@@ -144,6 +148,7 @@ fun NetworkScreen(
 
         item { SectionTitle(stringResource(R.string.net_more)) }
         item { ValueRow(stringResource(R.string.report_title), stringResource(R.string.net_reports_detail), "", onOpenReports, Modifier.azGroupItem(0, 1)) }
+        bottom?.let { item { it() } }
         item { Body(stringResource(R.string.report_local), Modifier.padding(vertical = Space.m)) }
     }
 }

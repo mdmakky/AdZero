@@ -44,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -170,7 +171,16 @@ class MainActivity : ComponentActivity() {
                 val all by profiles.all.collectAsStateWithLifecycle()
                 ProtectionHub(settings.primary.label, all?.firstOrNull { it.active }?.name, onOpen = ::open)
             }
-            composable(INSIGHTS) { InsightsHub(onOpen = ::open) }
+            composable(INSIGHTS) {
+                // The prototype's Insights: one tab, switched between Privacy, Network and the log.
+                var segment by rememberSaveable { mutableIntStateOf(0) }
+                val top: @Composable () -> Unit = { InsightsHeader(segment) { segment = it } }
+                when (segment) {
+                    0 -> Privacy(settings, onOpen = ::open, onBack = back, top = top) { InsightsRewardLink(::open) }
+                    1 -> Network(onOpen = ::open, onBack = back, top = top) { InsightsHealthLink(::open) }
+                    else -> Activity(settings, back, top)
+                }
+            }
             composable(ACTIVITY) { Activity(settings, back) }
             composable(FILTERS) { Filters(settings, onOpen = ::open, onBack = back) }
             composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = back) }
@@ -298,7 +308,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Network(onOpen: (String) -> Unit, onBack: () -> Unit) {
+    private fun Network(onOpen: (String) -> Unit, onBack: () -> Unit, top: (@Composable () -> Unit)? = null, bottom: (@Composable () -> Unit)? = null) {
         val model: NetworkViewModel = hiltViewModel()
         val apps = names(model)
         val usage by model.todayUsage.collectAsStateWithLifecycle()
@@ -327,6 +337,8 @@ class MainActivity : ComponentActivity() {
             onRunDiagnostics = { model.runChecks() },
             onOpenReports = { onOpen(NETWORK_REPORTS) },
             onBack = onBack,
+            top = top,
+            bottom = bottom,
         )
     }
 
@@ -407,7 +419,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Activity(settings: Settings, onBack: () -> Unit) {
+    private fun Activity(settings: Settings, onBack: () -> Unit, top: (@Composable () -> Unit)? = null) {
         val model: FiltersViewModel = hiltViewModel()
         val events by model.events.collectAsStateWithLifecycle()
         val blockedOnly by model.blockedOnly.collectAsStateWithLifecycle()
@@ -419,6 +431,7 @@ class MainActivity : ComponentActivity() {
             onSetRule = model::setRule,
             onClear = model::clearLog,
             onBack = onBack,
+            top = top,
         )
     }
 
@@ -518,7 +531,13 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Privacy(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
+    private fun Privacy(
+        settings: Settings,
+        onOpen: (String) -> Unit,
+        onBack: () -> Unit,
+        top: (@Composable () -> Unit)? = null,
+        bottom: (@Composable () -> Unit)? = null,
+    ) {
         val model: PrivacyViewModel = hiltViewModel()
         val data by model.data.collectAsStateWithLifecycle()
         val range by model.range.collectAsStateWithLifecycle()
@@ -540,6 +559,8 @@ class MainActivity : ComponentActivity() {
             onOpenChecks = { onOpen(PRIVACY_CHECKS) },
             onFix = { fix(checklist, it, onOpen) },
             onBack = onBack,
+            top = top,
+            bottom = bottom,
         )
     }
 

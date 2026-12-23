@@ -66,11 +66,15 @@ fun PrivacyScreen(
     onOpenChecks: () -> Unit,
     onFix: (CheckId) -> Unit,
     onBack: () -> Unit,
+    /** Replaces the screen header, e.g. the Insights tab title and switch. */
+    top: (@Composable () -> Unit)? = null,
+    /** Extra content after the screen's own. */
+    bottom: (@Composable () -> Unit)? = null,
 ) {
     val lookups = data?.totals?.sumOf { it.count } ?: 0
     val history = activityOn && data != null && lookups > 0
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
-        item { ScreenHeader(stringResource(R.string.privacy_title), onBack) }
+        item { top?.invoke() ?: ScreenHeader(stringResource(R.string.privacy_title), onBack) }
         if (activityOn) item { RangeChips(range, onRangeChange) }
         if (!protectionOn) item { Notice(R.string.privacy_protection_off, PrivacyTags.PROTECTION_OFF) }
         when {
@@ -100,6 +104,7 @@ fun PrivacyScreen(
             }
         }
         firewall?.let { item { FirewallSection(it) } }
+        bottom?.let { item { it() } }
         if (history) {
             item {
                 Text(

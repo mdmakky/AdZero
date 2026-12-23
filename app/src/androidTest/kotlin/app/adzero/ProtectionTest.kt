@@ -125,13 +125,12 @@ class ProtectionTest {
         compose.onNodeWithContentDescription("Back").performClick()
 
         tap("Insights")
-        tap("Activity log")
+        tap("Log")
         tap("Blocked")
         compose.waitUntil(5_000) { shown("www.iana.org") }
         compose.onNodeWithText("Clear").performClick()
         compose.waitUntil(5_000) { !shown("www.iana.org") }
-        compose.onNodeWithContentDescription("Back").performClick()
-        tap("Home")
+        tap("Home") // the log is the Insights tab itself, so there is no Back
         waitFor("Protected")
     }
 

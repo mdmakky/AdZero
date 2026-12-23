@@ -43,13 +43,9 @@
     <string name="hub_schedules">Schedules</string>
     <string name="hub_schedules_detail">Switch profiles at set times</string>
     <!-- Insights tab -->
-    <string name="hub_insights_lede">What happened on this phone. Nothing here leaves it.</string>
+    <string name="insights_log">Log</string>
     <string name="hub_privacy">Privacy</string>
-    <string name="hub_privacy_detail">Trackers, apps and checks</string>
     <string name="hub_network">Network</string>
-    <string name="hub_network_detail">Data use, connections and diagnostics</string>
-    <string name="hub_activity">Activity log</string>
-    <string name="hub_activity_detail">Each lookup, allowed or blocked</string>
     <string name="hub_reward">Ads &amp; rewards</string>
     <string name="hub_reward_detail">Rewarded ads AdZero let through</string>
     <string name="hub_health">Protection health</string>

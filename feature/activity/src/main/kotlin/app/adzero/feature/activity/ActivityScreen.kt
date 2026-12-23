@@ -1,5 +1,6 @@
 package app.adzero.feature.activity
 
+import androidx.compose.foundation.layout.Spacer
 import app.adzero.design.R as DesignR
 import androidx.compose.ui.res.painterResource
 import app.adzero.design.Tone
@@ -52,19 +53,26 @@ fun ActivityScreen(
     onSetRule: (domain: String, allow: Boolean) -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit,
+    /** Replaces the screen header; Clear then moves next to the filter chips. */
+    top: (@Composable () -> Unit)? = null,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val time = remember { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        ScreenHeader(stringResource(R.string.activity_title), onBack) {
+        val clear: @Composable () -> Unit = {
             if (events.isNotEmpty()) TextButton(onClear, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                    Text(stringResource(R.string.activity_clear))
-                }
+                Text(stringResource(R.string.activity_clear))
+            }
         }
-        Row(Modifier.padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        if (top != null) top() else ScreenHeader(stringResource(R.string.activity_title), onBack) { clear() }
+        Row(Modifier.fillMaxWidth().padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
             FilterChip(!blockedOnly, { onBlockedOnlyChange(false) }, { Text(stringResource(R.string.activity_all)) }, colors = azFilterChipColors())
             FilterChip(blockedOnly, { onBlockedOnlyChange(true) }, { Text(stringResource(R.string.activity_blocked_only)) }, colors = azFilterChipColors())
+            if (top != null) {
+                Spacer(Modifier.weight(1f))
+                clear()
+            }
         }
         if (!loggingEnabled || events.isEmpty()) {
             Text(

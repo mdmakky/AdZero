@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -74,6 +77,10 @@ class AppFlowTest {
             tap("App firewall · Experimental")
             waitForText("Firewall is", substring = true) // off, or on but not running
             compose.onNode(hasSetTextAction()).performTextInput("app.adzero.probe.b")
+            // The keyboard shrinks the list, so the matching row is not laid out until it is scrolled to.
+            compose.waitUntil(5_000) {
+                runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("AdZero probe")) }.isSuccess
+            }
             tap("AdZero probe")
             waitForText("Network access")
             tap("Mobile data")
@@ -105,6 +112,8 @@ class AppFlowTest {
 
     private fun tap(text: String) {
         waitForText(text)
+        // A row under the keyboard is outside the window: bring it into the list's viewport first.
+        runCatching { compose.onNodeWithText(text).performScrollTo() }
         compose.onNodeWithText(text).performClick()
         compose.waitForIdle()
     }

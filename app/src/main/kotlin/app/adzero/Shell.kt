@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.adzero.design.AdZero
+import app.adzero.design.AzSegmented
 import app.adzero.design.AzGroup
 import app.adzero.design.AzLeadIcon
 import app.adzero.design.AzRow
@@ -80,34 +81,66 @@ private fun TabRoot(@StringRes title: Int, @DrawableRes mark: Int, @StringRes le
             .verticalScroll(rememberScrollState())
             .padding(bottom = Space.l),
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            Icon(
-                painterResource(mark),
-                null,
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 40.dp, y = (-10).dp)
-                    .size(168.dp)
-                    .rotate(-8f)
-                    .alpha(0.10f),
-                tint = AdZero.colors.mark,
+        TabTitle(title, mark, Modifier.statusBarsPadding()) {
+            Text(
+                stringResource(lede),
+                Modifier.padding(start = Space.l, end = Space.l, top = Space.s),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Column(Modifier.statusBarsPadding().padding(top = 64.dp)) {
-                Text(
-                    stringResource(title),
-                    Modifier.padding(horizontal = Space.l).semantics { heading() },
-                    style = MaterialTheme.typography.displaySmall,
-                )
-                Text(
-                    stringResource(lede),
-                    Modifier.padding(start = Space.l, end = Space.l, top = Space.s),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
         content()
     }
+}
+
+/** The tab title and its watermark; [below] sits under the title. */
+@Composable
+private fun TabTitle(@StringRes title: Int, @DrawableRes mark: Int, modifier: Modifier = Modifier, below: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        Icon(
+            painterResource(mark),
+            null,
+            Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 40.dp, y = (-10).dp)
+                .size(168.dp)
+                .rotate(-8f)
+                .alpha(0.10f),
+            tint = AdZero.colors.mark,
+        )
+        Column(modifier.padding(top = 64.dp)) {
+            Text(
+                stringResource(title),
+                Modifier.padding(horizontal = Space.l).semantics { heading() },
+                style = MaterialTheme.typography.displaySmall,
+            )
+            below()
+        }
+    }
+}
+
+/** The prototype's Insights header: title, then the Privacy · Network · Log switch. */
+@Composable
+fun InsightsHeader(segment: Int, onSegment: (Int) -> Unit) =
+    TabTitle(R.string.tab_insights, D.drawable.ic_insights) {
+        AzSegmented(
+            listOf(stringResource(R.string.hub_privacy), stringResource(R.string.hub_network), stringResource(R.string.insights_log)),
+            segment,
+            onSegment,
+            Modifier.padding(start = Space.m, end = Space.m, top = Space.m, bottom = Space.s),
+        )
+    }
+
+/** Ads & rewards, under the Privacy segment. */
+@Composable
+fun InsightsRewardLink(onOpen: (String) -> Unit) = AzGroup(Modifier.padding(top = Space.l)) {
+    row { HubRow(R.string.hub_reward, stringResource(R.string.hub_reward_detail), D.drawable.ic_play) { onOpen(MainActivity.REWARD) } }
+}
+
+/** Protection health, under the Network segment. */
+@Composable
+fun InsightsHealthLink(onOpen: (String) -> Unit) = AzGroup(Modifier.padding(top = Space.l)) {
+    row { HubRow(R.string.hub_health, stringResource(R.string.hub_health_detail), D.drawable.ic_check) { onOpen(MainActivity.HEALTH) } }
 }
 
 @Composable
@@ -136,20 +169,5 @@ fun ProtectionHub(dnsLabel: String, activeProfile: String?, onOpen: (String) -> 
             }
             row { HubRow(R.string.hub_automation, stringResource(R.string.hub_automation_detail), D.drawable.ic_bolt) { onOpen(MainActivity.AUTOMATION) } }
             row { HubRow(R.string.hub_schedules, stringResource(R.string.hub_schedules_detail), D.drawable.ic_clock) { onOpen(MainActivity.SCHEDULES) } }
-        }
-    }
-
-/** Insights tab: what happened on this phone. */
-@Composable
-fun InsightsHub(onOpen: (String) -> Unit) =
-    TabRoot(R.string.tab_insights, D.drawable.ic_insights, R.string.hub_insights_lede) {
-        AzGroup(Modifier.padding(top = Space.m)) {
-            row { HubRow(R.string.hub_privacy, stringResource(R.string.hub_privacy_detail), D.drawable.ic_shield) { onOpen(MainActivity.PRIVACY) } }
-            row { HubRow(R.string.hub_network, stringResource(R.string.hub_network_detail), D.drawable.ic_pulse) { onOpen(MainActivity.NETWORK) } }
-            row { HubRow(R.string.hub_activity, stringResource(R.string.hub_activity_detail), D.drawable.ic_list) { onOpen(MainActivity.ACTIVITY) } }
-        }
-        AzGroup(Modifier.padding(top = Space.l)) {
-            row { HubRow(R.string.hub_reward, stringResource(R.string.hub_reward_detail), D.drawable.ic_play) { onOpen(MainActivity.REWARD) } }
-            row { HubRow(R.string.hub_health, stringResource(R.string.hub_health_detail), D.drawable.ic_check) { onOpen(MainActivity.HEALTH) } }
         }
     }
