@@ -54,7 +54,7 @@ fun tabOf(route: String?): Tab {
         r == MainActivity.INSIGHTS || r.startsWith(MainActivity.PRIVACY) || r == MainActivity.ACTIVITY -> Tab.Activity
         r == MainActivity.ADVANCED || r.startsWith(MainActivity.FIREWALL) || r.startsWith(MainActivity.PROFILES) ||
             r == MainActivity.SCHEDULES || r == MainActivity.AUTOMATION || r.startsWith(MainActivity.NETWORK) ||
-            r.startsWith(MainActivity.REWARD) || r == MainActivity.HEALTH -> Tab.Advanced
+            r.startsWith(MainActivity.REWARD) || r == MainActivity.HEALTH || r == MainActivity.BANKING -> Tab.Advanced
         else -> Tab.Home
     }
 }
@@ -155,7 +155,7 @@ fun BlockingHub(onOpen: (String) -> Unit, dns: @Composable () -> Unit) =
 
 /** Advanced tab: optional power features, each with one line on what it does. */
 @Composable
-fun AdvancedHub(firewallOn: Boolean, activeProfile: String?, onOpen: (String) -> Unit) =
+fun AdvancedHub(firewallOn: Boolean, activeProfile: String?, bankingOn: Boolean, pausedFor: String?, onOpen: (String) -> Unit) =
     TabRoot(R.string.tab_advanced, D.drawable.ic_sliders, R.string.hub_advanced_lede) {
         AzGroup(Modifier.padding(top = Space.m), label = stringResource(R.string.hub_per_app)) {
             row {
@@ -167,6 +167,14 @@ fun AdvancedHub(firewallOn: Boolean, activeProfile: String?, onOpen: (String) ->
                     chevron = true,
                     onClick = { onOpen(MainActivity.FIREWALL) },
                 )
+            }
+            row {
+                val detail = when {
+                    pausedFor != null -> stringResource(R.string.hub_banking_paused, pausedFor)
+                    bankingOn -> stringResource(R.string.hub_on)
+                    else -> stringResource(R.string.hub_banking_detail)
+                }
+                HubRow(R.string.hub_banking, detail, D.drawable.ic_lock) { onOpen(MainActivity.BANKING) }
             }
         }
         AzGroup(label = stringResource(R.string.hub_switch)) {

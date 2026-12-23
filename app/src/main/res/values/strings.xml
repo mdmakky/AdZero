@@ -14,6 +14,7 @@
     <string name="tile_on">On · %1$s</string>
     <string name="tile_starting">Starting…</string>
     <string name="tile_recovering">Reconnecting…</string>
+    <string name="tile_paused">Paused (banking)</string>
     <string name="tile_stopping">Stopping…</string>
     <string name="tile_off">Off</string>
     <string name="tile_revoked">Another VPN took over</string>
@@ -37,6 +38,9 @@
     <string name="hub_advanced_lede">Optional extra controls.</string>
     <string name="hub_per_app">Per-app control</string>
     <string name="hub_firewall">App firewall</string>
+    <string name="hub_banking">Banking mode</string>
+    <string name="hub_banking_detail">Pause protection for banking apps</string>
+    <string name="hub_banking_paused">Paused now for %1$s</string>
     <string name="hub_on">On</string>
     <string name="hub_off">Off</string>
     <string name="hub_experimental">Experimental</string>

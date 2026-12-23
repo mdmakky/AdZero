@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdZero: Your Phone. Your Rules.</title>
+<meta name="description" content="AdZero blocks ads, trackers and malicious domains on your Android phone, with a per-app firewall. No root, no account, no AdZero server.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AdZero">
+<meta property="og:title" content="AdZero: Your Phone. Your Rules.">
+<meta property="og:description" content="Block unwanted ads, manage app connections and see what your apps look up, all on your Android phone.">
+<!-- Before publishing: add <link rel="canonical">, og:url and an absolute og:image URL for the real domain. -->
+<meta property="og:image" content="assets/og.png">
+<meta property="og:image:alt" content="The AdZero home screen reading Protected, beside the words Your Phone. Your Rules.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script src="main.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "AdZero",
+  "description": "On-device ad, tracker and malicious-domain blocking for Android, with a per-app firewall.",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Android 10 or later",
+  "softwareVersion": "0.8.0",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html"
+}
+</script>
+</head>
+<body>
+<!--
+THESIS: The phone completes the logo. AdZero's mark is a slashed zero; the device is the slash. Refuses the text-left, phone-right SaaS hero.
+OWN-WORLD: The app's own OLED black and Mangrove, Hanken Grotesk, the mark's heavy stadium ring, real screens. One full Mangrove field.
+STORY: The visitor sees protection switch on, learns what is checked and where it goes, sees the limits, then gets the app.
+FIRST VIEWPORT: Giant ring centred, tilted phone through it. "Your Phone." upper left with the copy; "Your Rules." lower right with both actions.
+-->
+<a class="skip" href="#main">Skip to content</a>
+
+<svg hidden>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="mark" viewBox="0 0 74 100"><rect x="5.5" y="5.5" width="63" height="89" rx="31.5"/><path d="M26.6 64 47.4 36"/></symbol>
+</svg>
+
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="brand" href="#top" aria-label="AdZero home"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>AdZero</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">Questions</a>
+      <a href="docs.html">Docs</a>
+    </nav>
+    <a class="btn btn-s" href="#get">Get AdZero</a>
+    <details class="menu">
+      <summary aria-label="Menu"><span></span></summary>
+      <nav aria-label="Mobile">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#faq">Questions</a>
+        <a href="docs.html">Docs</a>
+      </nav>
+    </details>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top" data-state="on">
+  <div class="hero-grid wrap">
+    <h1><span>Your Phone.</span> <span>Your Rules.</span></h1>
+    <p class="hero-copy">Take control of your digital privacy. Block unwanted ads, manage app connections, and protect your Android experience with AdZero.</p>
+    <div class="hero-actions">
+      <a class="btn" href="#get">Get AdZero</a>
+      <a class="btn btn-q" href="#features">Explore Features</a>
+    </div>
+    <div class="stage">
+      <svg class="ring" viewBox="0 0 740 1000" aria-hidden="true">
+        <defs><linearGradient id="g" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8be6bd"/><stop offset=".34" stop-color="#2fa477"/><stop offset="1" stop-color="#0c3d2b"/><animateTransform attributeName="gradientTransform" type="rotate" values="-24 .5 .5;38 .5 .5;-24 .5 .5" keyTimes="0;.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1" dur="18s" repeatCount="indefinite"/></linearGradient></defs>
+        <rect class="ring-off" x="40" y="40" width="660" height="920" rx="330"/>
+        <rect class="ring-on" x="40" y="40" width="660" height="920" rx="330" stroke="url(#g)"/>
+        <rect class="ring-orbit" x="40" y="40" width="660" height="920" rx="330" pathLength="100"/>
+      </svg>
+      <div class="phone hero-phone">
+        <div class="screen">
+          <img class="s-on" src="assets/screens/home.webp" width="720" height="1600" fetchpriority="high" alt="AdZero home screen: Protected, encrypted DNS via Cloudflare, protection on, 153 blocked and 340 lookups checked.">
+          <img class="s-off" src="assets/screens/home-off.webp" width="720" height="1600" alt="">
+          <button class="tap" type="button" role="switch" aria-checked="true" aria-label="Protection, in this preview"></button>
+        </div>
+      </div>
+    </div>
+    <p class="hero-note">Real AdZero screens. Try the Protection switch.</p>
+  </div>
+</section>
+
+<section class="intro wrap" aria-labelledby="intro-h">
+  <h2 id="intro-h">Every app asks for directions before it connects. AdZero decides which questions get an answer.</h2>
+  <div class="intro-body">
+    <p>AdZero is a privacy-first protection tool for Android. It checks the names your apps look up, refuses the ones on your blocklists, and sends the rest over an encrypted connection. If you want more control, it can also decide which apps may go online at all.</p>
+    <ul class="plain">
+      <li>No root</li>
+      <li>No account</li>
+      <li>No ads or analytics inside</li>
+      <li>Free software, GPL-3.0-or-later</li>
+    </ul>
+  </div>
+</section>
+
+<div id="features" class="features">
+
+  <section class="f-dns wrap" aria-labelledby="dns-h">
+    <div class="f-text">
+      <h2 id="dns-h">Ads stopped at the lookup</h2>
+      <p>Before an ad loads, the app has to find its server. AdZero refuses that lookup in every app on the phone, so the request never leaves.</p>
+      <p>The StevenBlack list is built in. Add community lists for ads, trackers, malware and phishing, or bring your own by URL or file.</p>
+      <p>Something broke? Tap the name in the log and allow it. Your rule beats every list.</p>
+    </div>
+    <div class="f-dns-art">
+      <div class="phone"><div class="screen"><img src="assets/screens/log.webp" width="720" height="1600" loading="lazy" alt="Activity log filtered to blocked lookups, each marked Blocked by a blocklist."></div></div>
+      <div class="phone"><div class="screen"><img src="assets/screens/domain.webp" width="720" height="1600" loading="lazy" alt="A dialog for cdn.taboola.com with two choices: Always block and Always allow."></div></div>
+    </div>
+  </section>
+
+  <section class="f-fire" aria-labelledby="fire-h">
+    <div class="wrap f-fire-in">
+      <img class="ui" src="assets/screens/crop-app.webp" width="1080" height="1310" loading="lazy" alt="Firewall settings for YouTube: allowed on Wi-Fi, blocked on mobile data, while roaming, and when the screen is off.">
+      <div class="f-text">
+        <h2 id="fire-h">Decide who gets online</h2>
+        <p>Give each app its own answer for Wi-Fi, mobile data, roaming and screen off. A video app can work at home and stay silent on your data plan.</p>
+        <p class="caveat"><span>Experimental</span> The app firewall needs a 64-bit phone. AdZero never blocks Android system components, because that can break the phone.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="f-pair wrap">
+    <section aria-labelledby="pi-h">
+      <img class="ui" src="assets/screens/crop-report.webp" width="1080" height="760" loading="lazy" alt="Report: 162 blocked of at least 418 lookups. Firewall: 34 connections open, 251 allowed, 0 refused.">
+      <h2 id="pi-h">Privacy intelligence that admits what it can’t see</h2>
+      <p>See which trackers were contacted, by which apps, over today, 7 or 30 days. Counts say “at least” because Android answers repeat lookups from its own cache. If AdZero doesn’t know which app asked, it says so.</p>
+    </section>
+    <section aria-labelledby="ni-h">
+      <img class="ui" src="assets/screens/crop-connections.webp" width="1080" height="1075" loading="lazy" alt="Live connections list: Google Play services, Google and Chrome, with the address or name, protocol and bytes for each.">
+      <h2 id="ni-h">Network intelligence, live</h2>
+      <p>Watch connections open and close by app, name and size while the firewall is on. The live list is never saved. Diagnostics and data use per app sit alongside.</p>
+    </section>
+  </div>
+
+  <section class="f-prof wrap" aria-labelledby="prof-h">
+    <div class="f-text">
+      <h2 id="prof-h">A profile for each part of the day</h2>
+      <p>Start from a template, then change anything. Switch by hand, on a schedule, or when the network or screen changes.</p>
+    </div>
+    <fieldset class="prof">
+      <legend class="vh">Profile templates</legend>
+      <label><input type="radio" name="p" checked><b>Work</b><span>Blocks games and social apps</span></label>
+      <label><input type="radio" name="p"><b>Study</b><span>Blocks games, social and video apps</span></label>
+      <label><input type="radio" name="p"><b>Sleep</b><span>Blocks games, social, video and news apps</span></label>
+      <label><input type="radio" name="p"><b>Gaming</b><span>Blocks video and social apps</span></label>
+    </fieldset>
+    <p class="fine">App rules in a profile use the experimental firewall. Domain rules work without it.</p>
+  </section>
+</div>
+
+<section class="how" id="how" aria-labelledby="how-h">
+  <div class="wrap">
+    <div class="how-head">
+      <h2 id="how-h">Follow one lookup</h2>
+      <p>AdZero uses Android’s VPN connection, but it isn’t a VPN service. There is no remote AdZero server at the other end. The checking happens on the phone.</p>
+    </div>
+    <div class="flow" data-v="block">
+      <div class="flow-pick" role="group" aria-label="Choose a lookup to follow">
+        <button type="button" aria-pressed="true" data-pick="block">cdn.taboola.com</button>
+        <button type="button" aria-pressed="false" data-pick="pass">www.theguardian.com</button>
+      </div>
+      <ol>
+        <li><i></i><h3>An app asks</h3><p>It needs the address for a name before it can connect.</p></li>
+        <li><i></i><h3>AdZero checks</h3><p>Your own rules first, then the blocklists you turned on.</p></li>
+        <li><i></i><h3>Encrypted DNS</h3><p>Allowed names go to Cloudflare, Quad9 or your own resolver, over HTTPS or TLS.</p></li>
+        <li><i></i><h3>The app connects</h3><p>It gets the address and carries on as usual.</p></li>
+      </ol>
+      <p class="flow-out" aria-live="polite">Blocked by a list. The lookup stops on the phone and the ad server is never contacted.</p>
+    </div>
+    <p class="fine how-fine">By default only DNS lookups enter AdZero. With the app firewall on, app traffic passes through an engine on the phone so your rules can apply. If no encrypted resolver answers, lookups fail; they are never sent unencrypted.</p>
+  </div>
+</section>
+
+<section class="priv" id="privacy" aria-labelledby="priv-h">
+  <div class="wrap">
+    <h2 id="priv-h">There is no AdZero cloud.</h2>
+    <p class="priv-lede">No sign-up, no backend, no analytics. We can’t look at your history, because it is never sent to us.</p>
+    <div class="ledger">
+      <div>
+        <h3>Stays on your phone</h3>
+        <ul>
+          <li><b>Lookup and connection log</b> 7 days or 5,000 entries at most. You can clear it or turn it off.</li>
+          <li><b>Statistics</b> Counts by day, app and name, for up to 30 days.</li>
+          <li><b>Rules, profiles and settings</b> Left out of Android’s cloud backup.</li>
+          <li><b>Backups you export</b> Saved where you choose, with an optional password.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Leaves your phone</h3>
+        <ul>
+          <li><b>Allowed lookups</b> Sent encrypted to the DNS provider you pick. That provider can see the names you look up.</li>
+          <li><b>Blocklist downloads</b> Fetched from each list’s publisher when you add or update it.</li>
+          <li><b>Your apps’ own traffic</b> Goes where it was already going. AdZero does not store its contents.</li>
+        </ul>
+      </div>
+    </div>
+    <a class="link" href="privacy.html">Read the privacy policy <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  </div>
+</section>
+
+<section class="show" aria-labelledby="show-h">
+  <div class="wrap show-head">
+    <h2 id="show-h">Calm on top. Everything underneath.</h2>
+    <div class="show-ctl"><button type="button" data-dir="-1" aria-label="Previous screens"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button><button type="button" data-dir="1" aria-label="Next screens"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
+  </div>
+  <div class="reel" tabindex="0" role="region" aria-label="AdZero screens, scrolls sideways">
+    <figure><div class="phone"><div class="screen"><img src="assets/screens/health.webp" width="720" height="1600" loading="lazy" alt="Protection health screen listing each part of protection as OK or Off."></div></div><figcaption><b>Protection health</b> Names every gap instead of hiding it.</figcaption></figure>
+    <figure><div class="phone"><div class="screen"><img src="assets/screens/blocking.webp" width="720" height="1600" loading="lazy" alt="Blocking tab with blocklists, threat protection and DNS provider."></div></div><figcaption><b>Blocking</b> What gets blocked, and where lookups go.</figcaption></figure>
+    <figure><div class="phone"><div class="screen"><img src="assets/screens/lists.webp" width="720" height="1600" loading="lazy" alt="Blocklists and rules: three lists on with 615,490 domains."></div></div><figcaption><b>Blocklists</b> Community lists, with source and licence shown.</figcaption></figure>
+    <figure><div class="phone"><div class="screen"><img src="assets/screens/dns.webp" width="720" height="1600" loading="lazy" alt="Encrypted DNS screen with Cloudflare and Quad9 over HTTPS or TLS."></div></div><figcaption><b>Encrypted DNS</b> HTTPS or TLS, with an optional fallback.</figcaption></figure>
+    <figure><div class="phone"><div class="screen"><img src="assets/screens/fw.webp" width="720" height="1600" loading="lazy" alt="App firewall list with YouTube set to Wi-Fi only."></div></div><figcaption><b>App firewall</b> Every rule readable at a glance.</figcaption></figure>
+    <figure><div class="phone"><div class="screen"><img src="assets/screens/templates.webp" width="720" height="1600" loading="lazy" alt="New profile dialog with Home, Work, Study, Sleep and Gaming templates."></div></div><figcaption><b>Profiles</b> Start from a template.</figcaption></figure>
+  </div>
+  <p class="wrap fine">Captured from AdZero 0.8.0 on an Android 15 test device. The figures are from that test session. App names and logos belong to their owners.</p>
+</section>
+
+<section class="faq wrap" id="faq" aria-labelledby="faq-h">
+  <h2 id="faq-h">Straight answers</h2>
+  <div class="faq-list">
+    <details open><summary>What can’t AdZero block?</summary><p>Ads that come from the same address as the content, as on YouTube and many social feeds. Blocking a lookup can’t separate the two. Apps with their own encrypted DNS or fixed server addresses can also skip the check. AdZero removes many ads, not all of them.</p></details>
+    <details><summary>Which phones does it work on?</summary><p>Android 10 or later. The app firewall needs a 64-bit phone; on 32-bit phones AdZero still blocks ads and trackers through DNS. Root is not needed.</p></details>
+    <details><summary>Why does it ask for VPN permission?</summary><p>Android’s VPN connection is the way an app without root can check lookups from other apps. AdZero’s connection ends on your phone. It does not hide your IP address or change your location.</p><p>Android runs one VPN at a time, so AdZero can’t run alongside another VPN app.</p></details>
+    <details><summary>How does DNS protection work?</summary><p>Each name an app looks up is checked against your rules and lists. Blocked names get an empty answer. Allowed names go encrypted to the resolver you chose. If you set a Private DNS hostname in Android settings, sites stop loading while AdZero is on; the app detects this and tells you.</p></details>
+    <details><summary>Is the app firewall finished?</summary><p>It works, and it is labelled Experimental in the app. It is off until you turn it on. When it is on, app traffic passes through AdZero’s engine on the phone so each app’s rule can be applied.</p></details>
+    <details><summary>What does AdZero know about me?</summary><p>The people who make AdZero receive nothing from the app. Your lookup history stays on the phone, limited in size and age, and you can clear it or turn it off. Your DNS provider does see the names it answers.</p></details>
+    <details><summary>Will it affect my battery or memory?</summary><p>AdZero used about 65 MB of memory in the background on a Samsung S20 with the default list. Battery use has not been measured yet, so we don’t make a claim about it.</p></details>
+    <details><summary>Why isn’t it on Google Play?</summary><p>Google Play’s policies don’t allow apps that block ads in other apps. AdZero is made to be installed directly as an APK.</p></details>
+  </div>
+</section>
+
+<section class="get" id="get" aria-labelledby="get-h">
+  <svg class="get-ring" viewBox="0 0 740 1000" aria-hidden="true"><rect x="40" y="40" width="660" height="920" rx="330"/><path d="M266 640 474 360" pathLength="1"/></svg>
+  <div class="wrap get-in">
+    <h2 id="get-h">Take back control of your phone.</h2>
+    <a class="btn btn-l" href="docs.html#install">Get AdZero</a>
+    <p>Version 0.8.0 is in preparation. The install page has the requirements, the steps and the release status.</p>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <a class="brand" href="#top"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>AdZero</a>
+      <p>Your Phone. Your Rules.</p>
+    </div>
+    <nav aria-label="Product"><h2>Product</h2><a href="#features">Features</a><a href="#how">How it works</a><a href="#faq">Questions</a></nav>
+    <nav aria-label="Resources"><h2>Resources</h2><a href="docs.html">Documentation</a><a href="docs.html#install">Install</a><a href="privacy.html">Privacy Policy</a></nav>
+    <p class="foot-end">AdZero 0.8.0 for Android 10 or later. Copyright 2026 The AdZero authors. GPL-3.0-or-later. This site sets no cookies and loads nothing from third parties.</p>
+  </div>
+</footer>
+</body>
+</html>

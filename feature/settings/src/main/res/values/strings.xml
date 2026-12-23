@@ -75,4 +75,38 @@
     <string name="dns_custom_body">AdZero sends a test lookup before saving. Without IP addresses it looks the host up once and keeps the result, because protection cannot look up its own resolver. If the resolver later moves, check it again.</string>
     <string name="dns_use_main">Check and use</string>
     <string name="dns_use_fallback">Use as fallback</string>
+    <!-- Banking Mode -->
+    <string name="banking_title">Banking mode</string>
+    <string name="banking_lede">Pauses protection while a banking app is open.</string>
+    <string name="banking_off">Off</string>
+    <string name="banking_paused">Paused now for %1$s</string>
+    <string name="banking_no_apps">Add an app to start</string>
+    <string name="banking_waiting_access">Waiting for usage access</string>
+    <string name="banking_waiting_lockdown">Can’t pause: an Android setting is in the way</string>
+    <string name="banking_protection_off">Ready, but protection is off</string>
+    <plurals name="banking_ready">
+        <item quantity="one">On · %1$d app</item>
+        <item quantity="other">On · %1$d apps</item>
+    </plurals>
+    <string name="banking_access_title">Usage access needed</string>
+    <string name="banking_access_body">Lets AdZero see which app is open.</string>
+    <string name="banking_access_open">Open settings</string>
+    <string name="banking_lockdown_title">Can’t pause right now</string>
+    <string name="banking_lockdown_body">Turn off “Block connections without VPN” in Android. With it on, a pause would cut the app’s internet.</string>
+    <string name="banking_lockdown_open">Open VPN settings</string>
+    <string name="banking_apps">Apps</string>
+    <string name="banking_add">Add app</string>
+    <string name="banking_remove">Remove %1$s</string>
+    <string name="banking_not_installed">Not installed</string>
+    <string name="banking_grace">Resume after</string>
+    <string name="banking_grace_note">Counted from when you leave the app.</string>
+    <string name="banking_seconds">%1$d seconds</string>
+    <string name="banking_search">Search apps</string>
+    <string name="banking_system_apps">Show system apps</string>
+    <string name="banking_loading">Loading apps…</string>
+    <string name="banking_no_match">No app found.</string>
+    <string name="banking_tip_off">The VPN really turns off, so nothing is filtered in any app until you leave the banking app. The firewall is off too.</string>
+    <string name="banking_tip_access">Usage access only tells AdZero which app is in front. It is not stored and never leaves this phone.</string>
+    <string name="banking_tip_reopen">Pausing takes a second or two. If the app complains about a VPN the first time, close it and open it again.</string>
+    <string name="banking_tip_limit">Protection comes back after 30 minutes at most, even if the app is still open.</string>
 </resources>

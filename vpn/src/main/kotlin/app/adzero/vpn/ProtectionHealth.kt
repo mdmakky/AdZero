@@ -63,6 +63,7 @@ object ProtectionHealth {
         ProtectionState.OFF -> HealthItem(HealthPart.PROTECTION, HealthLevel.OFF, "Protection is off", "Nothing is filtered", HealthAction.TURN_ON)
         ProtectionState.OFF_REVOKED -> HealthItem(HealthPart.PROTECTION, HealthLevel.WARNING, "Android stopped protection", "Another VPN took over, or permission was withdrawn", HealthAction.TURN_ON)
         ProtectionState.OFF_FAILED -> HealthItem(HealthPart.PROTECTION, HealthLevel.WARNING, "Protection could not start", "Turn it on again", HealthAction.TURN_ON)
+        ProtectionState.PAUSED -> HealthItem(HealthPart.PROTECTION, HealthLevel.WARNING, "Paused for a banking app", "Nothing is filtered until you leave it")
         else -> HealthItem(HealthPart.PROTECTION, HealthLevel.WARNING, "Protection is changing state", "Lookups may not be filtered right now")
     }
 

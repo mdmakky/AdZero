@@ -37,6 +37,9 @@ enum class ProtectionState {
 
     /** The tunnel broke and is being rebuilt. Lookups are not filtered meanwhile. */
     RECOVERING,
+
+    /** Banking Mode took the tunnel down for the app in front. Nothing is filtered; the service waits to rebuild it. */
+    PAUSED,
     STOPPING,
 }
 
@@ -56,6 +59,8 @@ data class ProtectionStatus(
     val lockdown: Boolean? = null,
     /** The active profile's name; null for Default or while not running. */
     val activeProfile: String? = null,
+    /** The name of the app Banking Mode paused for; null unless PAUSED. */
+    val pausedFor: String? = null,
 )
 
 @Singleton
@@ -122,11 +127,17 @@ class Protection @Inject constructor(
         mutable.update {
             if (state == ProtectionState.STARTING) {
                 networkChanges = 0
-                ProtectionStatus(state)
+                // Coming back from a banking pause is the same session, so its counts go on.
+                if (it.state == ProtectionState.PAUSED) ProtectionStatus(state, it.checked, it.blocked) else ProtectionStatus(state)
             } else {
-                it.copy(state = state)
+                it.copy(state = state, pausedFor = null)
             }
         }
+        refreshTiles()
+    }
+
+    internal fun setPaused(app: String) {
+        mutable.update { it.copy(state = ProtectionState.PAUSED, pausedFor = app) }
         refreshTiles()
     }
 
@@ -159,6 +170,6 @@ class Protection @Inject constructor(
 
     private companion object {
         val TILES = listOf("app.adzero.ProtectionTileService", "app.adzero.FirewallTileService")
-        val RUNNING = setOf(ProtectionState.STARTING, ProtectionState.ON, ProtectionState.RECOVERING)
+        val RUNNING = setOf(ProtectionState.STARTING, ProtectionState.ON, ProtectionState.RECOVERING, ProtectionState.PAUSED)
     }
 }

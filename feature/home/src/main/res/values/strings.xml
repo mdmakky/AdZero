@@ -17,6 +17,9 @@
     <string name="home_private_dns">Private DNS is set to %1$s in Android settings, which stops sites loading while AdZero is on. Set Private DNS to Automatic, or turn AdZero off.</string>
     <string name="home_recovering">Reconnecting…</string>
     <string name="home_recovering_body">Lookups aren’t being filtered right now.</string>
+    <string name="home_paused">Paused for %1$s</string>
+    <string name="home_paused_body">Nothing is filtered right now. Protection comes back a few seconds after you leave the app.</string>
+    <string name="home_power_paused">Paused by Banking mode</string>
     <string name="home_stopping">Turning off…</string>
     <string name="home_power">Protection</string>
     <string name="home_power_on">On</string>

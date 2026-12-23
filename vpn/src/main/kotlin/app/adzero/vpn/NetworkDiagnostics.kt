@@ -194,6 +194,7 @@ internal object NetChecks {
         ProtectionState.ON -> NetCheck(NetCheckId.VPN_STATE, NetStatus.PASSED, "AdZero's VPN is running", "state ON")
         ProtectionState.STARTING, ProtectionState.RECOVERING, ProtectionState.STOPPING ->
             NetCheck(NetCheckId.VPN_STATE, NetStatus.WARNING, "AdZero's VPN is changing state", "state $state; lookups may not be filtered right now")
+        ProtectionState.PAUSED -> NetCheck(NetCheckId.VPN_STATE, NetStatus.WARNING, "Paused for a banking app", "state PAUSED; Banking Mode took the VPN down until you leave the app")
         ProtectionState.OFF -> NetCheck(NetCheckId.VPN_STATE, NetStatus.WARNING, "Protection is off", "state OFF", NetAction.TURN_ON)
         ProtectionState.OFF_REVOKED -> NetCheck(NetCheckId.VPN_STATE, NetStatus.FAILED, "Android stopped AdZero's VPN", "permission withdrawn or another VPN took over", NetAction.VPN_SETTINGS)
         ProtectionState.OFF_FAILED -> NetCheck(NetCheckId.VPN_STATE, NetStatus.FAILED, "AdZero's VPN failed to start", "state OFF_FAILED", NetAction.TURN_ON)

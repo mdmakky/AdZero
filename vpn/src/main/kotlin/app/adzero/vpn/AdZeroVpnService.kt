@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -43,6 +44,7 @@ import app.adzero.engine.FirewallPolicy
 import app.adzero.engine.TunnelProcessor
 import app.adzero.firewall.FirewallSession
 import app.adzero.firewall.FirewallSupport
+import app.adzero.vpn.banking.BankingMonitor
 import dagger.hilt.android.AndroidEntryPoint
 import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicReference
@@ -52,8 +54,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -66,7 +70,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
 /**
@@ -88,6 +94,7 @@ class AdZeroVpnService : VpnService() {
     @Inject lateinit var allowances: AllowanceRepository
     @Inject lateinit var rewardApps: RewardAppSettings
     @Inject lateinit var schedule: ScheduleAlarm
+    @Inject lateinit var banking: BankingMonitor
     private val notices by lazy { AdNotices(this) }
     private val noticeGate = NoticeGate(SystemClock::elapsedRealtime)
 
@@ -99,6 +106,9 @@ class AdZeroVpnService : VpnService() {
     /** Lockdown as last read from a running tunnel: Android answers false until one is established. */
     @Volatile private var lockdownSeen = false
 
+    /** The same for Banking Mode, which also needs an answer before the first tunnel. */
+    @Volatile private var lockdownKnown = false
+
     /** M6: which name each app looked an address up as; in memory, bounded, outlives tunnel rebuilds. */
     private val hints = DomainHints(System::currentTimeMillis)
 
@@ -106,6 +116,15 @@ class AdZeroVpnService : VpnService() {
         lastStartId = startId
         if (intent?.action == ACTION_STOP) {
             stop(ProtectionState.OFF)
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_RESUME) {
+            // Only from the paused notification. Without a session there is nothing to resume, and it must not start one.
+            if (session?.isActive == true) {
+                banking.resumeNow()
+                return START_STICKY
+            }
+            stopSelfResult(startId)
             return START_NOT_STICKY
         }
         // Also reached with a null intent (restart after the process was killed) and from always-on VPN.
@@ -140,7 +159,7 @@ class AdZeroVpnService : VpnService() {
             settings.setProtectionWanted(true)
             WatchdogJob.schedule(this@AdZeroVpnService)
             // Off the main thread: closing TLS connections does network I/O.
-            stop(withContext(Dispatchers.Default) { runWithRecovery() })
+            stop(withContext(Dispatchers.Default) { runSession() })
         }
     }
 
@@ -157,6 +176,63 @@ class AdZeroVpnService : VpnService() {
             // A start that arrived meanwhile has a newer ID and keeps the service alive.
             if (stopSelfResult(startId)) stopForeground(STOP_FOREGROUND_REMOVE)
         }
+    }
+
+    /**
+     * Runs the tunnel, and takes it down while a banking app the user picked is in front. The service stays in the
+     * foreground meanwhile, or nothing would notice the app leaving. Ends as [runWithRecovery] does.
+     */
+    private suspend fun runSession(): ProtectionState = coroutineScope {
+        lockdownKnown = settings.settings.first().lockdownSeen
+        // Suspends for the first decision, so no tunnel is built when a banking app is already open.
+        val paused = banking.pausedFor(::lockdownNow, ::showCapped).stateIn(this)
+        try {
+            while (true) {
+                if (paused.value == null) {
+                    val tunnel = async { runWithRecovery() }
+                    val pause = async { paused.first { it != null } }
+                    val ended = select {
+                        tunnel.onAwait { it }
+                        pause.onAwait { null }
+                    }
+                    pause.cancel()
+                    if (ended != null) return@coroutineScope ended
+                    tunnel.cancelAndJoin() // the descriptor is closed when this returns, so Android has no VPN
+                    // Resumed again meanwhile: the old tunnel is gone, so it must not still read as on.
+                    if (paused.value == null) protection.set(ProtectionState.STARTING)
+                } else {
+                    paused.takeWhile { it != null }.collect { pkg ->
+                        protection.setPaused(label(pkg!!))
+                        showNotification(null)
+                    }
+                    protection.set(ProtectionState.STARTING)
+                }
+            }
+            @Suppress("UNREACHABLE_CODE")
+            error("unreachable")
+        } finally {
+            coroutineContext.cancelChildren()
+        }
+    }
+
+    /** Only a running tunnel can tell; otherwise the last answer, which is kept across restarts. */
+    private fun lockdownNow(): Boolean {
+        if (protection.status.value.state != ProtectionState.ON) return lockdownKnown
+        val now = isLockdownEnabled
+        if (now != lockdownKnown) rememberLockdown(now)
+        return now
+    }
+
+    private fun rememberLockdown(on: Boolean) {
+        lockdownKnown = on
+        protection.setAlwaysOn(isAlwaysOn, on)
+        scope.launch { settings.setLockdownSeen(on) }
+    }
+
+    private fun label(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: PackageManager.NameNotFoundException) {
+        pkg
     }
 
     /** Keeps the tunnel up. Returns only when it cannot continue, with the state to end in. */
@@ -321,6 +397,7 @@ class AdZeroVpnService : VpnService() {
                     protection.set(ProtectionState.ON)
                     lockdownSeen = isLockdownEnabled
                     protection.setAlwaysOn(isAlwaysOn, lockdownSeen)
+                    if (lockdownSeen != lockdownKnown) rememberLockdown(lockdownSeen)
                     when {
                         firewallOn -> runFirewall(tun, processor, write, firewall.policy, firstPolicy!!)
                         lockdown -> runFirewall(tun, processor, write, emptyFlow(), firstPolicy!!)
@@ -411,7 +488,8 @@ class AdZeroVpnService : VpnService() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.vpn_channel), NotificationManager.IMPORTANCE_LOW),
         )
-        val notification = notification(null)
+        // Until a tunnel is up nothing is protected, so this does not claim it is; the tunnel posts the "on" text.
+        val notification = notification(protection.status.value.activeProfile, on = protection.status.value.state == ProtectionState.ON)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
         } else {
@@ -423,12 +501,13 @@ class AdZeroVpnService : VpnService() {
     private fun showNotification(profile: String?) =
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(profile))
 
-    private fun notification(profile: String?): Notification {
+    private fun notification(profile: String?, on: Boolean = true): Notification {
+        protection.status.value.pausedFor?.let { return pausedNotification(it) }
         val stop = PendingIntent.getService(this, 1, stopIntent(this), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_protection)
-            .setContentTitle(getString(R.string.vpn_notification_title) + (profile?.let { " · $it" } ?: ""))
-            .setContentText(getString(R.string.vpn_notification_text))
+            .setContentTitle(if (on) getString(R.string.vpn_notification_title) + (profile?.let { " · $it" } ?: "") else getString(R.string.vpn_starting_title))
+            .setContentText(getString(if (on) R.string.vpn_notification_text else R.string.vpn_starting_text))
             .setContentIntent(openApp())
             .setOngoing(true)
             .setShowWhen(false)
@@ -436,14 +515,43 @@ class AdZeroVpnService : VpnService() {
             .build()
     }
 
+    private fun pausedNotification(app: String): Notification {
+        val resume = PendingIntent.getService(this, 2, Intent(this, AdZeroVpnService::class.java).setAction(ACTION_RESUME), PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this, 1, stopIntent(this), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_protection)
+            .setContentTitle(getString(R.string.vpn_paused_title))
+            .setContentText(getString(R.string.vpn_paused_text, app))
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .setShowWhen(false)
+            .addAction(Notification.Action.Builder(null, getString(R.string.vpn_paused_resume), resume).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.vpn_notification_stop), stop).build())
+            .build()
+    }
+
+    /** The longest pause was reached with the banking app still in front. */
+    private fun showCapped(pkg: String) = getSystemService(NotificationManager::class.java).notify(
+        CAPPED_ID,
+        Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_protection)
+            .setContentTitle(getString(R.string.vpn_capped_title))
+            .setContentText(getString(R.string.vpn_capped_text, label(pkg)))
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            .build(),
+    )
+
     /** Firewall mode was switched while the tunnel ran. */
     private class ModeChanged : Exception()
 
     internal companion object {
         private const val TAG = "AdZeroVpn"
         private const val ACTION_STOP = "app.adzero.vpn.STOP"
+        private const val ACTION_RESUME = "app.adzero.vpn.RESUME"
         private const val CHANNEL = "protection"
         private const val NOTIFICATION_ID = 1
+        private const val CAPPED_ID = 3
         private const val MAX_FAILURES = 5
         private const val STABLE_MS = 60_000L
 
