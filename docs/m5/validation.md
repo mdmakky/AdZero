@@ -80,3 +80,90 @@ Code under test: `m5/main` at a86c572 (all lanes merged plus app wiring). Phones
 - DNS latency with an active allowance.
 - Faster-Wi-Fi 64 MiB firewall CPU comparison.
 - Idle CPU with the screen off.
+
+## After C-1 and owner decisions 2 and 5 (code at 085021f)
+
+### Emulator, every module except `:vpn`
+
+- **Result:** 207 tests, 1 failure, the known pre-existing `ProfilesTest.defaultForOtherAppsAppRulesAndDomainRules`.
+- **Counts:** :app 27, :core:data 50, :feature:firewall 50, :feature:reward 33, :feature:privacy 29, :feature:filters 10, :feature:settings 4, :firewall 4.
+
+### S20 device tests
+
+- **The first full run is not used.** The Mac's and the S20's addresses had changed (Mac 192.168.0.144, S20 192.168.0.150), so tests that reach the host server timed out on the old 192.168.1.4.
+- **Rerun** one module at a time, with `host4=192.168.0.144`:
+
+| Module | Tests | Failed | Notes |
+|---|---|---|---|
+| :app | 27 | 0 | 2 skipped by design: the network-switch tests need mobile data. Covers M1–M5 DNS, firewall, profiles, privacy and reward end to end. |
+| :core:data | 50 | 0 | Includes migration v1→v5 and v4→v5, backup, updates and schedules. |
+| :feature:privacy | 29 | 0 | |
+| :feature:filters | 10 | 0 | |
+| :firewall | 4 | 0 | |
+| :feature:firewall | 50 | 6 | See below. |
+| :feature:reward | 33 | 2 | See below. |
+| :feature:settings | 4 | 1 | See below. |
+
+How the 9 failures were classified:
+
+- **Pre-existing on this S20 (6).** These fail the same way on M4 code (5bb2455), run on the same phone the same day:
+  - `ProfilesTest` ×4 and `AppDetailScreenTest.sharedUidNoticeAndConflict`: "performScrollTo() failed".
+  - `RewardSessionScreenTest.inferenceIsOneSentenceWithAConfidenceChipThatOpensTheRules`: "not displayed".
+  - The phone's font scale is 1.1 and its display size is 1080×2400. This is not investigated further in M5.
+- **Flaky (3).** These failed inside the module runs with "No compose hierarchies found", and each passed 3/3 when run alone:
+  - `AccessibilityTest.rowMergesNameStateAndActionsIntoOneNode`
+  - `RewardAppScreenTest.userRuleIsNamedAsNeverLifted`
+  - `BackupSectionTest.rejectedFileListsEveryProblem`
+  - They are not counted as passed.
+
+### Reboot test, S20
+
+- **Setup:** protection on (DNS-only, MTU 1500), then `adb reboot`.
+- **Before unlock:** Android delivers `BOOT_COMPLETED` only after the first unlock, so the phone waited at the PIN screen with no tunnel.
+- **After the owner unlocked it:** `RestoreReceiver` ran at 12:33:25, and tun0 was established at 12:33:26, about 1 s later. The app was not opened.
+- **Lookups:** a blocked name resolved to 0.0.0.0; an unblocked name was answered by the upstream resolver.
+- **Other checks:** 0 crashes; Private DNS still `opportunistic`.
+- **Result: PASS.**
+
+### PSS, S20 (C-1 release, two runs)
+
+| Path | Run 1 | Run 2 |
+|---|---|---|
+| App opened, then HOME (samples at about 45 s, 3 min, 6 min) | 63.6 / 59.6 / 59.6 MB | 63.1 MB (1 sample) |
+| Reinstall restarts protection, app not opened | 50.6 / 50.2 / 50.3 MB | 49.5 MB |
+
+- **Maximum: 63.6 MB. The 60 MB ceiling is still EXCEEDED,** on the app-opened path, in its first sample after HOME.
+- **Service-only path:** fell from about 62 MB to about 50 MB with C-1. That is under the ceiling and under the 53 MB plan.
+- **Where the rest is (`dumpsys meminfo`):**
+
+| | App opened (sample 1) | Service only |
+|---|---|---|
+| Native Heap PSS | 39.5 MB | 37.4 MB |
+| Native Heap allocated | 14.3 MB | 7.1 MB |
+| Native Heap free | 62.4 MB | 61.9 MB |
+
+- **Reading:** about 25–30 MB of freed native heap stays resident on both paths. The heap grows to about 80 MB while lists compile, and the allocator does not return the freed pages.
+- **Trim signal:** `am send-trim-memory RUNNING_CRITICAL` changed PSS from 49.9 to 49.5 MB. `COMPLETE` is refused for a foreground-service process. So Android's own trim does not return these pages.
+- **Next step (not done):** candidate C-3, an explicit `mallopt(M_PURGE)` after a compile. It needs owner approval.
+
+### Idle CPU, S20 (C-1 release, service path, 6 × 60 s)
+
+- **Screen on (awake through every sample):** 0.233, 0.233, 0.2, 0.3, 0.233, 0.2%. Mean 0.233%. All under 0.5%.
+- **Screen off (power key; state recorded at each sample's start and end):** 0.55, 0.183, 0.317, 0.333, 0.217, 0.417%.
+  - Samples 4 and 5 include a wake-up, probably a notification.
+  - The fully asleep samples (1, 2, 3, 6) average 0.367%.
+  - **Sample 1 is over the 0.5% budget. Screen-off idle CPU is therefore NOT MET.**
+
+### Upstream DNS ±1 ms
+
+NOT PROVEN, unchanged; see the earlier table.
+
+### Merge condition (owner, 23 December)
+
+| Condition | Status |
+|---|---|
+| S20 maximum PSS under 60 MB | **NOT MET**: 63.6 MB |
+| Regression tests pass | Met, except the pre-existing failures and the 3 flaky tests listed above |
+| Reboot test passes | Met |
+
+**M5 is not ready to merge.**
