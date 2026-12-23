@@ -61,3 +61,25 @@ class NetworkScreensTest {
         rule.onNodeWithText("Open firewall settings").assertIsDisplayed()
     }
 }
+
+class HealthScreenTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun gapsAreNamedAndRowsOpenTheirScreen() {
+        val health = app.adzero.vpn.ProtectionHealth.assess(
+            app.adzero.vpn.HealthInputs(
+                state = app.adzero.vpn.ProtectionState.ON, privateDnsHost = null, failuresInARow = 0, enabledLists = 1,
+                resolvers = app.adzero.engine.ResolverStatus(app.adzero.engine.ResolverHealth("Cloudflare", true, null), null, false),
+                protocol = "DNS over HTTPS", primary = "Cloudflare", fallback = null,
+                firewallSupported = true, firewallOn = false, firewallRunning = false,
+                threats = emptyList(), automationRules = 0, now = 0,
+            ),
+        )
+        var opened: app.adzero.vpn.HealthAction? = null
+        rule.setContent { AdZeroTheme { ProtectionHealthScreen(health, { opened = it }) {} } }
+        rule.onNodeWithText("Protected, with gaps").assertIsDisplayed()
+        rule.onNodeWithText("Fully protected").assertDoesNotExist()
+        rule.onNodeWithText("No malware or phishing list is on").performClick()
+        assertTrue(opened == app.adzero.vpn.HealthAction.THREATS)
+    }
+}

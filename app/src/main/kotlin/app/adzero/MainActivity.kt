@@ -15,6 +15,8 @@ import app.adzero.feature.network.AppUsageScreen
 import app.adzero.feature.settings.EncryptedDnsScreen
 import app.adzero.feature.firewall.AutomationScreen
 import app.adzero.feature.filters.ThreatScreen
+import app.adzero.feature.network.ProtectionHealthScreen
+import app.adzero.vpn.HealthAction
 import app.adzero.feature.network.ConnectionsMode
 import app.adzero.feature.network.ConnectionsScreen
 import app.adzero.feature.network.DataUsageScreen
@@ -144,6 +146,7 @@ class MainActivity : ComponentActivity() {
             // Sub-screens go back one step, not home.
             val pop: () -> Unit = { nav.popBackStack() }
             composable(THREATS) { Threats(settings, onBack = pop) }
+            composable(HEALTH) { HealthOverview(onOpen = ::open, back = back, onBack = pop) }
             val uid = navArgument("uid") { type = NavType.IntType }
             val id = navArgument(FirewallViewModel.PROFILE_ARG) { type = NavType.LongType }
             composable(FIREWALL_APP, listOf(uid)) { AppDetail(it.arguments!!.getInt("uid"), settings, onBack = pop) }
@@ -244,6 +247,7 @@ class MainActivity : ComponentActivity() {
             onOpenPrivacy = { onOpen(PRIVACY) },
             onOpenReward = { onOpen(REWARD) },
             onOpenNetwork = { onOpen(NETWORK) },
+            onOpenHealth = { onOpen(HEALTH) },
         )
     }
 
@@ -701,6 +705,22 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun HealthOverview(onOpen: (String) -> Unit, back: () -> Unit, onBack: () -> Unit) {
+        val model: HealthViewModel = hiltViewModel()
+        val health by model.health.collectAsStateWithLifecycle()
+        ProtectionHealthScreen(health, {
+            when (it) {
+                HealthAction.TURN_ON -> back()
+                HealthAction.ENCRYPTED_DNS -> onOpen(ENCRYPTED_DNS)
+                HealthAction.FILTERS -> onOpen(FILTERS)
+                HealthAction.THREATS -> onOpen(THREATS)
+                HealthAction.FIREWALL -> onOpen(FIREWALL)
+                HealthAction.AUTOMATION -> onOpen(AUTOMATION)
+            }
+        }, onBack)
+    }
+
+    @Composable
     private fun Threats(settings: Settings, onBack: () -> Unit) {
         val model: FiltersViewModel = hiltViewModel()
         val lists by model.blocklists.collectAsStateWithLifecycle()
@@ -839,6 +859,7 @@ class MainActivity : ComponentActivity() {
         const val SCHEDULES = "schedules"
         const val AUTOMATION = "automation"
         const val THREATS = "filters/threats"
+        const val HEALTH = "health"
         const val PROFILE = "profiles/{id}"
         const val PROFILE_APPS = "profiles/{id}/apps"
         const val PROFILE_APP = "profiles/{id}/apps/{uid}"
