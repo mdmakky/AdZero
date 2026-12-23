@@ -36,14 +36,6 @@ fun ScreenHeader(title: String, onBack: () -> Unit, actions: @Composable RowScop
     }
 }
 
+/** A section heading; the same look as an [AzGroup] label. */
 @Composable
-fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .padding(start = Space.l, end = Space.l, top = Space.l, bottom = Space.s)
-            .semantics { heading() },
-    )
-}
+fun SectionTitle(text: String) = AzGroupLabel(text, Modifier.semantics { heading() })

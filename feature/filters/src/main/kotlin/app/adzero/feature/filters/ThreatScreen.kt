@@ -4,23 +4,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.adzero.data.Blocklist
+import app.adzero.design.AdZero
+import app.adzero.design.AzPillButton
+import app.adzero.design.AzRow
+import app.adzero.design.AzSwitch
 import app.adzero.design.ScreenHeader
+import app.adzero.design.azGroupItem
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
 import app.adzero.engine.Category
@@ -62,32 +63,34 @@ fun ThreatScreen(
             Note(stringResource(if (autoUpdate) R.string.threats_auto_on else R.string.threats_auto_off))
         }
         if (threats.isEmpty()) item { Note(stringResource(R.string.threats_none), Modifier.testTag(ThreatTags.NONE)) }
-        items(threats, key = { it.id }) { l -> ThreatRow(l, presets.find { it.url == l.url }, working, now, { onToggle(l.id, it) }) { onUpdate(l.id) } }
+        else item { SectionTitle(stringResource(R.string.threats_installed)) }
+        itemsIndexed(threats, key = { _, l -> l.id }) { i, l ->
+            ThreatRow(l, presets.find { it.url == l.url }, working, now, Modifier.azGroupItem(i, threats.size), { onToggle(l.id, it) }) { onUpdate(l.id) }
+        }
         if (available.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.threats_available)) }
-            items(available, key = { it.url }) { p ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Space.l, vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.name, style = MaterialTheme.typography.bodyLarge)
-                        Small("${p.licence} · ${p.source}")
-                    }
-                    TextButton({ onAdd(p) }, Modifier.testTag(ThreatTags.ADD), enabled = !working) { Text(stringResource(R.string.threats_add)) }
-                }
+            itemsIndexed(available, key = { _, p -> p.url }) { i, p ->
+                AzRow(
+                    p.name,
+                    Modifier.azGroupItem(i, available.size),
+                    detail = "${p.licence} · ${p.source}",
+                    trailing = { AzPillButton(stringResource(R.string.threats_add), { onAdd(p) }, Modifier.testTag(ThreatTags.ADD), enabled = !working) },
+                )
             }
-            item { Note(stringResource(R.string.threats_memory)) }
+            item { Note(stringResource(R.string.threats_memory), Modifier.padding(top = Space.s)) }
         }
         item { Note(stringResource(R.string.threats_not_proof), Modifier.padding(vertical = Space.m)) }
     }
 }
 
 @Composable
-private fun ThreatRow(l: Blocklist, preset: ListPreset?, working: Boolean, now: Long, onToggle: (Boolean) -> Unit, onUpdate: () -> Unit) {
+private fun ThreatRow(l: Blocklist, preset: ListPreset?, working: Boolean, now: Long, modifier: Modifier, onToggle: (Boolean) -> Unit, onUpdate: () -> Unit) {
     val date = { t: Long -> DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(t)) }
     val stale = l.enabled && l.updatedAt > 0 && now - l.updatedAt > TimeUnit.DAYS.toMillis(THREAT_STALE_DAYS)
-    Column(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s).testTag(ThreatTags.LIST)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = Space.m, vertical = Space.sm).testTag(ThreatTags.LIST)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(l.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(l.enabled, onToggle)
+            Text(l.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            AzSwitch(l.enabled, onToggle)
         }
         Small(preset?.let { "${it.licence} · ${it.source}" } ?: (l.url ?: stringResource(R.string.threats_own_file)))
         Small(stringResource(R.string.threats_version, version(l)))
@@ -97,8 +100,8 @@ private fun ThreatRow(l: Blocklist, preset: ListPreset?, working: Boolean, now: 
         )
         if (l.checkedAt > 0) Small(stringResource(R.string.threats_checked, date(l.checkedAt)))
         l.lastError?.let { Text(stringResource(R.string.threats_error, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        if (stale) Text(stringResource(R.string.threats_stale, THREAT_STALE_DAYS), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-        if (l.url != null) TextButton(onUpdate, enabled = !working) { Text(stringResource(R.string.threats_update)) }
+        if (stale) Text(stringResource(R.string.threats_stale, THREAT_STALE_DAYS), style = MaterialTheme.typography.bodySmall, color = AdZero.colors.warn)
+        if (l.url != null) AzPillButton(stringResource(R.string.threats_update), onUpdate, Modifier.padding(top = Space.s), enabled = !working)
     }
 }
 

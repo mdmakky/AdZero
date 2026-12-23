@@ -65,6 +65,7 @@
     <string name="threats_auto_on">Automatic list updates are on.</string>
     <string name="threats_auto_off">Automatic list updates are off. Threat lists change daily; turn updates on under Blocklists and rules.</string>
     <string name="threats_none">No threat list is on. Add one below.</string>
+    <string name="threats_installed">On this phone</string>
     <string name="threats_available">Available lists</string>
     <string name="threats_add">Add</string>
     <string name="threats_memory">Bigger lists block more but take more memory while protection runs. HaGeZi mini is the lightest.</string>

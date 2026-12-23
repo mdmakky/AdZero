@@ -10,7 +10,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -23,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -46,7 +48,14 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.adzero.data.ProfileSummary
 import app.adzero.data.ProfileTemplate
+import app.adzero.design.AdZero
+import app.adzero.design.AzGroup
+import app.adzero.design.AzLeadIcon
+import app.adzero.design.AzPillButton
+import app.adzero.design.AzRow
+import app.adzero.design.Radius
 import app.adzero.design.ScreenHeader
+import app.adzero.design.azGroupItem
 import app.adzero.design.Space
 import kotlinx.coroutines.launch
 import app.adzero.design.R as DesignR
@@ -92,13 +101,26 @@ fun ProfilesScreen(
                     Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
             } else {
-                items(profiles, key = { it.id }) { p -> ProfileRow(p, { switch(p) }, onEdit = { onOpen(p.id) }) }
+                itemsIndexed(profiles, key = { _, it -> it.id }) { i, p ->
+                    ProfileRow(p, { switch(p) }, Modifier.azGroupItem(i, profiles.size, dividerInset = 104.dp), onEdit = { onOpen(p.id) })
+                }
                 item {
-                    TextButton({ creating = true }, Modifier.padding(horizontal = Space.s).testTag(ProfileTags.NEW)) {
-                        Text(stringResource(R.string.profile_new))
+                    AzPillButton(stringResource(R.string.profile_new), { creating = true }, Modifier.padding(start = Space.l, top = Space.sm).testTag(ProfileTags.NEW))
+                    if (onOpenSchedules != null || onOpenAutomation != null) {
+                        AzGroup(Modifier.padding(top = Space.l)) {
+                            onOpenSchedules?.let { row { SchedulesLink(it) } }
+                            onOpenAutomation?.let { open ->
+                                row {
+                                    AzRow(
+                                        stringResource(R.string.automation_link),
+                                        lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_bolt), AdZero.colors.accentText) },
+                                        chevron = true,
+                                        onClick = open,
+                                    )
+                                }
+                            }
+                        }
                     }
-                    onOpenSchedules?.let { SchedulesLink(it) }
-                    onOpenAutomation?.let { TextButton(it, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.automation_link)) } }
                     Body(stringResource(R.string.profiles_holds), Modifier.padding(top = Space.m))
                     Body(stringResource(R.string.profiles_global), Modifier.padding(top = Space.s, bottom = Space.l))
                 }
@@ -111,29 +133,31 @@ fun ProfilesScreen(
 
 /** One profile: name, state and counts in one selectable node, so TalkBack reads the numbers with the name. */
 @Composable
-internal fun ProfileRow(profile: ProfileSummary, onSelect: () -> Unit, onEdit: (() -> Unit)? = null) {
+internal fun ProfileRow(profile: ProfileSummary, onSelect: () -> Unit, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .testTag(ProfileTags.row(profile.id))
             .selectable(profile.active, role = Role.RadioButton, onClick = onSelect)
             .heightIn(min = 60.dp)
-            .padding(start = Space.l, end = Space.s),
-        horizontalArrangement = Arrangement.spacedBy(Space.m),
+            .padding(start = Space.m, end = Space.xs),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = profile.active, onClick = null)
+        RadioButton(selected = profile.active, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = AdZero.colors.accentText))
         Icon(painterResource(profile.template.icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f).padding(vertical = Space.s)) {
             Text(profile.name, style = MaterialTheme.typography.titleMedium)
             Text(
                 counts(profile),
                 style = MaterialTheme.typography.bodySmall,
-                color = if (profile.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (profile.active) AdZero.colors.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         onEdit?.let {
-            IconButton(it) { Icon(painterResource(DesignR.drawable.ic_next), stringResource(R.string.profile_edit, profile.name)) }
+            IconButton(it) {
+                Icon(painterResource(DesignR.drawable.ic_next), stringResource(R.string.profile_edit, profile.name), tint = MaterialTheme.colorScheme.outline)
+            }
         }
     }
 }
@@ -215,7 +239,7 @@ internal fun NameField(name: String, onChange: (String) -> Unit) {
         onValueChange = { onChange(it.take(NAME_MAX)) },
         label = { Text(stringResource(R.string.profile_name)) },
         singleLine = true,
-        shape = MaterialTheme.shapes.small,
+        shape = RoundedCornerShape(Radius.m),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth().padding(top = Space.s),
     )

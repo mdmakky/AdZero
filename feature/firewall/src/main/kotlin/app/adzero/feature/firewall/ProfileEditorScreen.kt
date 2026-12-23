@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -38,7 +39,16 @@ import androidx.compose.ui.unit.dp
 import app.adzero.data.FirewallProfile
 import app.adzero.data.ProfileRule
 import app.adzero.data.ProfileSummary
+import app.adzero.design.AdZero
+import app.adzero.design.AzButton
+import app.adzero.design.AzButtonKind
+import app.adzero.design.AzGroup
+import app.adzero.design.AzLeadIcon
+import app.adzero.design.AzPillButton
+import app.adzero.design.AzRow
+import app.adzero.design.Radius
 import app.adzero.design.ScreenHeader
+import app.adzero.design.azGroupItem
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
 import app.adzero.engine.Domains
@@ -76,50 +86,38 @@ fun ProfileEditorScreen(
         if (profile == null) return@LazyColumn
         item {
             if (!isDefault) {
-                TextButton({ renaming = true }, Modifier.padding(horizontal = Space.s).testTag(ProfileTags.RENAME)) {
-                    Text(stringResource(R.string.profile_rename))
-                }
+                AzPillButton(stringResource(R.string.profile_rename), { renaming = true }, Modifier.padding(start = Space.l).testTag(ProfileTags.RENAME))
             }
             SectionTitle(stringResource(R.string.firewall_section_unruled))
             Choices(unruledChoices, profile.blockUnruled, onUnruledChange)
             Body(stringResource(R.string.firewall_unruled_body))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = Space.m)
-                    .testTag(ProfileTags.APP_RULES)
-                    .clickable(onClick = onOpenAppRules)
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = Space.l),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.profile_app_rules_link), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        pluralStringResource(R.plurals.profile_app_rules, profile.appRules, profile.appRules),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            AzGroup(Modifier.padding(top = Space.m)) {
+                row {
+                    AzRow(
+                        stringResource(R.string.profile_app_rules_link),
+                        Modifier.testTag(ProfileTags.APP_RULES),
+                        detail = pluralStringResource(R.plurals.profile_app_rules, profile.appRules, profile.appRules),
+                        lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_apps), AdZero.colors.accentText) },
+                        chevron = true,
+                        onClick = onOpenAppRules,
                     )
                 }
-                Icon(painterResource(DesignR.drawable.ic_next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             SectionTitle(stringResource(R.string.profile_domain_rules_title))
             DomainRuleEditor(onSetDomainRule)
         }
-        items(domainRules, key = { "rule-${it.domain}" }) { rule -> DomainRuleRow(rule) { onDeleteDomainRule(rule.domain) } }
+        itemsIndexed(domainRules, key = { _, it -> "rule-${it.domain}" }) { i, rule ->
+            DomainRuleRow(rule, Modifier.azGroupItem(i, domainRules.size)) { onDeleteDomainRule(rule.domain) }
+        }
         item {
-            Spacer(Modifier.height(Space.m))
-            TextButton(onDuplicate, Modifier.padding(horizontal = Space.s).testTag(ProfileTags.DUPLICATE)) {
-                Text(stringResource(R.string.profile_duplicate))
-            }
-            if (isDefault) {
-                Body(stringResource(R.string.profile_default_kept))
-            } else {
-                TextButton({ deleting = true }, Modifier.padding(horizontal = Space.s).testTag(ProfileTags.DELETE)) {
-                    Text(stringResource(R.string.profile_delete))
+            Spacer(Modifier.height(Space.l))
+            Row(Modifier.padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                AzButton(stringResource(R.string.profile_duplicate), onDuplicate, Modifier.testTag(ProfileTags.DUPLICATE), kind = AzButtonKind.Tonal)
+                if (!isDefault) {
+                    AzButton(stringResource(R.string.profile_delete), { deleting = true }, Modifier.testTag(ProfileTags.DELETE), kind = AzButtonKind.Ghost)
                 }
             }
+            if (isDefault) Body(stringResource(R.string.profile_default_kept), Modifier.padding(top = Space.s))
             Spacer(Modifier.height(Space.l))
         }
     }
@@ -186,22 +184,25 @@ private fun DomainRuleEditor(onSetRule: (String, Boolean) -> Unit) {
                 null
             },
             singleLine = true,
-            shape = MaterialTheme.shapes.small,
+            shape = RoundedCornerShape(Radius.m),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth().padding(top = Space.s),
         )
-        Row {
-            TextButton({ submit(true) }) { Text(stringResource(R.string.profile_allow)) }
-            TextButton({ submit(false) }) { Text(stringResource(R.string.profile_block)) }
+        Row(Modifier.padding(vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            AzButton(stringResource(R.string.profile_allow), { submit(true) }, Modifier.weight(1f), kind = AzButtonKind.Tonal)
+            AzButton(stringResource(R.string.profile_block), { submit(false) }, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun DomainRuleRow(rule: ProfileRule, onDelete: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = Space.l, end = Space.s), verticalAlignment = Alignment.CenterVertically) {
+private fun DomainRuleRow(rule: ProfileRule, modifier: Modifier, onDelete: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = Space.m, end = Space.xs, top = Space.s, bottom = Space.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
-            Text(rule.domain, style = MaterialTheme.typography.bodyLarge)
+            Text(rule.domain, style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(if (rule.allow) R.string.firewall_allowed else R.string.firewall_blocked),
                 style = MaterialTheme.typography.bodySmall,
@@ -209,7 +210,7 @@ private fun DomainRuleRow(rule: ProfileRule, onDelete: () -> Unit) {
             )
         }
         IconButton(onDelete) {
-            Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.profile_delete_rule, rule.domain))
+            Icon(painterResource(DesignR.drawable.ic_trash), stringResource(R.string.profile_delete_rule, rule.domain), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

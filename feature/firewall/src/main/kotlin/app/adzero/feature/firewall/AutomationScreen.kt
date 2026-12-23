@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +29,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.adzero.data.AutomationRule
 import app.adzero.data.ProfileSummary
+import app.adzero.design.AdZero
+import app.adzero.design.AzPillButton
 import app.adzero.design.ScreenHeader
+import app.adzero.design.azGroupItem
 import app.adzero.design.Space
 import app.adzero.engine.Automation
 import app.adzero.engine.NetworkKind
@@ -71,14 +75,15 @@ fun AutomationScreen(
                     applying == null -> stringResource(R.string.automation_now_none, describe(signals))
                     else -> stringResource(R.string.automation_now, describe(signals), name(applying.profileId))
                 },
-                Modifier.padding(horizontal = Space.l, vertical = Space.s).testTag(AutomationTags.NOW),
+                Modifier.padding(start = Space.l, end = Space.l, top = Space.s, bottom = Space.m).testTag(AutomationTags.NOW),
                 style = MaterialTheme.typography.titleSmall,
             )
         }
-        if (rules != null) items(Trigger.entries, key = { it.name }) { t ->
+        if (rules != null) itemsIndexed(Trigger.entries, key = { _, it -> it.name }) { i, t ->
             val rule = rules.find { it.condition == t }
             ConditionRow(
                 t,
+                Modifier.azGroupItem(i, Trigger.entries.size),
                 rule?.profileId?.let(name),
                 hint = when {
                     rule != null && rule.id in shadowed -> stringResource(R.string.automation_shadowed)
@@ -117,19 +122,25 @@ private val Trigger.label
     }
 
 @Composable
-private fun ConditionRow(t: Trigger, profile: String?, hint: String?, profiles: List<ProfileSummary>, onPick: (Long?) -> Unit) {
+private fun ConditionRow(t: Trigger, modifier: Modifier, profile: String?, hint: String?, profiles: List<ProfileSummary>, onPick: (Long?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Space.l, vertical = Space.xs)
+        modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Space.m, end = Space.sm, top = Space.xs, bottom = Space.xs)
             .semantics(mergeDescendants = true) {}.testTag(AutomationTags.ROW),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(t.label), style = MaterialTheme.typography.bodyLarge)
-            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+            Text(stringResource(t.label), style = MaterialTheme.typography.titleMedium)
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AdZero.colors.accentText) }
         }
         Box {
-            TextButton({ open = true }) { Text(profile ?: stringResource(R.string.automation_none)) }
+            if (profile != null) {
+                AzPillButton(profile, { open = true })
+            } else {
+                TextButton({ open = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                    Text(stringResource(R.string.automation_none))
+                }
+            }
             DropdownMenu(open, { open = false }) {
                 DropdownMenuItem({ Text(stringResource(R.string.automation_none)) }, { open = false; onPick(null) })
                 for (p in profiles) DropdownMenuItem({ Text(p.name) }, { open = false; onPick(p.id) })

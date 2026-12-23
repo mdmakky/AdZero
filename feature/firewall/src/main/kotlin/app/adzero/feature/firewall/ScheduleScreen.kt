@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,7 +49,14 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import app.adzero.data.ProfileSchedule
 import app.adzero.data.ProfileSummary
+import app.adzero.design.AdZero
+import app.adzero.design.AzLeadIcon
+import app.adzero.design.AzRow
+import app.adzero.design.AzPillButton
+import app.adzero.design.AzSwitch
 import app.adzero.design.ScreenHeader
+import app.adzero.design.azFilterChipColors
+import app.adzero.design.azGroupItem
 import app.adzero.design.Space
 import app.adzero.engine.Schedules
 import java.time.DayOfWeek
@@ -73,7 +81,13 @@ object ScheduleTags {
 /** A link for the Profiles screen (integration places it). */
 @Composable
 fun SchedulesLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(onClick, modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.schedules_link)) }
+    AzRow(
+        stringResource(R.string.schedules_link),
+        modifier,
+        lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_clock), AdZero.colors.accentText) },
+        chevron = true,
+        onClick = onClick,
+    )
 }
 
 /**
@@ -104,14 +118,12 @@ fun SchedulesScreen(
                 Box(Modifier.fillMaxWidth().padding(Space.xl), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
             schedules.isEmpty() -> item { Body(stringResource(R.string.schedules_empty), Modifier.padding(vertical = Space.m).testTag(ScheduleTags.EMPTY)) }
-            else -> items(schedules, key = { it.id }) { s ->
-                ScheduleRow(s, name(s.profileId), onToggle = { onSave(s.copy(enabled = !s.enabled)) }, onEdit = { editing = s.id })
+            else -> itemsIndexed(schedules, key = { _, it -> it.id }) { i, s ->
+                ScheduleRow(s, name(s.profileId), Modifier.azGroupItem(i, schedules.size), onToggle = { onSave(s.copy(enabled = !s.enabled)) }, onEdit = { editing = s.id })
             }
         }
         if (schedules != null) item {
-            TextButton({ editing = 0 }, Modifier.padding(horizontal = Space.s).testTag(ScheduleTags.ADD)) {
-                Text(stringResource(R.string.schedule_add))
-            }
+            AzPillButton(stringResource(R.string.schedule_add), { editing = 0 }, Modifier.padding(start = Space.l, top = Space.sm).testTag(ScheduleTags.ADD))
             Body(stringResource(R.string.schedules_rules), Modifier.padding(top = Space.m, bottom = Space.l))
         }
     }
@@ -131,15 +143,15 @@ fun SchedulesScreen(
 
 /** The switch toggles the schedule; the trailing button edits it. Name, days and times read as one node. */
 @Composable
-private fun ScheduleRow(s: ProfileSchedule, profile: String, onToggle: () -> Unit, onEdit: () -> Unit) {
+private fun ScheduleRow(s: ProfileSchedule, profile: String, modifier: Modifier, onToggle: () -> Unit, onEdit: () -> Unit) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .testTag(ScheduleTags.row(s.id))
             .toggleable(s.enabled, role = Role.Switch, onValueChange = { onToggle() })
             .heightIn(min = 60.dp)
-            .padding(start = Space.m, end = Space.s),
-        horizontalArrangement = Arrangement.spacedBy(Space.m),
+            .padding(start = Space.m, end = Space.xs),
+        horizontalArrangement = Arrangement.spacedBy(Space.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(vertical = Space.s)) {
@@ -150,8 +162,10 @@ private fun ScheduleRow(s: ProfileSchedule, profile: String, onToggle: () -> Uni
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = s.enabled, onCheckedChange = null)
-        IconButton(onEdit) { Icon(painterResource(DesignR.drawable.ic_next), stringResource(R.string.schedule_edit, profile)) }
+        AzSwitch(s.enabled, null)
+        IconButton(onEdit) {
+            Icon(painterResource(DesignR.drawable.ic_next), stringResource(R.string.schedule_edit, profile), tint = MaterialTheme.colorScheme.outline)
+        }
     }
 }
 
@@ -188,7 +202,7 @@ private fun ScheduleDialog(
                             horizontalArrangement = Arrangement.spacedBy(Space.m),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = p.id == profileId, onClick = null)
+                            RadioButton(selected = p.id == profileId, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = AdZero.colors.accentText))
                             Text(p.name, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -202,6 +216,7 @@ private fun ScheduleDialog(
                             onClick = { days = days xor bit },
                             label = { Text(d.getDisplayName(TextStyle.SHORT, Locale.current.platformLocale)) },
                             modifier = Modifier.testTag(ScheduleTags.day(d)),
+                            colors = azFilterChipColors(),
                         )
                     }
                 }
@@ -260,7 +275,7 @@ private fun TimeRow(label: Int, minute: Int, tag: String, nextDay: Boolean = fal
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Text(time, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+        Text(time, style = MaterialTheme.typography.bodyLarge, color = AdZero.colors.accentText)
     }
 }
 

@@ -12,15 +12,15 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,18 +29,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.adzero.design.AdZero
+import app.adzero.design.AzButton
+import app.adzero.design.AzButtonKind
+import app.adzero.design.AzGroup
+import app.adzero.design.AzLeadIcon
+import app.adzero.design.AzRadioRow
+import app.adzero.design.AzRow
+import app.adzero.design.Radius
 import app.adzero.design.ScreenHeader
+import app.adzero.design.azFilterChipColors
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
 import app.adzero.engine.DnsProtocol
 import app.adzero.engine.Resolver
 import app.adzero.engine.ResolverHealth
 import app.adzero.engine.ResolverStatus
+import app.adzero.design.R as DesignR
 
 /** The custom-resolver check: idle, running, or the plain failure message. */
 sealed interface ResolverCheckState {
@@ -76,26 +88,25 @@ fun EncryptedDnsScreen(
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
         ScreenHeader(stringResource(R.string.dns_title), onBack)
 
-        SectionTitle(stringResource(R.string.dns_status))
         if (status == null) {
+            SectionTitle(stringResource(R.string.dns_status))
             Note(stringResource(R.string.dns_status_off))
         } else {
-            HealthRow(stringResource(R.string.dns_primary), status.primary, inUse = !status.usingFallback)
-            status.fallback?.let { HealthRow(stringResource(R.string.dns_fallback), it, inUse = status.usingFallback) }
+            AzGroup(label = stringResource(R.string.dns_status)) {
+                row { HealthRow(stringResource(R.string.dns_primary), status.primary, inUse = !status.usingFallback) }
+                status.fallback?.let { row { HealthRow(stringResource(R.string.dns_fallback), it, inUse = status.usingFallback) } }
+            }
         }
         Note(stringResource(R.string.dns_strict))
 
-        SectionTitle(stringResource(R.string.dns_primary))
         val mains = (Resolver.PRESETS + listOfNotNull(primary.takeIf { it.preset == null })).distinct()
-        Column(Modifier.selectableGroup()) {
-            for (r in mains) Choice(r, r == primary) { onChoose(r, fallback?.takeIf { it != r }) }
+        AzGroup(Modifier.selectableGroup(), label = stringResource(R.string.dns_primary)) {
+            for (r in mains) row { Choice(r, r == primary) { onChoose(r, fallback?.takeIf { it != r }) } }
         }
 
-        SectionTitle(stringResource(R.string.dns_fallback))
-        Note(stringResource(R.string.dns_fallback_body))
         val fallbacks = listOf<Resolver?>(null) + (Resolver.PRESETS + listOfNotNull(fallback?.takeIf { it.preset == null })).distinct().filter { it != primary }
-        Column(Modifier.selectableGroup()) {
-            for (r in fallbacks) Choice(r, r == fallback) { onChoose(primary, r) }
+        AzGroup(Modifier.selectableGroup(), label = stringResource(R.string.dns_fallback), note = stringResource(R.string.dns_fallback_body)) {
+            for (r in fallbacks) row { Choice(r, r == fallback) { onChoose(primary, r) } }
         }
 
         SectionTitle(stringResource(R.string.dns_custom))
@@ -111,38 +122,32 @@ private fun HealthRow(role: String, h: ResolverHealth, inUse: Boolean) {
         true -> stringResource(R.string.dns_health_ok)
         false -> stringResource(R.string.dns_health_failing, h.error ?: "")
     }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Space.l, vertical = Space.xs).semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("$role · ${h.label}", style = MaterialTheme.typography.bodyLarge)
-            Text(state, style = MaterialTheme.typography.bodySmall, color = if (h.ok == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (inUse) Text(stringResource(R.string.dns_in_use), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    val tint = when (h.ok) {
+        true -> AdZero.colors.ok
+        false -> MaterialTheme.colorScheme.error
+        null -> MaterialTheme.colorScheme.outline
     }
+    AzRow(
+        "$role · ${h.label}",
+        Modifier.semantics(mergeDescendants = true) {},
+        detail = state,
+        detailColor = if (h.ok == false) MaterialTheme.colorScheme.error else Color.Unspecified,
+        lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_lock), tint) },
+        trailing = if (inUse) {
+            { Text(stringResource(R.string.dns_in_use), style = MaterialTheme.typography.labelLarge, color = AdZero.colors.accentText) }
+        } else {
+            null
+        },
+    )
 }
 
 @Composable
-private fun Choice(r: Resolver?, selected: Boolean, onSelect: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect).heightIn(min = 56.dp).padding(horizontal = Space.l),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected, onClick = null)
-        Spacer(Modifier.width(Space.m))
-        Column {
-            Text(r?.label ?: stringResource(R.string.dns_no_fallback), style = MaterialTheme.typography.bodyLarge)
-            r?.let {
-                Text(
-                    it.protocol.label + " · " + (it.url ?: "${it.host}:${it.port}"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
+private fun Choice(r: Resolver?, selected: Boolean, onSelect: () -> Unit) = AzRadioRow(
+    r?.label ?: stringResource(R.string.dns_no_fallback),
+    selected,
+    onSelect,
+    detail = r?.let { it.protocol.label + " · " + (it.url ?: "${it.host}:${it.port}") },
+)
 
 @Composable
 private fun CustomForm(check: ResolverCheckState, onCheck: (DnsProtocol, String, String, Boolean) -> Unit) {
@@ -151,29 +156,30 @@ private fun CustomForm(check: ResolverCheckState, onCheck: (DnsProtocol, String,
     var ips by rememberSaveable { mutableStateOf("") }
     val busy = check == ResolverCheckState.Checking
     Row(Modifier.padding(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        for (p in DnsProtocol.entries) FilterChip(p == protocol, { protocol = p }, { Text(p.label) })
+        for (p in DnsProtocol.entries) FilterChip(p == protocol, { protocol = p }, { Text(p.label) }, colors = azFilterChipColors())
     }
     OutlinedTextField(
         address, { address = it },
         Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs).testTag(EncryptedDnsTags.ADDRESS),
         label = { Text(stringResource(if (protocol == DnsProtocol.DOH) R.string.dns_custom_doh else R.string.dns_custom_dot)) },
         singleLine = true,
+        shape = RoundedCornerShape(Radius.m),
     )
     OutlinedTextField(
         ips, { ips = it },
         Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs).testTag(EncryptedDnsTags.IPS),
         label = { Text(stringResource(R.string.dns_custom_ips)) },
         singleLine = true,
+        shape = RoundedCornerShape(Radius.m),
     )
     Note(stringResource(R.string.dns_custom_body))
     Row(Modifier.padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s), verticalAlignment = Alignment.CenterVertically) {
-        Button({ onCheck(protocol, address, ips, false) }, Modifier.testTag(EncryptedDnsTags.USE_MAIN), enabled = !busy && address.isNotBlank()) {
-            Text(stringResource(R.string.dns_use_main))
-        }
-        OutlinedButton({ onCheck(protocol, address, ips, true) }, Modifier.testTag(EncryptedDnsTags.USE_FALLBACK), enabled = !busy && address.isNotBlank()) {
-            Text(stringResource(R.string.dns_use_fallback))
-        }
-        if (busy) CircularProgressIndicator(Modifier.padding(start = Space.s))
+        AzButton(stringResource(R.string.dns_use_main), { onCheck(protocol, address, ips, false) }, Modifier.testTag(EncryptedDnsTags.USE_MAIN), enabled = !busy && address.isNotBlank())
+        AzButton(
+            stringResource(R.string.dns_use_fallback), { onCheck(protocol, address, ips, true) }, Modifier.testTag(EncryptedDnsTags.USE_FALLBACK),
+            kind = AzButtonKind.Tonal, enabled = !busy && address.isNotBlank(),
+        )
+        if (busy) CircularProgressIndicator(Modifier.padding(start = Space.s), color = AdZero.colors.accentText)
     }
     if (check is ResolverCheckState.Failed) {
         Text(

@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -16,11 +17,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -30,6 +34,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
@@ -99,6 +107,20 @@ fun AzGroup(
 }
 
 /**
+ * Makes one LazyColumn item a slice of a grouped surface, so a lazy list looks like an [AzGroup]:
+ * the first item rounds the top, the last rounds the bottom, and every item after the first draws a hairline.
+ */
+fun Modifier.azGroupItem(index: Int, count: Int, dividerInset: Dp = 16.dp): Modifier = composed {
+    val top = if (index == 0) Radius.l else 0.dp
+    val bottom = if (index == count - 1) Radius.l else 0.dp
+    val line = AdZero.colors.hairline
+    padding(horizontal = Space.m)
+        .clip(RoundedCornerShape(top, top, bottom, bottom))
+        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .drawBehind { if (index > 0) drawLine(line, Offset(dividerInset.toPx(), 0f), Offset(size.width, 0f), 1.dp.toPx()) }
+}
+
+/**
  * One list row: optional lead, title, optional detail, then a value, a trailing slot and/or a chevron.
  * Tappable when [onClick] is set.
  */
@@ -143,6 +165,27 @@ fun AzSwitchRow(
         enabled,
     )
 }
+
+/** A radio option. Put the options in an [AzGroup] whose modifier has `selectableGroup()`. */
+@Composable
+fun AzRadioRow(
+    title: String,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    enabled: Boolean = true,
+) = AzRowLayout(
+    modifier.selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect),
+    title,
+    detail,
+    Color.Unspecified,
+    { RadioButton(selected, null, enabled = enabled, colors = RadioButtonDefaults.colors(selectedColor = AdZero.colors.accentText)) },
+    null,
+    null,
+    false,
+    enabled,
+)
 
 @Composable
 private fun AzRowLayout(

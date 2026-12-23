@@ -29,6 +29,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.adzero.data.Settings
+import app.adzero.design.AzGroup
+import app.adzero.design.AzRadioRow
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
@@ -122,23 +124,10 @@ internal val unruledChoices = listOf(
     Mask.ALL_NETWORKS to R.string.firewall_unruled_all,
 )
 
-/** The radio pattern of SettingsScreen.Choices. */
+/** A grouped radio list. */
 @Composable
 internal fun <T> Choices(options: List<Pair<T, Int>>, selected: T, onSelect: (T) -> Unit) {
-    Column(Modifier.selectableGroup()) {
-        options.forEach { (value, label) ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .selectable(value == selected, role = Role.RadioButton) { onSelect(value) }
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = Space.l),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = value == selected, onClick = null)
-                Spacer(Modifier.width(Space.m))
-                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
-            }
-        }
+    AzGroup(Modifier.selectableGroup()) {
+        options.forEach { (value, label) -> row { AzRadioRow(stringResource(label), value == selected, { onSelect(value) }) } }
     }
 }

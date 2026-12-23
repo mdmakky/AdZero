@@ -171,10 +171,10 @@ class ProfilesTest {
         compose.onNodeWithTag(ProfileTags.APP_RULES).assertTextContains("40 app rules").performClick()
         val field = compose.onNode(hasSetTextAction())
         field.performScrollTo().performTextInput("nope")
-        compose.onNodeWithText("Block").performClick()
+        compose.onNodeWithText("Block").performScrollTo().performClick()
         compose.onNodeWithText("Enter a domain like example.com").assertExists()
         field.performTextReplacement("https://Ads.Example.com/path")
-        compose.onNodeWithText("Block").performClick()
+        compose.onNodeWithText("Block").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Delete rule for cdn.example.com").performScrollTo().performClick()
         assertEquals(listOf("unruled=${Mask.ALL_NETWORKS}", "apps", "rule=ads.example.com,false", "unrule=cdn.example.com"), calls)
     }
