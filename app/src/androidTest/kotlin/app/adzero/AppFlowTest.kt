@@ -39,7 +39,7 @@ class AppFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             repeat(3) { tap("Continue") }
             tap("Get started")
-            waitForText("Protection is off")
+            waitForText("Not protected")
             compose.onNodeWithContentDescription("Settings").performClick()
             waitForText("Match system")
             compose.onNodeWithText("Match system").assertIsSelected()
@@ -47,11 +47,11 @@ class AppFlowTest {
             compose.waitForIdle()
             compose.onNodeWithText("Dark").assertIsSelected()
             compose.onNodeWithContentDescription("Back").performClick()
-            waitForText("Protection is off")
+            waitForText("Not protected")
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitForText("Protection is off")
-            compose.onNodeWithText("Protection is off").assertIsDisplayed()
+            waitForText("Not protected")
+            compose.onNodeWithText("Not protected").assertIsDisplayed()
             compose.onNodeWithContentDescription("Settings").performClick()
             waitForText("Dark")
             compose.onNodeWithText("Dark").assertIsSelected()
@@ -66,13 +66,13 @@ class AppFlowTest {
      */
     @Test fun openFirewallEditARuleAndSwitchTheMode() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntil(5_000) { shown("Continue") || shown("Turn on") }
+            compose.waitUntil(5_000) { shown("Continue") || shown("Not protected") || shown("Protected") }
             if (shown("Continue")) {
                 repeat(3) { tap("Continue") }
                 tap("Get started")
             }
             tap("App firewall · Experimental")
-            waitForText("Firewall is off", substring = true)
+            waitForText("Firewall is", substring = true) // off, or on but not running
             compose.onNode(hasSetTextAction()).performTextInput("app.adzero.probe.b")
             tap("AdZero probe")
             waitForText("Network access")
@@ -93,7 +93,7 @@ class AppFlowTest {
             tap("Block apps per network")
             waitFor(hasText("Block apps per network") and isOff())
             compose.onNodeWithContentDescription("Back").performClick()
-            waitForText("Firewall is off", substring = true)
+            waitForText("Firewall is", substring = true) // off, or on but not running
         }
     }
 

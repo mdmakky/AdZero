@@ -11,6 +11,13 @@ import androidx.annotation.RequiresApi
 import android.os.Bundle
 import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import app.adzero.data.InstalledPackage
 import app.adzero.feature.network.AppUsageScreen
 import app.adzero.feature.settings.EncryptedDnsScreen
@@ -136,11 +143,34 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Destinations(settings: Settings) {
         val nav = rememberNavController()
-        val back: () -> Unit = { nav.popBackStack(HOME, inclusive = false) }
+        val entry by nav.currentBackStackEntryAsState()
+        val tab = tabOf(entry?.destination?.route)
+        // "Back" from a tab's first screen returns to that tab's root; from a tab root, to Home.
+        val back: () -> Unit = {
+            val root = tabOf(nav.currentDestination?.route).root
+            if (nav.currentDestination?.route == root || !nav.popBackStack(root, inclusive = false)) nav.popBackStack(HOME, inclusive = false)
+        }
         fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
 
-        NavHost(nav, startDestination = HOME) {
+        // ponytail: one back stack; a tab tap starts that tab fresh. Per-tab saved stacks if people miss their place.
+        fun select(t: Tab) {
+            nav.popBackStack(HOME, inclusive = false)
+            if (t != Tab.Home) open(t.root)
+        }
+
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0),
+            bottomBar = { AdZeroNavBar(tab, ::select) },
+        ) { pad ->
+        NavHost(nav, startDestination = HOME, modifier = Modifier.padding(pad).consumeWindowInsets(pad)) {
             composable(HOME) { Home(settings, onOpen = ::open) }
+            composable(PROTECTION) {
+                val profiles: ProfilesViewModel = hiltViewModel()
+                val all by profiles.all.collectAsStateWithLifecycle()
+                ProtectionHub(settings.primary.label, all?.firstOrNull { it.active }?.name, onOpen = ::open)
+            }
+            composable(INSIGHTS) { InsightsHub(onOpen = ::open) }
             composable(ACTIVITY) { Activity(settings, back) }
             composable(FILTERS) { Filters(settings, onOpen = ::open, onBack = back) }
             composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = back) }
@@ -183,6 +213,7 @@ class MainActivity : ComponentActivity() {
             // Also opened from the firewall settings; from home `popBackStack` is the same as `back`.
             composable(SETTINGS) { Settings(settings, viewModel, onOpen = ::open, onBack = { nav.popBackStack() }) }
         }
+        }
         // The profile tile's long press (QS_TILE_PREFERENCES) opens the profile list, after the graph is set.
         val fromTile = intent?.action == TileService.ACTION_QS_TILE_PREFERENCES
         val tile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -193,8 +224,11 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(fromTile) {
             if (fromTile) when (tile?.className) {
                 ProtectionTileService::class.java.name -> Unit // Home is already showing
-                FirewallTileService::class.java.name -> open(FIREWALL)
-                else -> open(PROFILES)
+                FirewallTileService::class.java.name -> select(Tab.Apps)
+                else -> {
+                    select(Tab.Protection)
+                    open(PROFILES)
+                }
             }
         }
         val route = pendingRoute.value
@@ -228,6 +262,7 @@ class MainActivity : ComponentActivity() {
             status = status,
             consentDenied = consentDenied,
             dnsProvider = settings.primary.label,
+            firewallOn = settings.firewallEnabled,
             onTurnOn = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -238,17 +273,13 @@ class MainActivity : ComponentActivity() {
                 }
             },
             onTurnOff = viewModel::stopProtection,
-            onOpenActivity = { onOpen(ACTIVITY) },
             onOpenFilters = { onOpen(FILTERS) },
             onOpenFirewall = { onOpen(FIREWALL) },
             onOpenSettings = { onOpen(SETTINGS) },
             profileChip = { snackbar ->
                 ProfileChip(all.orEmpty(), profiles::setActive, onManage = { onOpen(PROFILES) }, snackbar = snackbar)
             },
-            onOpenPrivacy = { onOpen(PRIVACY) },
-            onOpenReward = { onOpen(REWARD) },
-            onOpenNetwork = { onOpen(NETWORK) },
-            onOpenHealth = { onOpen(HEALTH) },
+            onOpenDns = { onOpen(ENCRYPTED_DNS) },
         )
     }
 
@@ -863,8 +894,10 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private companion object {
+    internal companion object {
         const val HOME = "home"
+        const val PROTECTION = "protection"
+        const val INSIGHTS = "insights"
         const val ACTIVITY = "activity"
         const val FILTERS = "filters"
         const val SETTINGS = "settings"
