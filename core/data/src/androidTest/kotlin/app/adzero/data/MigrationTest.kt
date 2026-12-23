@@ -185,6 +185,30 @@ class MigrationTest {
         assertEquals(listOf(listOf("0")), migrated.rows("SELECT COUNT(*) FROM profile_schedule"))
     }
 
+    /** M6: flow_event gains a nullable domain; every M5 row, schedules included, is kept. */
+    @Test fun version5RowsSurviveVersion6() {
+        helper.createDatabase(db, 5).apply {
+            insertM2Rows()
+            execSQL("INSERT INTO profile_schedule (id, profileId, days, startMinute, endMinute, enabled) VALUES (1, 2, 31, 540, 1020, 1)")
+            execSQL("UPDATE blocklist SET etag = 'W/\"x\"', checkedAt = 9 WHERE id = 1")
+            close()
+        }
+        val migrated = helper.runMigrationsAndValidate(db, 6, true)
+        assertEquals(listOf(listOf("10123", "443", "BLOCKED_BY_RULE", null)), migrated.rows("SELECT uid, remotePort, verdict, domain FROM flow_event"))
+        assertEquals(listOf(listOf("2", "31", "540")), migrated.rows("SELECT profileId, days, startMinute FROM profile_schedule"))
+        assertEquals(listOf(listOf("W/\"x\"", "9")), migrated.rows("SELECT etag, checkedAt FROM blocklist WHERE id = 1"))
+        assertEquals(listOf(listOf("2")), migrated.rows("SELECT COUNT(*) FROM app_rule"))
+    }
+
+    @Test fun version1MigratesToVersion6InOneRun() {
+        helper.createDatabase(db, 1).apply {
+            execSQL("INSERT INTO event (id, time, domain, type, outcome) VALUES (1, 100, 'ads.example', 1, 'BLOCKED')")
+            close()
+        }
+        val migrated = helper.runMigrationsAndValidate(db, 6, true)
+        assertEquals(listOf(listOf("ads.example")), migrated.rows("SELECT domain FROM event"))
+    }
+
     @Test fun version1MigratesToVersion5InOneRun() {
         helper.createDatabase(db, 1).apply {
             execSQL("INSERT INTO event (id, time, domain, type, outcome) VALUES (1, 100, 'ads.example', 1, 'BLOCKED')")

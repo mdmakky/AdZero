@@ -15,7 +15,15 @@ fun interface Upstream {
 class Asker(@Volatile var uid: Int? = null)
 
 /** One answered query. [category] is the matching list's category, when a list decided it. */
-class DnsEvent(val domain: String, val type: Int, val outcome: Outcome, val category: Category? = null, private val asker: Asker? = null) {
+class DnsEvent(
+    val domain: String,
+    val type: Int,
+    val outcome: Outcome,
+    val category: Category? = null,
+    private val asker: Asker? = null,
+    /** M6: addresses in the answer the app got; empty for blocked or failed lookups. */
+    val addresses: List<ByteArray> = emptyList(),
+) {
     /** The asking app, or null when Android could not say or has not said yet. 1051 is Android's resolver (Private DNS). */
     val uid: Int? get() = asker?.uid?.takeIf { it > 0 }
 }
@@ -107,10 +115,10 @@ class DnsEngine(
         }
         if (lift != null) {
             // TTL 0, so Android's shared cache never hands the lifted answer to another app (R9).
-            report(query, Outcome.ALLOWED_BY_ALLOWANCE, lift.category, asker)
+            report(query, Outcome.ALLOWED_BY_ALLOWANCE, lift.category, asker, entry.reply.addresses)
             return entry.replyTo(query, clock(), maxTtl = 0)
         }
-        report(query, verdict.outcome, verdict.category, asker)
+        report(query, verdict.outcome, verdict.category, asker, entry.reply.addresses)
         return entry.replyTo(query, clock())
     }
 
@@ -134,8 +142,8 @@ class DnsEngine(
         }
     }
 
-    private fun report(q: DnsQuery, outcome: Outcome, category: Category?, asker: Asker?) =
-        onEvent(DnsEvent(q.name, q.type, outcome, category, asker))
+    private fun report(q: DnsQuery, outcome: Outcome, category: Category?, asker: Asker?, addresses: List<ByteArray> = emptyList()) =
+        onEvent(DnsEvent(q.name, q.type, outcome, category, asker, addresses))
 
     companion object {
         /** Spike S1: Android's resolver forwards special-use names like this one to the tunnel. */

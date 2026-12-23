@@ -34,6 +34,7 @@ import app.adzero.data.RewardAppSettings
 import app.adzero.data.SettingsRepository
 import app.adzero.engine.DnsEngine
 import app.adzero.engine.DohUpstream
+import app.adzero.engine.DomainHints
 import app.adzero.engine.Filter
 import app.adzero.engine.FirewallPolicy
 import app.adzero.engine.TunnelProcessor
@@ -94,6 +95,9 @@ class AdZeroVpnService : VpnService() {
     private var lastStartId = 0
     /** Lockdown as last read from a running tunnel: Android answers false until one is established. */
     @Volatile private var lockdownSeen = false
+
+    /** M6: which name each app looked an address up as; in memory, bounded, outlives tunnel rebuilds. */
+    private val hints = DomainHints(System::currentTimeMillis)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
@@ -209,6 +213,7 @@ class AdZeroVpnService : VpnService() {
         val upstream = AtomicReference(DohUpstream(provider.first(), sockets))
         val engine = DnsEngine(upstream.get(), filterUpdates.receive(), SystemClock::elapsedRealtime) {
             protection.count(it)
+            hints.record(it)
             events.record(it)
             stats.record(it)
             adActivity.record(it)
@@ -338,13 +343,15 @@ class AdZeroVpnService : VpnService() {
             interactive = interactive,
             dns4 = InetAddress.getByName(DNS_V4),
             dns6 = InetAddress.getByName(DNS_V6),
+            live = protection.connections,
+            domainOf = hints::domainOf,
         ) { r ->
             val name = apps.packages.value.firstOrNull { it.uid == r.uid }?.packageName
             flows.record(
                 FlowEvent(
                     time = r.time, uid = r.uid, packageName = name, protocol = r.protocol,
                     remoteAddress = r.remote.address.hostAddress.orEmpty(), remotePort = r.remote.port,
-                    network = r.network, verdict = r.verdict,
+                    network = r.network, verdict = r.verdict, domain = r.domain,
                 ),
             )
         }

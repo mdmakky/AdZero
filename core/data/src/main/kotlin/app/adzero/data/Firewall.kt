@@ -75,7 +75,10 @@ data class AppRule(
     }
 }
 
-/** One new TCP or UDP flow and the verdict on it. No payload, SNI, URL or byte count is ever stored. */
+/**
+ * One new TCP or UDP flow and the verdict on it. No payload, SNI, URL or byte count is ever stored; live byte
+ * counts (M6) stay in memory.
+ */
 @Entity(tableName = "flow_event", indices = [Index("uid", "time")])
 data class FlowEvent(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -92,6 +95,8 @@ data class FlowEvent(
     val remotePort: Int,
     val network: NetworkKind,
     val verdict: FlowVerdict,
+    /** M6: a name the same app looked [remoteAddress] up as, just before; null when there was none. A hint only. */
+    val domain: String? = null,
 )
 
 @Dao

@@ -3,6 +3,7 @@ package app.adzero.vpn
 import app.adzero.firewall.FirewallStatus
 
 import android.content.Context
+import app.adzero.firewall.LiveConnection
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -66,6 +67,12 @@ class Protection @Inject constructor(
     @Volatile internal var engine: DnsEngine? = null
 
     /** Names under [DnsEngine.SELF_TEST_ZONE] that reached the running engine; [Diagnostics] listens. */
+    /**
+     * M6 live connections while firewall mode runs; empty otherwise. The firewall takes byte snapshots only
+     * while this has subscribers, so collect it only while a screen shows it.
+     */
+    val connections = MutableStateFlow<List<LiveConnection>>(emptyList())
+
     internal val selfTests = MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Requires VPN consent: `VpnService.prepare()` must already return null. */
