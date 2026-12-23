@@ -174,9 +174,9 @@ fun FiltersScreen(
         if (segment == 0) {
             if (blocklists.isNotEmpty()) item { Summary(blocklists, working, onUpdateAll) }
             itemsIndexed(blocklists, key = { _, it -> "list-${it.id}" }) { i, list ->
-                BlocklistRow(list, working, overlap?.get(list.id), Modifier.azGroupItem(i, blocklists.size), { onToggleList(list.id, it) }, { details = list.id }) {
+                BlocklistRow(list, working, overlap?.get(list.id), Modifier.azGroupItem(i, blocklists.size), { onToggleList(list.id, it) }, { details = list.id }, onAcceptSmaller = {
                     acceptSmaller = list.id
-                }
+                })
             }
             if (onCheckOverlap != null && blocklists.count { it.enabled } > 1) {
                 item {
@@ -251,7 +251,7 @@ fun FiltersScreen(
         ListSheet(
             list,
             working,
-            onUpdate = { onUpdateList(list.id) },
+            onUpdate = { details = null; onUpdateList(list.id) }, // close, so the progress shows
             onRemove = { details = null; onRemoveList(list.id) },
             onDismiss = { details = null },
         )
@@ -260,7 +260,7 @@ fun FiltersScreen(
 
 /** "Downloading HaGeZi Light · 45%" with a bar; "Checking the list…" once the download is in. */
 @Composable
-private fun DownloadProgress(progress: Download?) {
+internal fun DownloadProgress(progress: Download?) {
     val total = progress?.total ?: -1
     val done = progress != null && total > 0 && progress.read >= total
     val text = when {
@@ -388,7 +388,7 @@ private fun ago(time: Long): String =
 /** A list's details and its rarer actions: the source, the last check, Update and Remove. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ListSheet(list: Blocklist, working: Boolean, onUpdate: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+internal fun ListSheet(list: Blocklist, working: Boolean, onUpdate: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, licence: String? = null) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Space.l)) {
             AzSheetHeader(list.name, Modifier.semantics { heading() }, subtitle = stringResource(list.category.label), icon = painterResource(DesignR.drawable.ic_list))
@@ -396,6 +396,8 @@ private fun ListSheet(list: Blocklist, working: Boolean, onUpdate: () -> Unit, o
             val errorColor = MaterialTheme.colorScheme.error
             AzGroup(dividerInset = Space.m) {
                 list.url?.let { url -> row { AzRow(stringResource(R.string.filters_source), detail = url) } }
+                licence?.let { row { AzRow(stringResource(R.string.filters_licence), detail = it) } }
+                if (list.updatedAt > 0) row { AzRow(stringResource(R.string.filters_version), detail = version(list)) }
                 checked?.let { status ->
                     row {
                         AzRow(
@@ -483,14 +485,15 @@ private fun Note(text: String) {
 }
 
 @Composable
-private fun BlocklistRow(
+internal fun BlocklistRow(
     list: Blocklist,
     working: Boolean,
     overlap: Int?,
     modifier: Modifier,
     onToggle: (Boolean) -> Unit,
     onOpen: () -> Unit,
-    onAcceptSmaller: () -> Unit,
+    stale: Boolean = false,
+    onAcceptSmaller: (() -> Unit)? = null,
 ) {
     val failed = list.lastError != null
     Column(modifier) {
@@ -532,11 +535,13 @@ private fun BlocklistRow(
                         style = MaterialTheme.typography.bodySmall,
                         color = AdZero.colors.warn,
                     )
+                } else if (stale) {
+                    Text(stringResource(R.string.threats_stale, THREAT_STALE_DAYS), style = MaterialTheme.typography.bodySmall, color = AdZero.colors.warn)
                 }
             }
             AzSwitch(list.enabled, onToggle, Modifier.semantics { contentDescription = list.name })
         }
-        if (list.url != null && list.lastError == ImportError.SHRANK.name) {
+        if (onAcceptSmaller != null && list.url != null && list.lastError == ImportError.SHRANK.name) {
             AzPillButton(stringResource(R.string.filters_smaller_action), onAcceptSmaller, Modifier.padding(start = Space.m, bottom = Space.sm), enabled = !working)
         }
     }
