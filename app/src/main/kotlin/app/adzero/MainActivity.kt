@@ -59,6 +59,15 @@ import androidx.navigation.navArgument
 import app.adzero.data.Settings
 import app.adzero.data.ThemeMode
 import app.adzero.design.AdZeroTheme
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.unit.IntOffset
+import androidx.navigation.NavBackStackEntry
+import app.adzero.design.Motion
 import app.adzero.feature.activity.ActivityScreen
 import app.adzero.feature.filters.FiltersScreen
 import app.adzero.feature.filters.ListPreset
@@ -164,7 +173,17 @@ class MainActivity : ComponentActivity() {
             contentWindowInsets = WindowInsets(0),
             bottomBar = { AdZeroNavBar(tab, ::select) },
         ) { pad ->
-        NavHost(nav, startDestination = HOME, modifier = Modifier.padding(pad).consumeWindowInsets(pad)) {
+        // Push/pop: 280 ms shared-axis slide. Tab to tab: a plain fade. The system animation scale (0 = reduced motion) applies.
+        fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSwitch() =
+            Tab.entries.any { it.root == initialState.destination.route } && Tab.entries.any { it.root == targetState.destination.route }
+        val slide = tween<IntOffset>(Motion.MEDIUM, easing = Motion.Emphasized)
+        NavHost(
+            nav, startDestination = HOME, modifier = Modifier.padding(pad).consumeWindowInsets(pad),
+            enterTransition = { if (tabSwitch()) fadeIn(tween(Motion.MEDIUM)) else slideInHorizontally(slide) { it / 10 } + fadeIn(tween(Motion.MEDIUM)) },
+            exitTransition = { if (tabSwitch()) fadeOut(tween(Motion.FAST)) else slideOutHorizontally(slide) { -it / 10 } + fadeOut(tween(Motion.FAST)) },
+            popEnterTransition = { if (tabSwitch()) fadeIn(tween(Motion.MEDIUM)) else slideInHorizontally(slide) { -it / 10 } + fadeIn(tween(Motion.MEDIUM)) },
+            popExitTransition = { if (tabSwitch()) fadeOut(tween(Motion.FAST)) else slideOutHorizontally(slide) { it / 10 } + fadeOut(tween(Motion.FAST)) },
+        ) {
             composable(HOME) { Home(settings, onOpen = ::open) }
             composable(PROTECTION) {
                 val profiles: ProfilesViewModel = hiltViewModel()
