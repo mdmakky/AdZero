@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -84,15 +86,18 @@ fun HomeScreen(
                     Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.home_open_settings))
                 }
             }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                // The mark gives way first on short screens, so the state, counts and profile chip stay in view
-                // (S20: the chip was cut off under the power button). Scrolling remains for very large fonts.
-                val mark = (maxHeight * 0.3f).coerceIn(96.dp, 176.dp)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                // The mark only gets the height left after the state, counts and profile chip (RC1: with the M6 and
+                // M7 links, the S20 hid the counts and chip below a scroll inside this box). It shrinks to nothing
+                // before they do. ponytail: no scroll here, so a very large font can clip the body text.
                 Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.l).widthIn(max = 400.dp),
+                    Modifier.fillMaxHeight().padding(horizontal = Space.l).widthIn(max = 400.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    ZeroMark(active = on, modifier = Modifier.height(mark))
+                    Box(Modifier.weight(1f, fill = false).clipToBounds(), contentAlignment = Alignment.Center) {
+                        ZeroMark(active = on, modifier = Modifier.heightIn(max = 176.dp))
+                    }
                     Spacer(Modifier.height(Space.l))
                     Column(
                         Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
