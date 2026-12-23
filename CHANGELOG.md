@@ -6,18 +6,13 @@ AdZero is distributed as a direct APK (and on F-Droid if the reproducibility che
 
 The first public release. It contains everything built in milestones M1 to M4, plus the M5 work that is merged before the release is tagged.
 
-### M5: release (planned in this release)
-
-Built:
-- Release signing from environment variables; the release key is held by the owner and never stored in the repository.
-- Gradle distribution checksum pinned; licence GPL-3.0-or-later (`LICENSE`, `NOTICE`); store metadata in `fastlane/`.
-- The APK now contains only `arm64-v8a` and `x86_64` native code, the two ABIs the firewall engine is built for. 32-bit ARM phones cannot install it.
-
-Planned, not yet merged (integration fills this in; remove what does not ship):
-- Scheduled blocklist updates, opt-in. A failed update keeps the old list.
-- Time-based profile schedules with a manual override.
-- Backup and restore of settings, rules, lists and profiles to a file. Restore rejects malformed files without changing anything.
-- One filter compile per changed blocklist category, instead of recompiling every list.
+### M5: automation, backup and release
+- Scheduled blocklist updates, off by default; weekly when turned on, Wi-Fi only by default. An update is checked with ETag/Last-Modified and SHA-256, so an unchanged list is not downloaded or compiled again. A failed update keeps the old list. An update that shrinks a list below half of its previous size is held back until you accept it.
+- Time-based profile schedules: days and a time window per profile. Choosing a profile by hand holds until the next schedule boundary. Outside every window the Default profile applies, but only while at least one schedule exists.
+- Backup and restore of settings, rules, list descriptors, profiles, app and domain rules, reward choices and schedules, to a JSON file the app warns is not encrypted. Logs, statistics, ad sessions and allowances are not included. A restore replaces everything in one step, after a summary; a malformed file changes nothing. Lists whose download fails after a restore stay off and are named on the blocklists screen.
+- Lower memory use: one filter compile per changed blocklist category, domain checks without regular expressions, and freed native memory returned to the system after a compile.
+- 32-bit-only phones install and block ads and trackers through DNS; the app firewall needs a 64-bit phone and is shown as unavailable there.
+- Release signing from environment variables; the release key is held by the owner and never stored in the repository. Gradle distribution checksum pinned; licence GPL-3.0-or-later (`LICENSE`, `NOTICE`); store metadata in `fastlane/`.
 
 ### M4: reward intelligence
 - Ad activity per app: when an app contacts a known ad network, AdZero records what it blocked or allowed, grouped into sessions with a confidence label.

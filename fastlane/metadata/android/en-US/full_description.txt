@@ -19,6 +19,6 @@ DNS blocking cannot remove every ad. Ads served from the same host as the conten
 Allowed lookups are sent to the encrypted DNS provider you choose (Cloudflare or Quad9). Blocklists are downloaded from the URLs you enable. AdZero has no analytics, no advertising SDK and no account. Packet contents and browsing content are never stored.
 
 <b>Requirements</b>
-Android 10 or newer on a 64-bit phone (arm64-v8a) or x86_64 emulator. 32-bit ARM phones are not supported.
+Android 10 or newer. The app firewall needs a 64-bit phone (arm64-v8a) or an x86_64 emulator; on 32-bit ARM phones AdZero blocks ads and trackers through DNS only.
 
 AdZero is free software under GPL-3.0-or-later.
