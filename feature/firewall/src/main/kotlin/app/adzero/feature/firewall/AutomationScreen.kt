@@ -1,5 +1,10 @@
 package app.adzero.feature.firewall
 
+import app.adzero.design.R as DesignR
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
+import app.adzero.design.AzLeadIcon
+import app.adzero.design.AzRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
@@ -105,12 +110,12 @@ fun AutomationScreen(
 @Composable
 private fun describe(s: Signals): String {
     val net = when (s.network) {
-        NetworkKind.WIFI, NetworkKind.OTHER -> stringResource(R.string.automation_c_wifi)
-        NetworkKind.MOBILE -> stringResource(R.string.automation_c_mobile)
+        NetworkKind.WIFI, NetworkKind.OTHER -> stringResource(R.string.automation_now_wifi)
+        NetworkKind.MOBILE -> stringResource(R.string.automation_now_mobile)
         NetworkKind.NONE -> stringResource(R.string.automation_no_network)
     }
-    val screen = stringResource(if (s.screenOn) R.string.automation_screen_on else R.string.automation_c_screen_off)
-    val metered = if (s.network == NetworkKind.NONE) null else stringResource(if (s.metered) R.string.automation_c_metered else R.string.automation_c_unmetered)
+    val screen = stringResource(if (s.screenOn) R.string.automation_screen_on else R.string.automation_now_screen_off)
+    val metered = if (s.network == NetworkKind.NONE) null else stringResource(if (s.metered) R.string.automation_now_metered else R.string.automation_now_unmetered)
     return listOfNotNull(screen, net, metered).joinToString(" · ")
 }
 
@@ -123,30 +128,33 @@ private val Trigger.label
         Trigger.UNMETERED -> R.string.automation_c_unmetered
     }
 
+/** One sentence a row: "When the screen is off · Switch to Sleep". Tapping anywhere picks the profile. */
 @Composable
 private fun ConditionRow(t: Trigger, modifier: Modifier, profile: String?, hint: String?, profiles: List<ProfileSummary>, onPick: (Long?) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Space.m, end = Space.sm, top = Space.xs, bottom = Space.xs)
-            .semantics(mergeDescendants = true) {}.testTag(AutomationTags.ROW),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(t.label), style = MaterialTheme.typography.titleMedium)
-            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AdZero.colors.accentText) }
-        }
-        Box {
-            if (profile != null) {
-                AzPillButton(profile, { open = true })
-            } else {
-                TextButton({ open = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                    Text(stringResource(R.string.automation_none))
-                }
-            }
-            DropdownMenu(open, { open = false }) {
-                DropdownMenuItem({ Text(stringResource(R.string.automation_none)) }, { open = false; onPick(null) })
-                for (p in profiles) DropdownMenuItem({ Text(p.name) }, { open = false; onPick(p.id) })
-            }
+    Box(modifier.testTag(AutomationTags.ROW)) {
+        AzRow(
+            stringResource(t.label),
+            detail = listOfNotNull(
+                profile?.let { stringResource(R.string.automation_switch_to, it) } ?: stringResource(R.string.automation_do_nothing),
+                hint,
+            ).joinToString(" · "),
+            detailColor = if (profile != null) AdZero.colors.accentText else Color.Unspecified,
+            lead = { AzLeadIcon(painterResource(t.icon), if (profile != null) AdZero.colors.accentText else MaterialTheme.colorScheme.onSurfaceVariant) },
+            chevron = true,
+            onClick = { open = true },
+        )
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem({ Text(stringResource(R.string.automation_do_nothing)) }, { open = false; onPick(null) })
+            for (p in profiles) DropdownMenuItem({ Text(stringResource(R.string.automation_switch_to, p.name)) }, { open = false; onPick(p.id) })
         }
     }
 }
+
+private val Trigger.icon: Int
+    get() = when (this) {
+        Trigger.SCREEN_OFF -> DesignR.drawable.ic_moon
+        Trigger.MOBILE -> DesignR.drawable.ic_cell
+        Trigger.WIFI -> DesignR.drawable.ic_wifi
+        Trigger.METERED, Trigger.UNMETERED -> DesignR.drawable.ic_globe
+    }
