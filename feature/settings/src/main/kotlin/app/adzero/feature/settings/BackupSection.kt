@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import app.adzero.data.BackupCrypto
@@ -149,11 +150,10 @@ private fun ExportDialog(onExport: (CharArray?) -> Unit, onDismiss: () -> Unit) 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                 Choice(encrypt, stringResource(R.string.settings_backup_encrypted), stringResource(R.string.settings_backup_encrypted_body)) { encrypt = true }
-                Choice(!encrypt, stringResource(R.string.settings_backup_plain), stringResource(R.string.settings_backup_warning_body)) { encrypt = false }
+                // RC1: the fields sit right under their option, so on a phone (S20) both stay above the keyboard.
                 if (encrypt) {
-                    Spacer(Modifier.height(Space.m))
-                    PasswordField(password, stringResource(R.string.settings_backup_password)) { password = it }
-                    PasswordField(again, stringResource(R.string.settings_backup_password_again)) { again = it }
+                    PasswordField(password, stringResource(R.string.settings_backup_password), ImeAction.Next) { password = it }
+                    PasswordField(again, stringResource(R.string.settings_backup_password_again), ImeAction.Done) { again = it }
                     Text(
                         stringResource(
                             when {
@@ -166,7 +166,9 @@ private fun ExportDialog(onExport: (CharArray?) -> Unit, onDismiss: () -> Unit) 
                         style = MaterialTheme.typography.bodySmall,
                         color = if (mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(Space.m))
                 }
+                Choice(!encrypt, stringResource(R.string.settings_backup_plain), stringResource(R.string.settings_backup_warning_body)) { encrypt = false }
             }
         },
         confirmButton = {
@@ -189,7 +191,7 @@ private fun UnlockDialog(wrong: Boolean, onUnlock: (CharArray) -> Unit, onDismis
             Column {
                 Text(stringResource(R.string.settings_restore_locked_body))
                 Spacer(Modifier.height(Space.m))
-                PasswordField(password, stringResource(R.string.settings_backup_password)) { password = it }
+                PasswordField(password, stringResource(R.string.settings_backup_password), ImeAction.Done) { password = it }
                 if (wrong) {
                     Text(
                         stringResource(R.string.settings_restore_locked_wrong),
@@ -210,14 +212,14 @@ private fun UnlockDialog(wrong: Boolean, onUnlock: (CharArray) -> Unit, onDismis
 }
 
 @Composable
-private fun PasswordField(value: String, label: String, onChange: (String) -> Unit) {
+private fun PasswordField(value: String, label: String, ime: ImeAction, onChange: (String) -> Unit) {
     OutlinedTextField(
         value, onChange,
         label = { Text(label) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         // No suggestions or learning: the keyboard must not remember the password.
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ime),
         modifier = Modifier.fillMaxWidth(),
     )
 }

@@ -31,7 +31,8 @@ fun ZeroMark(active: Boolean, modifier: Modifier = Modifier) {
     )
     val idle = MaterialTheme.colorScheme.outline
 
-    Canvas(modifier.aspectRatio(MARK_ASPECT)) {
+    // Height first: a caller that gives only leftover height (Home) gets a smaller mark, never an overflowing one.
+    Canvas(modifier.aspectRatio(MARK_ASPECT, matchHeightConstraintsFirst = true)) {
         val stroke = size.width * (0.05f + 0.13f * progress)
         val inset = stroke / 2
         val brush = Brush.linearGradient(
