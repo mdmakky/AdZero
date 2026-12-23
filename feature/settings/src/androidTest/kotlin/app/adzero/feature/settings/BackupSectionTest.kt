@@ -47,7 +47,7 @@ class BackupSectionTest {
         compose.setContent {
             AdZeroTheme(false) {
                 SettingsScreen(
-                    Settings(), {}, {}, {}, "0.5.0", {},
+                    Settings(), {}, {}, "0.5.0", {},
                     backupPrompt = shown, onExport = onExport, onConfirmRestore = onConfirm, onDismissBackup = { shown = null }, onUnlock = onUnlock,
                 )
             }

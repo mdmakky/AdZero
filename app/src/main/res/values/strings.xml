@@ -23,18 +23,27 @@
     <string name="tile_fw_waiting">On when protection runs</string>
     <!-- Navigation bar -->
     <string name="tab_home">Home</string>
-    <string name="tab_protection">Protection</string>
-    <string name="tab_apps">Apps</string>
-    <string name="tab_insights">Insights</string>
+    <string name="tab_blocking">Blocking</string>
+    <string name="tab_activity">Activity</string>
+    <string name="tab_advanced">Advanced</string>
     <!-- Protection tab -->
     <string name="hub_protection_lede">What AdZero blocks, and how your lookups leave the phone.</string>
-    <string name="hub_dns">DNS protection</string>
-    <string name="hub_dns_detail">%1$s · encrypted</string>
     <string name="hub_filters">Blocklists and rules</string>
     <string name="hub_filters_detail">Lists, and rules of your own</string>
     <string name="hub_threats">Threat protection</string>
     <string name="hub_threats_detail">Malware and phishing lists</string>
-    <string name="hub_switch">When to switch</string>
+    <string name="hub_switch">Switch automatically</string>
+    <string name="hub_blocked">What’s blocked</string>
+    <string name="hub_advanced_lede">Extra control for people who want it. Everything here is optional.</string>
+    <string name="hub_per_app">Per-app control</string>
+    <string name="hub_firewall">App firewall</string>
+    <string name="hub_on">On</string>
+    <string name="hub_off">Off</string>
+    <string name="hub_experimental">Experimental</string>
+    <string name="hub_network_usage">Network usage &amp; connections</string>
+    <string name="hub_network_usage_detail">Data per app, live connections, diagnostics</string>
+    <string name="hub_ads">Ads</string>
+    <string name="activity_report">Report</string>
     <string name="hub_profiles">Profiles</string>
     <string name="hub_profiles_detail">%1$s is active</string>
     <string name="hub_profiles_detail_none">Different rules for different times</string>
@@ -44,7 +53,6 @@
     <string name="hub_schedules_detail">Switch profiles at set times</string>
     <!-- Insights tab -->
     <string name="insights_log">Log</string>
-    <string name="hub_privacy">Privacy</string>
     <string name="hub_network">Network</string>
     <string name="hub_reward">Ads &amp; rewards</string>
     <string name="hub_reward_detail">Rewarded ads AdZero let through</string>

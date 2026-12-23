@@ -28,7 +28,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.adzero.design.AdZero
+import app.adzero.design.AzBadge
 import app.adzero.design.AzSegmented
+import app.adzero.design.Tone
 import app.adzero.design.AzGroup
 import app.adzero.design.AzLeadIcon
 import app.adzero.design.AzRow
@@ -39,20 +41,20 @@ import app.adzero.design.R as D
 /** The four destinations of the navigation bar. Settings opens from Home. */
 enum class Tab(val root: String, @param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
     Home(MainActivity.HOME, D.drawable.ic_home, R.string.tab_home),
-    Protection(MainActivity.PROTECTION, D.drawable.ic_shield, R.string.tab_protection),
-    Apps(MainActivity.FIREWALL, D.drawable.ic_apps, R.string.tab_apps),
-    Insights(MainActivity.INSIGHTS, D.drawable.ic_insights, R.string.tab_insights),
+    Blocking(MainActivity.PROTECTION, D.drawable.ic_shield, R.string.tab_blocking),
+    Activity(MainActivity.INSIGHTS, D.drawable.ic_insights, R.string.tab_activity),
+    Advanced(MainActivity.ADVANCED, D.drawable.ic_sliders, R.string.tab_advanced),
 }
 
-/** Which tab a route belongs to, so the bar shows where you are. */
+/** Which tab a route belongs to, so the bar shows where you are. Route strings never change (links, tiles). */
 fun tabOf(route: String?): Tab {
     val r = route ?: return Tab.Home
     return when {
-        r == MainActivity.PROTECTION || r.startsWith(MainActivity.FILTERS) || r == MainActivity.ENCRYPTED_DNS ||
-            r.startsWith(MainActivity.PROFILES) || r == MainActivity.SCHEDULES || r == MainActivity.AUTOMATION -> Tab.Protection
-        r.startsWith(MainActivity.FIREWALL) -> Tab.Apps
-        r == MainActivity.INSIGHTS || r.startsWith(MainActivity.PRIVACY) || r.startsWith(MainActivity.NETWORK) ||
-            r == MainActivity.ACTIVITY || r.startsWith(MainActivity.REWARD) || r == MainActivity.HEALTH -> Tab.Insights
+        r == MainActivity.PROTECTION || r.startsWith(MainActivity.FILTERS) || r == MainActivity.ENCRYPTED_DNS -> Tab.Blocking
+        r == MainActivity.INSIGHTS || r.startsWith(MainActivity.PRIVACY) || r == MainActivity.ACTIVITY -> Tab.Activity
+        r == MainActivity.ADVANCED || r.startsWith(MainActivity.FIREWALL) || r.startsWith(MainActivity.PROFILES) ||
+            r == MainActivity.SCHEDULES || r == MainActivity.AUTOMATION || r.startsWith(MainActivity.NETWORK) ||
+            r.startsWith(MainActivity.REWARD) || r == MainActivity.HEALTH -> Tab.Advanced
         else -> Tab.Home
     }
 }
@@ -119,29 +121,17 @@ private fun TabTitle(@StringRes title: Int, @DrawableRes mark: Int, modifier: Mo
     }
 }
 
-/** The prototype's Insights header: title, then the Privacy · Network · Log switch. */
+/** The Activity tab header: title, then the Report · Log switch. */
 @Composable
-fun InsightsHeader(segment: Int, onSegment: (Int) -> Unit) =
-    TabTitle(R.string.tab_insights, D.drawable.ic_insights) {
+fun ActivityHeader(segment: Int, onSegment: (Int) -> Unit) =
+    TabTitle(R.string.tab_activity, D.drawable.ic_insights) {
         AzSegmented(
-            listOf(stringResource(R.string.hub_privacy), stringResource(R.string.hub_network), stringResource(R.string.insights_log)),
+            listOf(stringResource(R.string.activity_report), stringResource(R.string.insights_log)),
             segment,
             onSegment,
             Modifier.padding(start = Space.m, end = Space.m, top = Space.m, bottom = Space.s),
         )
     }
-
-/** Ads & rewards, under the Privacy segment. */
-@Composable
-fun InsightsRewardLink(onOpen: (String) -> Unit) = AzGroup(Modifier.padding(top = Space.l)) {
-    row { HubRow(R.string.hub_reward, stringResource(R.string.hub_reward_detail), D.drawable.ic_play) { onOpen(MainActivity.REWARD) } }
-}
-
-/** Protection health, under the Network segment. */
-@Composable
-fun InsightsHealthLink(onOpen: (String) -> Unit) = AzGroup(Modifier.padding(top = Space.l)) {
-    row { HubRow(R.string.hub_health, stringResource(R.string.hub_health_detail), D.drawable.ic_check) { onOpen(MainActivity.HEALTH) } }
-}
 
 @Composable
 private fun HubRow(@StringRes title: Int, detail: String, @DrawableRes icon: Int, onClick: () -> Unit) = AzRow(
@@ -152,14 +142,32 @@ private fun HubRow(@StringRes title: Int, detail: String, @DrawableRes icon: Int
     onClick = onClick,
 )
 
-/** Protection tab: what is blocked and how lookups leave, then when to switch. */
+/** Blocking tab: what is blocked, then where lookups go ([dns], the Settings DNS section). */
 @Composable
-fun ProtectionHub(dnsLabel: String, activeProfile: String?, onOpen: (String) -> Unit) =
-    TabRoot(R.string.tab_protection, D.drawable.ic_shield, R.string.hub_protection_lede) {
-        AzGroup(Modifier.padding(top = Space.m)) {
-            row { HubRow(R.string.hub_dns, stringResource(R.string.hub_dns_detail, dnsLabel), D.drawable.ic_lock) { onOpen(MainActivity.ENCRYPTED_DNS) } }
+fun BlockingHub(onOpen: (String) -> Unit, dns: @Composable () -> Unit) =
+    TabRoot(R.string.tab_blocking, D.drawable.ic_shield, R.string.hub_protection_lede) {
+        AzGroup(Modifier.padding(top = Space.m), label = stringResource(R.string.hub_blocked)) {
             row { HubRow(R.string.hub_filters, stringResource(R.string.hub_filters_detail), D.drawable.ic_list) { onOpen(MainActivity.FILTERS) } }
             row { HubRow(R.string.hub_threats, stringResource(R.string.hub_threats_detail), D.drawable.ic_alert) { onOpen(MainActivity.THREATS) } }
+        }
+        dns()
+    }
+
+/** Advanced tab: optional power features, each with one line on what it does. */
+@Composable
+fun AdvancedHub(firewallOn: Boolean, activeProfile: String?, onOpen: (String) -> Unit) =
+    TabRoot(R.string.tab_advanced, D.drawable.ic_sliders, R.string.hub_advanced_lede) {
+        AzGroup(Modifier.padding(top = Space.m), label = stringResource(R.string.hub_per_app)) {
+            row {
+                AzRow(
+                    stringResource(R.string.hub_firewall),
+                    detail = stringResource(if (firewallOn) R.string.hub_on else R.string.hub_off),
+                    lead = { AzLeadIcon(painterResource(D.drawable.ic_layers), tint = AdZero.colors.accentText) },
+                    trailing = { AzBadge(stringResource(R.string.hub_experimental), tone = Tone.Warn) },
+                    chevron = true,
+                    onClick = { onOpen(MainActivity.FIREWALL) },
+                )
+            }
         }
         AzGroup(label = stringResource(R.string.hub_switch)) {
             row {
@@ -169,5 +177,12 @@ fun ProtectionHub(dnsLabel: String, activeProfile: String?, onOpen: (String) -> 
             }
             row { HubRow(R.string.hub_automation, stringResource(R.string.hub_automation_detail), D.drawable.ic_bolt) { onOpen(MainActivity.AUTOMATION) } }
             row { HubRow(R.string.hub_schedules, stringResource(R.string.hub_schedules_detail), D.drawable.ic_clock) { onOpen(MainActivity.SCHEDULES) } }
+        }
+        AzGroup(label = stringResource(R.string.hub_network)) {
+            row { HubRow(R.string.hub_network_usage, stringResource(R.string.hub_network_usage_detail), D.drawable.ic_pulse) { onOpen(MainActivity.NETWORK) } }
+            row { HubRow(R.string.hub_health, stringResource(R.string.hub_health_detail), D.drawable.ic_check) { onOpen(MainActivity.HEALTH) } }
+        }
+        AzGroup(label = stringResource(R.string.hub_ads)) {
+            row { HubRow(R.string.hub_reward, stringResource(R.string.hub_reward_detail), D.drawable.ic_play) { onOpen(MainActivity.REWARD) } }
         }
     }

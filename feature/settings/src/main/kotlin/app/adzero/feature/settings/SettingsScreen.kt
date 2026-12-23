@@ -64,7 +64,6 @@ import app.adzero.design.R as DesignR
 @Composable
 fun SettingsScreen(
     settings: Settings,
-    onDnsProviderChange: (DnsProvider) -> Unit,
     onLogActivityChange: (Boolean) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     versionName: String,
@@ -75,7 +74,6 @@ fun SettingsScreen(
     onRestore: () -> Unit = {},
     onConfirmRestore: (Backup) -> Unit = {},
     onDismissBackup: () -> Unit = {},
-    onOpenEncryptedDns: () -> Unit = {},
     onUnlock: (ByteArray, CharArray) -> Unit = { _, _ -> },
     /** M8: asks Android to add a tile (Android 13 and later; firewall = true for the firewall tile). Null: explain instead. */
     onAddTile: ((firewall: Boolean) -> Unit)? = null,
@@ -91,25 +89,6 @@ fun SettingsScreen(
         ) {
             ThemeMode.entries.forEach { mode ->
                 ThemeTile(mode, mode == settings.themeMode, Modifier.weight(1f)) { onThemeModeChange(mode) }
-            }
-        }
-
-        AzGroupLabel(stringResource(R.string.settings_dns), Modifier.semantics { heading() })
-        AzNote(stringResource(R.string.settings_dns_body), Modifier.padding(bottom = Space.s))
-        val preset: DnsProvider? = settings.primary.takeIf { it.protocol == DnsProtocol.DOH }?.preset
-        AzGroup(Modifier.selectableGroup(), dividerInset = 16.dp) {
-            DnsProvider.entries.forEach { p -> row { AzRadioRow(p.label, p == preset, { onDnsProviderChange(p) }) } }
-        }
-        AzGroup(Modifier.padding(top = Space.sm), dividerInset = 66.dp) {
-            row {
-                AzRow(
-                    stringResource(R.string.settings_dns_advanced),
-                    detail = stringResource(R.string.settings_dns_current, settings.primary.protocol.label, settings.primary.label) +
-                        (settings.fallback?.let { " · " + stringResource(R.string.settings_dns_with_fallback, it.label) } ?: ""),
-                    lead = { Tile(DesignR.drawable.ic_lock) },
-                    chevron = true,
-                    onClick = onOpenEncryptedDns,
-                )
             }
         }
 
@@ -138,6 +117,29 @@ fun SettingsScreen(
         BackupSection(backupPrompt, onExport, onRestore, onConfirmRestore, onDismissBackup, onUnlock)
 
         BrandFooter(versionName)
+    }
+}
+
+/** DNS provider presets and the custom-server row. Lives on the Blocking tab. */
+@Composable
+fun DnsSection(settings: Settings, onDnsProviderChange: (DnsProvider) -> Unit, onOpenEncryptedDns: () -> Unit) = Column {
+    AzGroupLabel(stringResource(R.string.settings_dns), Modifier.semantics { heading() })
+    AzNote(stringResource(R.string.settings_dns_body), Modifier.padding(bottom = Space.s))
+    val preset: DnsProvider? = settings.primary.takeIf { it.protocol == DnsProtocol.DOH }?.preset
+    AzGroup(Modifier.selectableGroup(), dividerInset = 16.dp) {
+        DnsProvider.entries.forEach { p -> row { AzRadioRow(p.label, p == preset, { onDnsProviderChange(p) }) } }
+    }
+    AzGroup(Modifier.padding(top = Space.sm), dividerInset = 66.dp) {
+        row {
+            AzRow(
+                stringResource(R.string.settings_dns_advanced),
+                detail = stringResource(R.string.settings_dns_current, settings.primary.protocol.label, settings.primary.label) +
+                    (settings.fallback?.let { " · " + stringResource(R.string.settings_dns_with_fallback, it.label) } ?: ""),
+                lead = { Tile(DesignR.drawable.ic_lock) },
+                chevron = true,
+                onClick = onOpenEncryptedDns,
+            )
+        }
     }
 }
 

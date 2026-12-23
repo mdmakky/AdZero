@@ -183,7 +183,7 @@ class PrivacyScreenTest {
         compose.setContent {
             Screen(checks = listOf(CheckResult.Failed(CheckId.LOCKDOWN, "Lockdown is off", "Open VPN settings")))
         }
-        compose.onNodeWithText("Block connections without VPN").assertTextContains("Failed · Lockdown is off").assertTextContains("−10 points")
+        compose.onNodeWithText("Block connections without VPN").assertTextContains("Needs attention · Lockdown is off").assertTextContains("−10 points")
         compose.onNodeWithText("Open VPN settings").assertExists()
         compose.onNodeWithTag(PrivacyTags.SCORE).assertTextContains("0 / 100")
     }

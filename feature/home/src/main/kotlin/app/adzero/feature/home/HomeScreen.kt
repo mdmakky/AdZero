@@ -54,21 +54,18 @@ import app.adzero.design.R as DesignR
  *
  * @param profileChip the profile chip (`:feature:firewall` ProfileChip) in the top bar. It gets this screen's
  *   snackbar host for the switch notice. Hidden when null.
- * @param onOpenDns shows the "Encrypted DNS" control when set.
+ * @param onOpenActivity shows "See what was blocked" under the counts while on.
  */
 @Composable
 fun HomeScreen(
     status: ProtectionStatus,
     consentDenied: Boolean,
     dnsProvider: String,
-    firewallOn: Boolean,
     onTurnOn: () -> Unit,
     onTurnOff: () -> Unit,
-    onOpenFilters: () -> Unit,
-    onOpenFirewall: () -> Unit,
     onOpenSettings: () -> Unit,
     profileChip: (@Composable (SnackbarHostState) -> Unit)? = null,
-    onOpenDns: (() -> Unit)? = null,
+    onOpenActivity: (() -> Unit)? = null,
 ) {
     val state = status.state
     val on = state == ProtectionState.ON
@@ -154,35 +151,16 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(Modifier.height(Space.s))
-            AzGroup(label = stringResource(R.string.home_controls)) {
-                row {
-                    AzRow(
-                        stringResource(R.string.home_firewall),
-                        detail = stringResource(if (firewallOn) R.string.home_firewall_on else R.string.home_firewall_off),
-                        lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_layers)) },
-                        chevron = true,
-                        onClick = onOpenFirewall,
-                    )
-                }
-                onOpenDns?.let { open ->
+            if (on && onOpenActivity != null) {
+                AzGroup(Modifier.padding(top = Space.m)) {
                     row {
                         AzRow(
-                            stringResource(R.string.home_dns),
-                            detail = dnsProvider,
-                            lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_lock)) },
+                            stringResource(R.string.home_see_blocked),
+                            lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_insights)) },
                             chevron = true,
-                            onClick = open,
+                            onClick = onOpenActivity,
                         )
                     }
-                }
-                row {
-                    AzRow(
-                        stringResource(R.string.home_filters),
-                        lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_list)) },
-                        chevron = true,
-                        onClick = onOpenFilters,
-                    )
                 }
             }
         }

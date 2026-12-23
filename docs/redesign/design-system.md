@@ -64,7 +64,12 @@ Emulator captures:
 
 ## Navigation and motion
 
-- Four tabs: Home, Protection, Apps and Insights. Settings opens from Home's gear. Insights is one screen with a segmented switcher.
+- Four tabs, arranged for a new user (spec: `docs/superpowers/specs/2026-12-23-new-user-ia-design.md`):
+  - **Home:** the state, the switch, today's counts and "See what was blocked". The profile chip shows only with several profiles or the firewall on.
+  - **Blocking:** blocklists, threat protection and the DNS section.
+  - **Activity:** `Report · Log`. The checklist sits at the bottom as "Make protection stronger".
+  - **Advanced:** app firewall (Experimental), profiles, automation, schedules, network usage, health, and ads & rewards.
+- Settings opens from Home's gear. Route strings did not change, so tiles and notifications still land on the same screens.
 - Push and pop use a 280 ms shared-axis slide with a fade. Switching tabs fades. The system animation scale applies, so reduced motion gives instant cuts.
 - Titles are large and scroll away with the content. There is no collapsing top bar: the system back gesture is always available, and a pinned bar on ~30 screens would cost more than it gives.
 
@@ -76,11 +81,11 @@ Phase 3 captures, dark theme on the emulator:
 - Apps: [app detail](phase3-app-detail.png), [firewall defaults](phase3-firewall-defaults.png).
 - Insights: [health](phase3-insights-health.png), [activity](phase3-insights-activity.png), [reward](phase3-insights-reward.png).
 - Settings: [top](phase3-settings.png), [bottom](phase3-settings-2.png).
+- New-user IA: [home](ia-home.png), [blocking](ia-blocking.png), [activity](ia-activity.png), [advanced](ia-advanced.png), [onboarding first](ia-onboarding-1.png) and [last](ia-onboarding-4.png) page (rendered in a test, without clearing data).
 
 The light theme was checked on every tab and on Settings. No fixes were needed.
 
 ## Known gaps
 
-- Onboarding has no capture. It shows only after a fresh install or cleared data, which the project rules forbid on both devices.
 - Local copies of rows, notes, app icons and search fields remain in some feature modules. They look the same as the shared components but are not yet replaced.
 - Tablet layout (a navigation rail instead of the bar) is not built.
