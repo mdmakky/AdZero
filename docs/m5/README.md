@@ -112,6 +112,8 @@ R7 manual check; device tests for the ad notice and the Quick Settings tile; lat
 
 ## Documents
 
+- [owner-decisions.md](owner-decisions.md): decisions after the first S20 measurements (C-1, 32-bit, D19 route A, schedules, restore) and the merge condition.
+
 - `research.md`: findings per research question, evidence and assumptions marked.
 - `architecture.md`: components, data flow, database version 5, budgets.
 - `execution-plan.md`: spikes, lanes with file ownership, estimates.

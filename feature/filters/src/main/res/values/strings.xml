@@ -6,6 +6,8 @@
         <item quantity="other">%1$s domains, updated %2$s</item>
     </plurals>
     <string name="filters_update">Update</string>
+    <string name="filters_not_downloaded">not downloaded</string>
+    <string name="filters_download_failed">Download failed on %1$s: %2$s. This list blocks nothing until it downloads; tap Update to try again.</string>
     <string name="filters_remove">Remove</string>
     <string name="filters_working">Working…</string>
     <string name="filters_add_url">Add from URL</string>

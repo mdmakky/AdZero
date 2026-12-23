@@ -204,8 +204,10 @@ private fun checkStatus(list: Blocklist): String? {
     val checked = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(list.checkedAt))
     val inUse = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(list.updatedAt))
     val error = list.lastError ?: return stringResource(R.string.filters_checked_ok, checked)
-    if (error == ImportError.SHRANK.name) return stringResource(R.string.filters_checked_shrank, checked, inUse)
     val reason = ImportError.entries.find { it.name == error }?.reason ?: R.string.filters_reason_other
+    // Never downloaded (a restored URL list whose download failed): there is no older copy in use.
+    if (list.updatedAt == 0L) return stringResource(R.string.filters_download_failed, checked, stringResource(reason))
+    if (error == ImportError.SHRANK.name) return stringResource(R.string.filters_checked_shrank, checked, inUse)
     return stringResource(R.string.filters_checked_failed, checked, stringResource(reason), inUse)
 }
 
@@ -241,12 +243,16 @@ private fun BlocklistRow(
             Column(Modifier.weight(1f)) {
                 Text(list.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    stringResource(list.category.label) + " · " + pluralStringResource(
-                        R.plurals.filters_domains,
-                        list.domains,
-                        NumberFormat.getIntegerInstance().format(list.domains),
-                        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(list.updatedAt)),
-                    ),
+                    stringResource(list.category.label) + " · " + if (list.updatedAt == 0L) {
+                        stringResource(R.string.filters_not_downloaded)
+                    } else {
+                        pluralStringResource(
+                            R.plurals.filters_domains,
+                            list.domains,
+                            NumberFormat.getIntegerInstance().format(list.domains),
+                            DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(list.updatedAt)),
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

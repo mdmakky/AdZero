@@ -30,7 +30,8 @@ import org.junit.Test
 class FiltersScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    private val steven = Blocklist(1, "StevenBlack", null, true, 80_000, 0, Category.GENERAL)
+    // A real row always has a date; 0 means "never downloaded" (a restored list whose download failed).
+    private val steven = Blocklist(1, "StevenBlack", null, true, 80_000, 1_797_552_000_000L, Category.GENERAL)
     private val trackers = ListPreset(
         "HaGeZi native trackers (Apple)",
         "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/native.apple-onlydomains.txt",
@@ -67,6 +68,17 @@ class FiltersScreenTest {
     private fun day(at: Long) = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(at))
 
     private fun scrollTo(text: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(text, substring = true))
+
+    /** M5 decision 5: a restored URL list that never downloaded says so, and claims no list in use. */
+    @Test fun aRestoredListThatNeverDownloadedSaysSo() {
+        val restored = url(ImportError.DOWNLOAD_FAILED.name).copy(enabled = false, domains = 0, updatedAt = 0)
+        compose.setContent { Screen(lists = listOf(restored)) }
+        compose.onNodeWithText("Download failed on", substring = true)
+            .assertTextContains("couldn’t download it. This list blocks nothing until it downloads", substring = true)
+        compose.onNodeWithText("not downloaded", substring = true).assertExists()
+        assertEquals(0, compose.onAllNodesWithText("Using the list from", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("updated", substring = true).fetchSemanticsNodes().size)
+    }
 
     /** U5. */
     @Test fun aFailedCheckSaysSoAndNamesTheListInUse() {
@@ -144,7 +156,7 @@ class FiltersScreenTest {
     }
 
     @Test fun addedPresetIsNotOfferedAgain() {
-        compose.setContent { Screen(lists = listOf(steven, Blocklist(2, trackers.name, trackers.url, true, 10, 0, Category.TRACKERS))) }
+        compose.setContent { Screen(lists = listOf(steven, Blocklist(2, trackers.name, trackers.url, true, 10, 1_797_552_000_000L, Category.TRACKERS))) }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi threat intelligence mini", substring = true))
         compose.onAllNodesWithText("From hagezi", substring = true).fetchSemanticsNodes().size.let { assertEquals(1, it) }
     }
