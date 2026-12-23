@@ -108,6 +108,15 @@ class FirewallRepository @Inject constructor(
     suspend fun setUnruledDefault(mask: Int, profileId: Long? = null) =
         dao.setUnruledDefault(profileId ?: activeProfile.first().id, mask)
 
+    /** How many apps [template] would block on this phone, for the new-profile preview. */
+    fun templateApps(template: ProfileTemplate): Int = TemplateRules.uids(template, apps.packages.value).size
+
+    /** Writes [template]'s starter rules into a new profile. */
+    suspend fun seedTemplate(profileId: Long, template: ProfileTemplate) {
+        val rules = TemplateRules.rules(profileId, template, apps.packages.value, System.currentTimeMillis())
+        if (rules.isNotEmpty()) dao.put(rules)
+    }
+
     /** Forgets an uninstalled package's rules in every profile. */
     suspend fun removeUninstalled(packageName: String) = dao.forget(packageName)
 }

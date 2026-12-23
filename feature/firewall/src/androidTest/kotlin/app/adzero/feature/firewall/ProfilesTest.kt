@@ -63,7 +63,7 @@ class ProfilesTest {
 
     private fun list(dark: Boolean = true) = compose.setContent {
         AdZeroTheme(dark) {
-            ProfilesScreen(profiles, ::switch, { calls += "open=$it" }, { n, t -> calls += "create=$n,$t" }, {})
+            ProfilesScreen(profiles, ::switch, { calls += "open=$it" }, { n, t -> calls += "create=$n,$t" }, {}, templateApps = { if (it == ProfileTemplate.WORK) 3 else 0 })
         }
     }
 
@@ -107,11 +107,13 @@ class ProfilesTest {
     @Test fun createFromTemplates() {
         list()
         compose.onNodeWithTag(ProfileTags.NEW).performScrollTo().performClick()
-        compose.onNodeWithText("A new profile starts with no rules. The template only sets its name and icon.").assertExists()
+        compose.onNodeWithText("Starts with no rules.").assertExists() // Home has no starter rules
         val name = compose.onNode(hasSetTextAction())
         name.assertTextContains("Home")
         template("Work").performScrollTo().performClick() // suggestion follows the template
         name.assertTextContains("Work")
+        template("Work").assertTextContains("Blocks games, social")
+        compose.onNodeWithText("Blocks 3 apps on this phone", substring = true).assertExists()
         template("Gaming").performScrollTo().performClick()
         name.assertTextContains("Gaming")
         template("Custom").performScrollTo().performClick()
