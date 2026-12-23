@@ -87,6 +87,9 @@ class PrivacyViewModel @Inject constructor(
     /** What the filter decides for [domain] now, with the active profile's rules. */
     fun verdict(domain: String) = filters.filter.map { it.decide(domain) }
 
+    /** M7: which enabled lists name [domain]; read once per screen, off the lookup path. */
+    fun listedIn(domain: String) = kotlinx.coroutines.flow.flow { emit(filters.listsContaining(domain).map { it.name }) }
+
     fun domainDays(domain: String) = combine(days, stats.domainHistory(domain)) { (from, to), all -> all.filter { it.day in from..to } }
 
     fun appDomains(uid: Int) = days.flatMapLatest { (from, to) -> stats.topDomains(from, to, uid = uid) }

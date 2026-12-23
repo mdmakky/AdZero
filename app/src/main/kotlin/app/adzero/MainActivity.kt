@@ -14,6 +14,7 @@ import app.adzero.data.InstalledPackage
 import app.adzero.feature.network.AppUsageScreen
 import app.adzero.feature.settings.EncryptedDnsScreen
 import app.adzero.feature.firewall.AutomationScreen
+import app.adzero.feature.filters.ThreatScreen
 import app.adzero.feature.network.ConnectionsMode
 import app.adzero.feature.network.ConnectionsScreen
 import app.adzero.feature.network.DataUsageScreen
@@ -138,10 +139,11 @@ class MainActivity : ComponentActivity() {
         NavHost(nav, startDestination = HOME) {
             composable(HOME) { Home(settings, onOpen = ::open) }
             composable(ACTIVITY) { Activity(settings, back) }
-            composable(FILTERS) { Filters(settings, back) }
+            composable(FILTERS) { Filters(settings, onOpen = ::open, onBack = back) }
             composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = back) }
             // Sub-screens go back one step, not home.
             val pop: () -> Unit = { nav.popBackStack() }
+            composable(THREATS) { Threats(settings, onBack = pop) }
             val uid = navArgument("uid") { type = NavType.IntType }
             val id = navArgument(FirewallViewModel.PROFILE_ARG) { type = NavType.LongType }
             composable(FIREWALL_APP, listOf(uid)) { AppDetail(it.arguments!!.getInt("uid"), settings, onBack = pop) }
@@ -385,7 +387,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Filters(settings: Settings, onBack: () -> Unit) {
+    private fun Filters(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
         val model: FiltersViewModel = hiltViewModel()
         val blocklists by model.blocklists.collectAsStateWithLifecycle()
         val rules by model.rules.collectAsStateWithLifecycle()
@@ -413,6 +415,7 @@ class MainActivity : ComponentActivity() {
             onBack = onBack,
             presets = PRESETS,
             onAddPreset = { model.addPreset(it.url) },
+            onOpenThreats = { onOpen(THREATS) },
             settings = settings,
             onAutoUpdate = model::setAutoUpdate,
             onUpdateInterval = model::setUpdateInterval,
@@ -504,6 +507,7 @@ class MainActivity : ComponentActivity() {
         val model: PrivacyViewModel = hiltViewModel()
         val verdict by remember(name) { model.verdict(name) }.collectAsStateWithLifecycle(null)
         val days by remember(name) { model.domainDays(name) }.collectAsStateWithLifecycle(null)
+        val listedIn by remember(name) { model.listedIn(name) }.collectAsStateWithLifecycle(null)
         val range by model.range.collectAsStateWithLifecycle()
         val profile by model.activeProfile.collectAsStateWithLifecycle()
         val packages by model.packages.collectAsStateWithLifecycle()
@@ -521,6 +525,7 @@ class MainActivity : ComponentActivity() {
             onRangeChange = { model.range.value = it },
             onOpenApp = { onOpen("$PRIVACY/app/$it") },
             onSetRule = { allow, profileOnly -> model.setDomainRule(name, allow, profileOnly) },
+            listedIn = listedIn,
             onBack = onBack,
         )
     }
@@ -696,6 +701,14 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun Threats(settings: Settings, onBack: () -> Unit) {
+        val model: FiltersViewModel = hiltViewModel()
+        val lists by model.blocklists.collectAsStateWithLifecycle()
+        val working by model.working.collectAsStateWithLifecycle()
+        ThreatScreen(lists, PRESETS, working, settings.autoUpdate, model::setListEnabled, model::updateList, { model.addPreset(it.url) }, onBack)
+    }
+
+    @Composable
     private fun Automation(onBack: () -> Unit) {
         val model: ProfilesViewModel = hiltViewModel()
         val all by model.all.collectAsStateWithLifecycle()
@@ -825,6 +838,7 @@ class MainActivity : ComponentActivity() {
         const val PROFILES = "profiles"
         const val SCHEDULES = "schedules"
         const val AUTOMATION = "automation"
+        const val THREATS = "filters/threats"
         const val PROFILE = "profiles/{id}"
         const val PROFILE_APPS = "profiles/{id}/apps"
         const val PROFILE_APP = "profiles/{id}/apps/{uid}"

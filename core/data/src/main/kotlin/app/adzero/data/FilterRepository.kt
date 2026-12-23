@@ -125,6 +125,17 @@ class FilterRepository @Inject constructor(
     }
 
     /** Downloads [preset] now. As with any add, a failed download leaves no list behind. */
+    /**
+     * M7: the enabled lists whose file names [domain] or a parent of it, read on demand off the lookup path, for the
+     * "why was this blocked" explanation. ponytail: a linear read of each file; fine for one domain on a detail screen.
+     */
+    suspend fun listsContaining(domain: String): List<Blocklist> = withContext(Dispatchers.IO) {
+        val names = generateSequence(domain.lowercase().trimEnd('.')) { it.substringAfter('.', "").ifEmpty { null } }.toSet()
+        blocklists.first().filter { it.enabled }.filter { list ->
+            runCatching { open(list.id).use { domains(it).any(names::contains) } }.getOrDefault(false)
+        }
+    }
+
     suspend fun addPreset(preset: BlocklistPreset) = add(preset.name, preset.url, preset.category) { download(preset.url) }
 
     /** Held by every [update], manual or from [ListUpdater], so two updates (and their counts) never overlap. */
@@ -286,6 +297,16 @@ class FilterRepository @Inject constructor(
         val PRESETS = listOf(
             hagezi("HaGeZi Light", "light", Category.ADS),
             hagezi("HaGeZi Threat Intelligence Feeds (mini)", "tif.mini", Category.MALWARE),
+            // M7, licences checked 2026-12-23 (docs/m7/research.md). Medium is ~288k names, more memory than mini.
+            hagezi("HaGeZi Threat Intelligence Feeds (medium)", "tif.medium", Category.MALWARE),
+            // ~393k phishing names, 11 MB: opt-in, and it overlaps with TIF.
+            BlocklistPreset(
+                "Phishing.Database (active phishing)",
+                "https://phish.co.za/latest/phishing-domains-ACTIVE.txt",
+                Category.MALWARE,
+                "MIT, © Mitchell Krog, Nissar Chababy and Phishing.Database contributors",
+                "https://github.com/Phishing-Database/Phishing.Database",
+            ),
             hagezi("HaGeZi Native Tracker: Samsung", "native.samsung", Category.TRACKERS),
             hagezi("HaGeZi Native Tracker: Xiaomi", "native.xiaomi", Category.TRACKERS),
             hagezi("HaGeZi Native Tracker: Huawei", "native.huawei", Category.TRACKERS),

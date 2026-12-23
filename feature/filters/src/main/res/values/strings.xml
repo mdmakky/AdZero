@@ -59,4 +59,22 @@
     <string name="filters_presets">Lists you can download</string>
     <string name="filters_presets_body">Not included in AdZero. A list is downloaded from its source only when you add it.</string>
     <string name="filters_preset_detail">%1$s · From %2$s · Licence %3$s</string>
+    <string name="threats_link">Threat protection</string>
+    <string name="threats_title">Threat protection</string>
+    <string name="threats_body">Lists of sites their publishers report as malware, phishing or scams. AdZero refuses lookups of those names, for every app. Each list is downloaded from its publisher; none ships inside AdZero.</string>
+    <string name="threats_auto_on">Automatic list updates are on.</string>
+    <string name="threats_auto_off">Automatic list updates are off. Threat lists change daily; turn updates on under Blocklists and rules.</string>
+    <string name="threats_none">No threat list is on. Add one below.</string>
+    <string name="threats_available">Available lists</string>
+    <string name="threats_add">Add</string>
+    <string name="threats_memory">Bigger lists block more but take more memory while protection runs. HaGeZi mini is the lightest.</string>
+    <string name="threats_not_proof">A listed name is a report, not proof. Lists can be late or wrong; if a site you trust is blocked, allow it from its domain page.</string>
+    <string name="threats_own_file">Imported file</string>
+    <string name="threats_version">Version: %1$s</string>
+    <string name="threats_updated">%1$s names · updated %2$s</string>
+    <string name="threats_never">Not downloaded yet</string>
+    <string name="threats_checked">Last checked %1$s</string>
+    <string name="threats_error">Last update failed: %1$s. The previous version is still used.</string>
+    <string name="threats_stale">Not updated for over %1$d days</string>
+    <string name="threats_update">Update now</string>
 </resources>
