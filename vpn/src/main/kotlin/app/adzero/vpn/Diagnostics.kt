@@ -61,7 +61,8 @@ class Diagnostics @Inject constructor(
         CheckId.entries.map { id -> async { guarded(id) } }.awaitAll()
     }
 
-    private suspend fun guarded(id: CheckId): CheckResult = try {
+    /** One check on its own, with the same timeout and error handling as [run]. */
+    suspend fun guarded(id: CheckId): CheckResult = try {
         withTimeoutOrNull(TIMEOUT_MS) { check(id) } ?: CouldNotCheck(id, "timed out")
     } catch (e: CancellationException) {
         throw e

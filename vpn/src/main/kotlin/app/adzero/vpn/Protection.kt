@@ -73,6 +73,10 @@ class Protection @Inject constructor(
      */
     val connections = MutableStateFlow<List<LiveConnection>>(emptyList())
 
+    /** Network switches the running tunnel followed, and when the last one was (wall clock); reset on start. */
+    @Volatile internal var networkChanges = 0
+    @Volatile internal var lastNetworkChange = 0L
+
     internal val selfTests = MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Requires VPN consent: `VpnService.prepare()` must already return null. */
@@ -98,7 +102,7 @@ class Protection @Inject constructor(
     }
 
     @Suppress("DEPRECATION") // allNetworks: the replacement is asynchronous and this is a one-off check
-    private fun anotherVpnIsActive(): Boolean {
+    internal fun anotherVpnIsActive(): Boolean {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         return connectivity.allNetworks.any {
             connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
@@ -109,7 +113,12 @@ class Protection @Inject constructor(
         mutable.update { it.copy(alwaysOn = alwaysOn, lockdown = lockdown) }
 
     internal fun set(state: ProtectionState) = mutable.update {
-        if (state == ProtectionState.STARTING) ProtectionStatus(state) else it.copy(state = state)
+        if (state == ProtectionState.STARTING) {
+            networkChanges = 0
+            ProtectionStatus(state)
+        } else {
+            it.copy(state = state)
+        }
     }
 
     internal fun setFirewall(status: FirewallStatus?) = mutable.update { it.copy(firewall = status) }

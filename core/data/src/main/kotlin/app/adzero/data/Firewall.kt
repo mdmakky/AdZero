@@ -147,6 +147,13 @@ interface FlowEventDao {
     @Query("SELECT COUNT(*) FROM flow_event")
     suspend fun count(): Int
 
+    // ponytail: scans the table (no time index); fine at MAX_ROWS = 5000, add Index("time") if that grows.
+    @Query("SELECT verdict, COUNT(*) AS count FROM flow_event WHERE time >= :since GROUP BY verdict")
+    fun verdictCounts(since: Long): Flow<List<VerdictCount>>
+
+    @Query("SELECT * FROM flow_event ORDER BY id DESC LIMIT :limit")
+    fun recent(limit: Int): Flow<List<FlowEvent>>
+
     @Insert
     suspend fun insert(events: List<FlowEvent>)
 
@@ -164,6 +171,8 @@ interface FlowEventDao {
 }
 
 data class UidActivity(val uid: Int, val time: Long)
+
+data class VerdictCount(val verdict: FlowVerdict, val count: Long)
 
 /** Version 1 to 2 is purely additive; this only seeds profile 1, because callbacks do not run on upgrade. */
 internal class SeedDefaultProfile : AutoMigrationSpec {

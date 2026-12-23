@@ -222,8 +222,13 @@ class AdZeroVpnService : VpnService() {
         val connectivity = getSystemService(ConnectivityManager::class.java)
         val askers = Askers(connectivity)
         val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = upstream.get().reset()
-            override fun onLost(network: Network) = upstream.get().reset()
+            override fun onAvailable(network: Network) = changed()
+            override fun onLost(network: Network) = changed()
+            private fun changed() {
+                upstream.get().reset()
+                protection.networkChanges++
+                protection.lastNetworkChange = System.currentTimeMillis()
+            }
             override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) =
                 protection.setPrivateDns(link.privateDnsServerName)
         }
