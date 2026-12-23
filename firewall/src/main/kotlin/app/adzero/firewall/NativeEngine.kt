@@ -23,6 +23,9 @@ class NativeEngine(tunFd: Int, mtu: Int, dns4: InetAddress, dns6: InetAddress, l
 
         /** [bytesIn] is remote to app. Also called for refused flows, with zero bytes. */
         fun onFlowClosed(id: Long, bytesIn: Long, bytesOut: Long)
+
+        /** M6: the answer to [snapshot]; triples of (id, bytes in, bytes out) for every decided flow still alive. */
+        fun onFlowBytes(triples: LongArray)
     }
 
     private val handle: Long = nativeCreate(tunFd, mtu, dns4.address, dns6.address, Bridge(listener))
@@ -61,6 +64,9 @@ class NativeEngine(tunFd: Int, mtu: Int, dns4: InetAddress, dns6: InetAddress, l
     fun resetUpstream() = live { nativeResetUpstream(handle) }
 
     fun abortUids(uids: IntArray) = live { nativeAbortUids(handle, uids) }
+
+    /** Asks for byte counts of every decided flow; answered once through [Listener.onFlowBytes]. */
+    fun snapshot() = live { nativeSnapshot(handle) }
 
     /** Indexed by [Counter]; all zero once closed. */
     fun counters(): LongArray = freeing.read { if (freed) LongArray(Counter.entries.size) else nativeCounters(handle) }
@@ -105,6 +111,9 @@ class NativeEngine(tunFd: Int, mtu: Int, dns4: InetAddress, dns6: InetAddress, l
 
         @Suppress("unused")
         fun onFlowClosed(id: Long, bytesIn: Long, bytesOut: Long) = listener.onFlowClosed(id, bytesIn, bytesOut)
+
+        @Suppress("unused")
+        fun onFlowBytes(triples: LongArray) = listener.onFlowBytes(triples)
     }
 
     private companion object {
@@ -121,5 +130,6 @@ class NativeEngine(tunFd: Int, mtu: Int, dns4: InetAddress, dns6: InetAddress, l
         @JvmStatic external fun nativeResetUpstream(handle: Long)
         @JvmStatic external fun nativeAbortUids(handle: Long, uids: IntArray)
         @JvmStatic external fun nativeCounters(handle: Long): LongArray
+        @JvmStatic external fun nativeSnapshot(handle: Long)
     }
 }

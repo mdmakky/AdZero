@@ -16,7 +16,7 @@
 struct bridge {
     JNIEnv *env;          /* the engine thread's, valid only during nativeRun */
     jobject listener;     /* global ref */
-    jmethodID on_new_flow, on_dns, on_flow_closed;
+    jmethodID on_new_flow, on_dns, on_flow_closed, on_flow_bytes;
     struct adz_engine *engine;
 };
 
@@ -59,6 +59,17 @@ static void on_dns(void *ctx, const uint8_t *packet, size_t len) {
     (*env)->DeleteLocalRef(env, p);
 }
 
+static void on_flow_bytes(void *ctx, const uint64_t *triples, size_t n) {
+    struct bridge *b = ctx;
+    JNIEnv *env = b->env;
+    jlongArray a = (*env)->NewLongArray(env, (jsize)(n * 3));
+    if (!a) return (void)failed(env, "onFlowBytes alloc");
+    (*env)->SetLongArrayRegion(env, a, 0, (jsize)(n * 3), (const jlong *)triples);
+    (*env)->CallVoidMethod(env, b->listener, b->on_flow_bytes, a);
+    failed(env, "onFlowBytes");
+    (*env)->DeleteLocalRef(env, a);
+}
+
 static void on_flow_closed(void *ctx, uint64_t id, uint64_t in, uint64_t out) {
     struct bridge *b = ctx;
     (*b->env)->CallVoidMethod(b->env, b->listener, b->on_flow_closed, (jlong)id, (jlong)in, (jlong)out);
@@ -75,14 +86,15 @@ JNIEXPORT jlong JNICALL Java_app_adzero_firewall_NativeEngine_nativeCreate(
     b->on_new_flow = (*env)->GetMethodID(env, lc, "onNewFlow", "(JI[BI[BII)V");
     b->on_dns = (*env)->GetMethodID(env, lc, "onDns", "([B)V");
     b->on_flow_closed = (*env)->GetMethodID(env, lc, "onFlowClosed", "(JJJ)V");
-    if (failed(env, "nativeCreate") || !b->on_new_flow || !b->on_dns || !b->on_flow_closed) {
+    b->on_flow_bytes = (*env)->GetMethodID(env, lc, "onFlowBytes", "([J)V");
+    if (failed(env, "nativeCreate") || !b->on_new_flow || !b->on_dns || !b->on_flow_closed || !b->on_flow_bytes) {
         free(b);
         return 0;
     }
     struct adz_config config = {.mtu = mtu};
     (*env)->GetByteArrayRegion(env, dns4, 0, 4, (jbyte *)config.dns4);
     (*env)->GetByteArrayRegion(env, dns6, 0, 16, (jbyte *)config.dns6);
-    struct adz_callbacks cb = {.ctx = b, .new_flow = on_new_flow, .dns = on_dns, .flow_closed = on_flow_closed};
+    struct adz_callbacks cb = {.ctx = b, .new_flow = on_new_flow, .dns = on_dns, .flow_closed = on_flow_closed, .flow_bytes = on_flow_bytes};
     b->engine = adz_create(tun, &config, &cb);
     if (!b->engine) {
         free(b);
@@ -138,6 +150,11 @@ JNIEXPORT void JNICALL Java_app_adzero_firewall_NativeEngine_nativeAbortUids(
     if (!u) return;
     adz_abort_uids(BRIDGE->engine, (const int32_t *)u, (size_t)n);
     (*env)->ReleaseIntArrayElements(env, uids, u, JNI_ABORT);
+}
+
+JNIEXPORT void JNICALL Java_app_adzero_firewall_NativeEngine_nativeSnapshot(JNIEnv *env, jclass cls, jlong handle) {
+    (void)env, (void)cls;
+    adz_snapshot(BRIDGE->engine);
 }
 
 JNIEXPORT jlongArray JNICALL Java_app_adzero_firewall_NativeEngine_nativeCounters(JNIEnv *env, jclass cls, jlong handle) {

@@ -5,4 +5,5 @@
     void onNewFlow(long, int, byte[], int, byte[], int, int);
     void onDns(byte[]);
     void onFlowClosed(long, long, long);
+    void onFlowBytes(long[]);
 }

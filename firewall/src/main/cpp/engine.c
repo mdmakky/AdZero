@@ -33,7 +33,7 @@
 
 struct adz_engine *E;
 
-enum { CMD_VERDICT, CMD_NETWORK, CMD_RESET, CMD_ABORT };
+enum { CMD_VERDICT, CMD_NETWORK, CMD_RESET, CMD_ABORT, CMD_SNAPSHOT };
 
 #ifdef ADZ_HOST_TESTS
 int64_t adz_test_clock_offset_ms;
@@ -355,6 +355,23 @@ static void run_commands(void) {
                 if (E->flows[i]->state != F_DEAD) flow_kill(E->flows[i]);
             COUNT(ADZ_UPSTREAM_RESET);
             break;
+        case CMD_SNAPSHOT: {
+            if (!E->cb.flow_bytes) break;
+            uint64_t *t = malloc((size_t)E->nflows * 3 * sizeof *t + 1);
+            if (t == NULL) break; /* the next request tries again */
+            size_t n = 0;
+            for (int i = 0; i < E->nflows; i++) {
+                struct flow *f = E->flows[i];
+                if (f->state == F_DEAD || !f->has_verdict) continue;
+                t[n * 3] = f->k.id;
+                t[n * 3 + 1] = f->bytes_in;
+                t[n * 3 + 2] = f->bytes_out;
+                n++;
+            }
+            E->cb.flow_bytes(E->cb.ctx, t, n);
+            free(t);
+            break;
+        }
         case CMD_ABORT:
             for (int i = 0; i < E->nflows; i++) {
                 struct flow *f = E->flows[i];
@@ -567,6 +584,12 @@ void adz_abort_uids(struct adz_engine *e, const int32_t *uids, size_t n) {
     memcpy(c->uids, uids, n * sizeof *uids);
     c->n = n;
     enqueue(c);
+}
+
+void adz_snapshot(struct adz_engine *e) {
+    (void)e;
+    struct cmd *c = new_cmd(CMD_SNAPSHOT);
+    if (c) enqueue(c);
 }
 
 void adz_counters(struct adz_engine *e, uint64_t out[ADZ_COUNTERS]) {
