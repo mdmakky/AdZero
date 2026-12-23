@@ -99,6 +99,7 @@ import app.adzero.feature.reward.RewardScreen
 import app.adzero.feature.reward.RewardSessionScreen
 import app.adzero.vpn.AdNotices
 import app.adzero.feature.onboarding.OnboardingScreen
+import app.adzero.feature.settings.DnsSection
 import app.adzero.feature.settings.SettingsScreen
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -184,25 +185,24 @@ class MainActivity : ComponentActivity() {
             popEnterTransition = { if (tabSwitch()) fadeIn(tween(Motion.MEDIUM)) else slideInHorizontally(slide) { -it / 10 } + fadeIn(tween(Motion.MEDIUM)) },
             popExitTransition = { if (tabSwitch()) fadeOut(tween(Motion.FAST)) else slideOutHorizontally(slide) { it / 10 } + fadeOut(tween(Motion.FAST)) },
         ) {
-            composable(HOME) { Home(settings, onOpen = ::open) }
+            composable(HOME) { Home(settings, onOpen = ::open, onOpenActivity = { select(Tab.Activity) }) }
             composable(PROTECTION) {
-                val profiles: ProfilesViewModel = hiltViewModel()
-                val all by profiles.all.collectAsStateWithLifecycle()
-                ProtectionHub(settings.primary.label, all?.firstOrNull { it.active }?.name, onOpen = ::open)
+                BlockingHub(onOpen = ::open) { DnsSection(settings, viewModel::setDnsProvider) { open(ENCRYPTED_DNS) } }
             }
             composable(INSIGHTS) {
-                // The prototype's Insights: one tab, switched between Privacy, Network and the log.
+                // One tab, switched between the privacy report and the log.
                 var segment by rememberSaveable { mutableIntStateOf(0) }
-                val top: @Composable () -> Unit = { InsightsHeader(segment) { segment = it } }
-                when (segment) {
-                    0 -> Privacy(settings, onOpen = ::open, onBack = back, top = top) { InsightsRewardLink(::open) }
-                    1 -> Network(onOpen = ::open, onBack = back, top = top) { InsightsHealthLink(::open) }
-                    else -> Activity(settings, back, top)
-                }
+                val top: @Composable () -> Unit = { ActivityHeader(segment) { segment = it } }
+                if (segment == 0) Privacy(settings, onOpen = ::open, onBack = back, top = top) else Activity(settings, back, top)
+            }
+            composable(ADVANCED) {
+                val profiles: ProfilesViewModel = hiltViewModel()
+                val all by profiles.all.collectAsStateWithLifecycle()
+                AdvancedHub(settings.firewallEnabled, all?.firstOrNull { it.active }?.name, onOpen = ::open)
             }
             composable(ACTIVITY) { Activity(settings, back) }
             composable(FILTERS) { Filters(settings, onOpen = ::open, onBack = back) }
-            composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = back) }
+            composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = { nav.popBackStack() }) }
             // Sub-screens go back one step, not home.
             val pop: () -> Unit = { nav.popBackStack() }
             composable(THREATS) { Threats(settings, onBack = pop) }
@@ -216,7 +216,7 @@ class MainActivity : ComponentActivity() {
             }
             composable(PRIVACY_APP, listOf(uid)) { AppPrivacy(it.arguments!!.getInt("uid"), settings, onOpen = ::open, onBack = pop) }
             composable(PRIVACY_CHECKS) { Checks(onOpen = ::open, onBack = pop) }
-            composable(REWARD) { Reward(settings, onOpen = ::open, onBack = back) }
+            composable(REWARD) { Reward(settings, onOpen = ::open, onBack = pop) }
             composable(REWARD_HOW) { RewardHowScreen(onBack = pop) }
             composable(REWARD_LAB) { RewardLab(settings, onOpen = ::open, onBack = pop) }
             composable(REWARD_APP, listOf(uid)) { RewardApp(it.arguments!!.getInt("uid"), settings, onOpen = ::open, onBack = pop) }
@@ -224,7 +224,7 @@ class MainActivity : ComponentActivity() {
                 RewardSession(it.arguments!!.getLong("id"), onBack = pop)
             }
             composable(ENCRYPTED_DNS) { EncryptedDns(settings, onBack = pop) }
-            composable(NETWORK) { Network(onOpen = ::open, onBack = back) }
+            composable(NETWORK) { Network(onOpen = ::open, onBack = pop) }
             composable(NETWORK_USAGE) { DataUsage(onOpen = ::open, onBack = pop) }
             composable(NETWORK_USAGE_APP, listOf(uid)) { AppUsage(it.arguments!!.getInt("uid"), onBack = pop) }
             composable(NETWORK_CONNECTIONS) { Connections(onOpen = ::open, onBack = pop) }
@@ -253,9 +253,12 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(fromTile) {
             if (fromTile) when (tile?.className) {
                 ProtectionTileService::class.java.name -> Unit // Home is already showing
-                FirewallTileService::class.java.name -> select(Tab.Apps)
+                FirewallTileService::class.java.name -> {
+                    select(Tab.Advanced)
+                    open(FIREWALL)
+                }
                 else -> {
-                    select(Tab.Protection)
+                    select(Tab.Advanced)
                     open(PROFILES)
                 }
             }
@@ -265,7 +268,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Home(settings: Settings, onOpen: (String) -> Unit) {
+    private fun Home(settings: Settings, onOpen: (String) -> Unit, onOpenActivity: () -> Unit) {
         val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
         var consentDenied by rememberSaveable { mutableStateOf(false) }
         val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -291,7 +294,6 @@ class MainActivity : ComponentActivity() {
             status = status,
             consentDenied = consentDenied,
             dnsProvider = settings.primary.label,
-            firewallOn = settings.firewallEnabled,
             onTurnOn = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -302,13 +304,14 @@ class MainActivity : ComponentActivity() {
                 }
             },
             onTurnOff = viewModel::stopProtection,
-            onOpenFilters = { onOpen(FILTERS) },
-            onOpenFirewall = { onOpen(FIREWALL) },
             onOpenSettings = { onOpen(SETTINGS) },
-            profileChip = { snackbar ->
-                ProfileChip(all.orEmpty(), profiles::setActive, onManage = { onOpen(PROFILES) }, snackbar = snackbar)
+            // A new user has one profile and no firewall: the chip would only raise questions.
+            profileChip = if (all.orEmpty().size > 1 || settings.firewallEnabled) {
+                { snackbar -> ProfileChip(all.orEmpty(), profiles::setActive, onManage = { onOpen(PROFILES) }, snackbar = snackbar) }
+            } else {
+                null
             },
-            onOpenDns = { onOpen(ENCRYPTED_DNS) },
+            onOpenActivity = onOpenActivity,
         )
     }
 
@@ -836,7 +839,6 @@ class MainActivity : ComponentActivity() {
         val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(backup::read) }
         SettingsScreen(
             settings = settings,
-            onDnsProviderChange = viewModel::setDnsProvider,
             onLogActivityChange = viewModel::setLogActivity,
             onThemeModeChange = viewModel::setThemeMode,
             versionName = BuildConfig.VERSION_NAME,
@@ -851,7 +853,6 @@ class MainActivity : ComponentActivity() {
             onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
             onConfirmRestore = backup::restore,
             onDismissBackup = backup::dismiss,
-            onOpenEncryptedDns = { onOpen(ENCRYPTED_DNS) },
             onAddTile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ::requestTile else null,
         )
     }
@@ -936,6 +937,7 @@ class MainActivity : ComponentActivity() {
 
     internal companion object {
         const val HOME = "home"
+        const val ADVANCED = "advanced"
         const val PROTECTION = "protection"
         const val INSIGHTS = "insights"
         const val ACTIVITY = "activity"

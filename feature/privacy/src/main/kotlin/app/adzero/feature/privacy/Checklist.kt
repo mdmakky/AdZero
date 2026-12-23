@@ -70,14 +70,14 @@ internal fun ScoreLine(result: ScoreResult) {
 
 /**
  * One check: a glyph, its title, the state in words with the measured detail, the weight lost when it failed,
- * and the fix when there is one. Violet marks state; only a failed check uses the error colour.
+ * and the fix when there is one. An unmet check is amber advice, not a red alarm (new-user IA).
  */
 @Composable
 internal fun CheckRow(result: CheckResult, onFix: (CheckId) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val (glyph, state, detail) = when (result) {
         is CheckResult.Passed -> Triple(DesignR.drawable.ic_check to Tone.Accent, R.string.check_passed, result.detail)
-        is CheckResult.Failed -> Triple(DesignR.drawable.ic_alert to Tone.Bad, R.string.check_failed, result.detail)
+        is CheckResult.Failed -> Triple(DesignR.drawable.ic_alert to Tone.Warn, R.string.check_failed, result.detail)
         is CheckResult.CouldNotCheck -> Triple(DesignR.drawable.ic_info to Tone.Warn, R.string.check_could_not, result.reason)
         is CheckResult.NotApplicable -> Triple(DesignR.drawable.ic_info to Tone.Neutral, R.string.check_not_applicable, null)
     }
@@ -96,7 +96,7 @@ internal fun CheckRow(result: CheckResult, onFix: (CheckId) -> Unit, modifier: M
                 Text(
                     listOfNotNull(stringResource(state), detail).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (failed) c.error else c.onSurfaceVariant,
+                    color = if (failed) AdZero.colors.warn else c.onSurfaceVariant,
                 )
             }
             if (failed) {

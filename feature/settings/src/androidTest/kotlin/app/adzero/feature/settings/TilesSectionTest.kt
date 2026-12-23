@@ -15,14 +15,14 @@ class TilesSectionTest {
 
     @Test fun addButtonsWhenAndroidCanAskElseInstructions() {
         val asked = mutableListOf<Boolean>()
-        compose.setContent { AdZeroTheme { SettingsScreen(Settings(), {}, {}, {}, "0.8.0", {}, onAddTile = { asked += it }) } }
+        compose.setContent { AdZeroTheme { SettingsScreen(Settings(), {}, {}, "0.8.0", {}, onAddTile = { asked += it }) } }
         compose.onNodeWithText("Add firewall tile").performScrollTo().performClick()
         compose.onNodeWithText("Add protection tile").performClick()
         assertEquals(listOf(true, false), asked)
     }
 
     @Test fun instructionsBelowAndroid13() {
-        compose.setContent { AdZeroTheme { SettingsScreen(Settings(), {}, {}, {}, "0.8.0", {}) } }
+        compose.setContent { AdZeroTheme { SettingsScreen(Settings(), {}, {}, "0.8.0", {}) } }
         compose.onNodeWithText("tap the pencil (edit) button", substring = true).performScrollTo().assertExists()
         compose.onNodeWithText("Add protection tile").assertDoesNotExist()
     }

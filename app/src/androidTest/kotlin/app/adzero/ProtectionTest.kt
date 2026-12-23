@@ -108,6 +108,7 @@ class ProtectionTest {
         assertTrue(askUdp("8.8.8.8", "example.com", 1).size > 12)
 
         // A rule added in the UI applies without restarting.
+        tap("Blocking")
         tap("Blocklists and rules")
         waitFor("StevenBlack hosts")
         // The nav bar leaves less room, so the rule field starts below the fold.
@@ -124,13 +125,13 @@ class ProtectionTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         compose.onNodeWithContentDescription("Back").performClick()
 
-        tap("Insights")
+        tap("Activity")
         tap("Log")
         tap("Blocked")
         compose.waitUntil(5_000) { shown("www.iana.org") }
         compose.onNodeWithText("Clear").performClick()
         compose.waitUntil(5_000) { !shown("www.iana.org") }
-        tap("Home") // the log is the Insights tab itself, so there is no Back
+        tap("Home") // the log is the Activity tab itself, so there is no Back
         waitFor("Protected")
     }
 

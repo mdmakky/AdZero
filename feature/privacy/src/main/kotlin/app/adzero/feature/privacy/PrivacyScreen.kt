@@ -84,7 +84,6 @@ fun PrivacyScreen(
             lookups == 0L -> item { Notice(R.string.privacy_empty, PrivacyTags.EMPTY) }
             else -> item { Hero(data.totals) }
         }
-        checklist?.let { item { ChecklistSummary(it, onOpenChecks, onFix) } }
         if (history) {
             val trackers = byDomain(data!!.trackers.filter { it.category == Category.TRACKERS })
             if (trackers.isNotEmpty()) {
@@ -105,6 +104,7 @@ fun PrivacyScreen(
             }
         }
         firewall?.let { item { FirewallSection(it) } }
+        checklist?.let { item { ChecklistSummary(it, onOpenChecks, onFix) } }
         bottom?.let { item { it() } }
         if (history) {
             item {
@@ -186,7 +186,7 @@ internal fun Hero(totals: List<DayTotal>) {
 @Composable
 private fun ChecklistSummary(result: ScoreResult, onOpenChecks: () -> Unit, onFix: (CheckId) -> Unit) {
     Column(Modifier.testTag(PrivacyTags.CHECKLIST)) {
-        SectionTitle(stringResource(R.string.privacy_checklist))
+        SectionTitle(stringResource(R.string.privacy_checklist_summary))
         ScoreLine(result)
         val open = result.checks.filter { it is CheckResult.Failed || it is CheckResult.CouldNotCheck }
         if (open.isEmpty()) Body(stringResource(R.string.privacy_all_passed))

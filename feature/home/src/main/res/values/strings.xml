@@ -2,7 +2,8 @@
     <string name="home_title" translatable="false">AdZero</string>
     <string name="home_open_settings">Settings</string>
     <string name="home_off">Not protected</string>
-    <string name="home_off_body">Ads and trackers load as normal.</string>
+    <string name="home_off_body">Blocks ads and trackers in every app. Everything stays on this phone.</string>
+    <string name="home_see_blocked">See what was blocked</string>
     <string name="home_revoked_body">Another VPN took over, or permission was withdrawn in Android settings.</string>
     <string name="home_failed_body">The connection kept breaking, so AdZero stopped. Turn it on to try again.</string>
     <string name="home_denied_body">Android needs your OK for the VPN connection before AdZero can check lookups. If you use an always-on VPN, turn that off first.</string>
@@ -23,11 +24,4 @@
     <string name="home_power_starting">Starting…</string>
     <string name="home_blocked">blocked</string>
     <string name="home_checked">lookups checked</string>
-    <string name="home_controls">Controls</string>
-    <string name="home_dns">Encrypted DNS</string>
-    <string name="home_firewall_on">On</string>
-    <string name="home_firewall_off">Off</string>
-    <string name="home_filters">Blocklists and rules</string>
-    <!-- "Experimental" until the firewall gate passes on Wi-Fi and mobile data (ui-plan.md). -->
-    <string name="home_firewall">App firewall · Experimental</string>
 </resources>

@@ -50,6 +50,7 @@
     <string name="privacy_flows_unattributed">%1$s not attributed</string>
 
     <string name="privacy_checklist">Privacy checklist</string>
+    <string name="privacy_checklist_summary">Make protection stronger</string>
     <string name="privacy_score">%1$d / %2$d</string>
     <string name="privacy_no_score">No number while a check could not run.</string>
     <string name="privacy_all_passed">Every check that applies passed.</string>
@@ -65,7 +66,7 @@
     <string name="check_tracker_list">A tracker list is on</string>
     <string name="check_own_dns_apps">Apps with their own DNS</string>
     <string name="check_passed">Passed</string>
-    <string name="check_failed">Failed</string>
+    <string name="check_failed">Needs attention</string>
     <string name="check_could_not">Could not check</string>
     <string name="check_not_applicable">Does not apply</string>
     <string name="check_points_lost">−%1$d points</string>

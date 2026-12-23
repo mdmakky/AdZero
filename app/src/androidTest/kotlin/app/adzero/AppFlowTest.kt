@@ -74,7 +74,8 @@ class AppFlowTest {
                 repeat(3) { tap("Continue") }
                 tap("Get started")
             }
-            tap("App firewall · Experimental")
+            tap("Advanced")
+            tap("App firewall")
             waitForText("Firewall is", substring = true) // off, or on but not running
             compose.onNode(hasSetTextAction()).performTextInput("app.adzero.probe.b")
             // The keyboard shrinks the list, so the matching row is not laid out until it is scrolled to.
