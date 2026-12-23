@@ -75,7 +75,10 @@ data class AppRule(
     }
 }
 
-/** One new TCP or UDP flow and the verdict on it. No payload, SNI, URL or byte count is ever stored. */
+/**
+ * One new TCP or UDP flow and the verdict on it. No payload, SNI, URL or byte count is ever stored; live byte
+ * counts (M6) stay in memory.
+ */
 @Entity(tableName = "flow_event", indices = [Index("uid", "time")])
 data class FlowEvent(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -92,6 +95,8 @@ data class FlowEvent(
     val remotePort: Int,
     val network: NetworkKind,
     val verdict: FlowVerdict,
+    /** M6: a name the same app looked [remoteAddress] up as, just before; null when there was none. A hint only. */
+    val domain: String? = null,
 )
 
 @Dao
@@ -142,6 +147,13 @@ interface FlowEventDao {
     @Query("SELECT COUNT(*) FROM flow_event")
     suspend fun count(): Int
 
+    // ponytail: scans the table (no time index); fine at MAX_ROWS = 5000, add Index("time") if that grows.
+    @Query("SELECT verdict, COUNT(*) AS count FROM flow_event WHERE time >= :since GROUP BY verdict")
+    fun verdictCounts(since: Long): Flow<List<VerdictCount>>
+
+    @Query("SELECT * FROM flow_event ORDER BY id DESC LIMIT :limit")
+    fun recent(limit: Int): Flow<List<FlowEvent>>
+
     @Insert
     suspend fun insert(events: List<FlowEvent>)
 
@@ -159,6 +171,8 @@ interface FlowEventDao {
 }
 
 data class UidActivity(val uid: Int, val time: Long)
+
+data class VerdictCount(val verdict: FlowVerdict, val count: Long)
 
 /** Version 1 to 2 is purely additive; this only seeds profile 1, because callbacks do not run on upgrade. */
 internal class SeedDefaultProfile : AutoMigrationSpec {

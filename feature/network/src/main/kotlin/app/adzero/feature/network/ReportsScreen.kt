@@ -1,0 +1,166 @@
+package app.adzero.feature.network
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import app.adzero.data.DayTotal
+import app.adzero.data.DomainCount
+import app.adzero.design.ScreenHeader
+import app.adzero.design.SectionTitle
+import app.adzero.design.Space
+import app.adzero.engine.Category
+import app.adzero.engine.FlowVerdict
+
+/**
+ * One range's report. Each part is null when it is not recorded, never zero-filled.
+ *
+ * @param dns lookups per day and category from `domain_stat`; null when "Keep activity" is off.
+ * @param connections logged connections per verdict; null when the firewall is off or activity is off.
+ */
+data class NetReport(
+    val from: Long,
+    val to: Long,
+    val usage: UsageState,
+    val dns: List<DayTotal>?,
+    val allowedDomains: List<DomainCount>,
+    val blockedDomains: List<DomainCount>,
+    val connections: Map<FlowVerdict, Long>?,
+)
+
+/** Blocked lookups per category over [dns]. Pure, so the JVM tests pin it. */
+fun blockedBy(dns: List<DayTotal>): Map<Category?, Long> =
+    dns.filter { it.blocked }.groupBy { it.category }.mapValues { (_, v) -> v.sumOf { it.count } }
+
+object ReportTags {
+    const val SUMMARY = "report_summary"
+}
+
+@Composable
+fun ReportsScreen(
+    report: NetReport?,
+    range: NetRange,
+    appName: (uid: Int) -> String?,
+    onRangeChange: (NetRange) -> Unit,
+    onOpenUsage: () -> Unit,
+    onOpenDomain: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
+        item { ScreenHeader(stringResource(R.string.report_title), onBack) }
+        item { RangeChips(range, onRangeChange) }
+        if (report == null) {
+            item { Loading() }
+            return@LazyColumn
+        }
+        item { Summary(report, Modifier.testTag(ReportTags.SUMMARY)) }
+
+        item { SectionTitle(stringResource(R.string.usage_title)) }
+        when (val u = report.usage) {
+            UsageState.NoAccess -> item { ValueRow(stringResource(R.string.report_usage_off), null, "", onOpenUsage) }
+            UsageState.Loading -> item { Loading() }
+            is UsageState.Ready -> {
+                item {
+                    ValueRow(
+                        stringResource(R.string.usage_total),
+                        stringResource(R.string.report_usage_split, bytes(u.usage.total.rx), bytes(u.usage.total.tx)),
+                        bytes(u.usage.total.total),
+                        onOpenUsage,
+                    )
+                }
+                if (range != NetRange.TODAY) item { DayBars(u.usage.days()) }
+                items(u.usage.apps.take(5), key = { "u${it.uid}" }) { ValueRow(uidLabel(it.uid, appName), null, bytes(it.total)) }
+            }
+        }
+
+        val dns = report.dns
+        item { SectionTitle(stringResource(R.string.report_dns)) }
+        if (dns == null) {
+            item { Body(stringResource(R.string.report_activity_off)) }
+        } else {
+            val by = blockedBy(dns)
+            item {
+                Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.l)) {
+                    Figure(count(by[Category.ADS] ?: 0), stringResource(R.string.report_ads))
+                    Figure(count(by[Category.TRACKERS] ?: 0), stringResource(R.string.report_trackers))
+                    Figure(count(by[Category.MALWARE] ?: 0), stringResource(R.string.report_malware))
+                }
+                Body(stringResource(R.string.report_malware_note))
+            }
+            if (range != NetRange.TODAY) {
+                item {
+                    val days = (report.from..report.to).toList()
+                    val blocked = days.map { d -> dns.filter { it.day.toLong() == d && it.blocked }.sumOf { it.count } }
+                    val allowed = days.map { d -> dns.filter { it.day.toLong() == d && !it.blocked }.sumOf { it.count } }
+                    Bars(days, blocked, allowed, stringResource(R.string.report_trend_legend)) { pluralStringResource(R.plurals.report_lookups, it.toInt(), count(it)) }
+                }
+            }
+            if (report.allowedDomains.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.report_top_domains)) }
+                items(report.allowedDomains, key = { "a${it.domain}" }) { DomainRow(it, onOpenDomain) }
+            }
+            if (report.blockedDomains.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.report_top_blocked)) }
+                items(report.blockedDomains, key = { "b${it.domain}" }) { DomainRow(it, onOpenDomain) }
+            }
+        }
+
+        item { SectionTitle(stringResource(R.string.report_connections)) }
+        val c = report.connections
+        if (c == null) {
+            item { Body(stringResource(R.string.report_connections_off)) }
+        } else {
+            item {
+                Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.l)) {
+                    Figure(count(c.filterKeys { !it.blocked }.values.sum()), stringResource(R.string.report_allowed))
+                    Figure(count(c.filterKeys { it.blocked && it != FlowVerdict.FAILED }.values.sum()), stringResource(R.string.report_blocked))
+                    Figure(count(c[FlowVerdict.FAILED] ?: 0), stringResource(R.string.report_failed))
+                }
+                Body(stringResource(R.string.report_connections_note))
+            }
+        }
+        item { Body(stringResource(R.string.report_local), Modifier.padding(vertical = Space.m)) }
+    }
+}
+
+@Composable
+private fun Summary(r: NetReport, modifier: Modifier) {
+    val lookups = r.dns?.sumOf { it.count }
+    val blocked = r.dns?.filter { it.blocked }?.sumOf { it.count }
+    val data = (r.usage as? UsageState.Ready)?.usage?.total?.total
+    val lines = buildList {
+        if (lookups != null && lookups > 0) add(stringResource(R.string.report_sum_dns, count(lookups), count(blocked ?: 0)))
+        if (data != null) add(stringResource(R.string.report_sum_data, bytes(data), (r.usage as UsageState.Ready).usage.apps.size))
+        r.connections?.let { c -> if (c.isNotEmpty()) add(stringResource(R.string.report_sum_conn, count(c.values.sum()), count(c.filterKeys { it.blocked }.values.sum()))) }
+    }
+    Text(
+        if (lines.isEmpty()) stringResource(R.string.report_sum_empty) else lines.joinToString(" "),
+        modifier.padding(horizontal = Space.l, vertical = Space.s),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+}
+
+@Composable
+private fun DomainRow(d: DomainCount, onOpen: (String) -> Unit) =
+    ValueRow(d.domain, d.category?.let { stringResource(it.label) }, count(d.count), { onOpen(d.domain) })
+
+private val Category.label
+    get() = when (this) {
+        Category.GENERAL -> R.string.report_c_general
+        Category.ADS -> R.string.report_ads
+        Category.TRACKERS -> R.string.report_trackers
+        Category.MALWARE -> R.string.report_malware
+    }
+
+internal fun count(n: Long): String = java.text.NumberFormat.getIntegerInstance().format(n)

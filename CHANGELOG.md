@@ -6,6 +6,13 @@ AdZero is distributed as a direct APK (and on F-Droid if the reproducibility che
 
 The first public release. It contains everything built in milestones M1 to M4, plus the M5 work that is merged before the release is tagged.
 
+### M6: network intelligence
+- Network screen, linked from Home: today's data use, live connections, blocked connections and lookups, network health, and recent connections.
+- Per-app data usage from Android's own statistics, after you grant Usage access: upload and download, Wi-Fi and mobile, today, 7 or 30 days, and a daily chart per app. Traffic that belongs to no installed app is named for what it is.
+- Live connections in firewall mode: app, address, port, TCP/UDP, open or closed, allowed or blocked, and bytes. They update while the screen is open and are never saved. A domain is shown only as the name the same app looked up.
+- Network diagnostics: ten read-only checks, each Passed, Warning, Failed or Unsupported, with details and a suggested screen to open.
+- Reports: data usage, ad, tracker and malware-list blocks, top domains, connections and a local summary.
+
 ### M5: automation, backup and release
 - Scheduled blocklist updates, off by default; weekly when turned on, Wi-Fi only by default. An update is checked with ETag/Last-Modified and SHA-256, so an unchanged list is not downloaded or compiled again. A failed update keeps the old list. An update that shrinks a list below half of its previous size is held back until you accept it.
 - Time-based profile schedules: days and a time window per profile. Choosing a profile by hand holds until the next schedule boundary. Outside every window the Default profile applies, but only while at least one schedule exists.

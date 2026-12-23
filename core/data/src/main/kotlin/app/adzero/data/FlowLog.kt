@@ -1,5 +1,6 @@
 package app.adzero.data
 
+import app.adzero.engine.FlowVerdict
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,6 +32,12 @@ class FlowLog @Inject constructor(private val dao: FlowEventDao, private val set
             dao.insertAndTrim(batch, System.currentTimeMillis() - TimeUnit.DAYS.toMillis(EventLog.MAX_AGE_DAYS), EventLog.MAX_ROWS)
         }
     }
+
+    /** Logged connections per verdict since [since]; the log keeps [EventLog.MAX_AGE_DAYS] days at most. */
+    fun verdictCounts(since: Long): Flow<Map<FlowVerdict, Long>> = dao.verdictCounts(since).map { rows -> rows.associate { it.verdict to it.count } }
+
+    /** The newest [limit] logged connections, any app. */
+    fun recent(limit: Int): Flow<List<FlowEvent>> = dao.recent(limit)
 
     /** The newest 200 flows of [uid]. */
     fun recentFor(uid: Int): Flow<List<FlowEvent>> = dao.recentFor(uid)

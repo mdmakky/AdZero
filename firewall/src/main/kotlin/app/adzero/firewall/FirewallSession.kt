@@ -17,10 +17,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -35,6 +39,8 @@ data class FlowRecord(
     val remote: InetSocketAddress,
     val network: NetworkKind,
     val verdict: FlowVerdict,
+    /** M6: a name the same app looked [remote] up as, or null. */
+    val domain: String? = null,
 )
 
 /**
@@ -43,6 +49,9 @@ data class FlowRecord(
  *
  * @param write writes one packet to the tun; the same writer M1's processor uses for its replies.
  * @param onFlow every decided flow, called on the decision thread. Must not block.
+ * @param live M6 live connections. Published, with fresh byte counts every [SNAPSHOT_MS], only while it has
+ *   subscribers: nobody watching means no snapshots and no wakeups.
+ * @param domainOf M6 domain hint for a decided flow; must be quick, it runs on the decision thread.
  */
 class FirewallSession(
     private val tun: ParcelFileDescriptor,
@@ -54,8 +63,12 @@ class FirewallSession(
     private val interactive: StateFlow<Boolean>,
     private val dns4: InetAddress,
     private val dns6: InetAddress,
+    private val live: MutableStateFlow<List<LiveConnection>> = MutableStateFlow(emptyList()),
+    private val domainOf: (uid: Int, address: InetAddress) -> String? = { _, _ -> null },
     private val onFlow: (FlowRecord) -> Unit,
 ) {
+    private val connections = Connections()
+
     private val mutableStatus = MutableStateFlow(FirewallStatus())
     val status: StateFlow<FirewallStatus> = mutableStatus.asStateFlow()
 
@@ -100,8 +113,11 @@ class FirewallSession(
 
             override fun onFlowClosed(id: Long, bytesIn: Long, bytesOut: Long) {
                 open.closed(id)
+                connections.closed(id, bytesIn, bytesOut)
                 publish()
             }
+
+            override fun onFlowBytes(triples: LongArray) = connections.bytes(triples)
         })
         val network = UnderlyingNetwork(
             connectivity,
@@ -116,10 +132,20 @@ class FirewallSession(
         val running = async(Dispatchers.IO) { engine.run() }
         try {
             launch { combine(policy, interactive) { _, _ -> }.collect { reevaluate(engine) } }
+            launch {
+                live.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { watched ->
+                    while (watched) {
+                        live.value = connections.list()
+                        engine.snapshot()
+                        delay(SNAPSHOT_MS)
+                    }
+                }
+            }
             val result = running.await()
             if (result != 0) throw IOException("Firewall engine stopped: errno ${-result}")
         } finally {
             withContext(NonCancellable) {
+                live.value = emptyList()
                 network.close()
                 decisions.close() // no verdicts arrive while the engine is freed
                 engine.close() // stops run() first
@@ -134,7 +160,10 @@ class FirewallSession(
         if (uid < 0) unknown.incrementAndGet()
         if (!verdict.blocked) open.opened(id, uid)
         pending.remove(id)?.let { (protocol, remote) ->
-            onFlow(FlowRecord(System.currentTimeMillis(), uid, protocol, remote, upstream.kind, verdict))
+            val now = System.currentTimeMillis()
+            val domain = if (uid >= 0) domainOf(uid, remote.address) else null
+            connections.decided(LiveConnection(id, uid, protocol, remote, upstream.kind, verdict, domain, now, now))
+            onFlow(FlowRecord(now, uid, protocol, remote, upstream.kind, verdict, domain))
         }
         publish()
     }
@@ -152,6 +181,9 @@ class FirewallSession(
     companion object {
         /** The tun is virtual, so a large MTU means fewer packets per MiB: 11 ms/MiB on an S20 against 17 at 1500. */
         const val MTU = 65_535
+
+        /** How often live byte counts refresh while someone watches. */
+        const val SNAPSHOT_MS = 2_000L
     }
 }
 

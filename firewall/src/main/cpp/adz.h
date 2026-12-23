@@ -29,6 +29,9 @@ struct adz_callbacks {
     void (*dns)(void *ctx, const uint8_t *packet, size_t len);
     /* A flow that got a verdict has ended. Called on the engine thread. */
     void (*flow_closed)(void *ctx, uint64_t id, uint64_t bytes_in, uint64_t bytes_out);
+    /* M6: the answer to adz_snapshot, n triples of (id, bytes_in, bytes_out) for flows with a verdict that are
+     * not dead. Called on the engine thread; the array is freed after the call. May be NULL. */
+    void (*flow_bytes)(void *ctx, const uint64_t *triples, size_t n);
 };
 
 struct adz_config {
@@ -47,6 +50,7 @@ void adz_verdict(struct adz_engine *e, uint64_t flow_id, int allow, int32_t uid)
 void adz_set_network(struct adz_engine *e, uint64_t net_handle);   /* 0 = none; used for new sockets */
 void adz_reset_upstream(struct adz_engine *e);                       /* aborts every flow, RST to apps */
 void adz_abort_uids(struct adz_engine *e, const int32_t *uids, size_t n);
+void adz_snapshot(struct adz_engine *e);                             /* M6: answered through cb.flow_bytes */
 
 enum adz_counter {
     ADZ_TUN_READS, ADZ_TUN_WRITES, ADZ_SOCK_READS, ADZ_SOCK_READ_BYTES,

@@ -47,6 +47,8 @@ class DnsReply(
     val ttlOffsets: IntArray,
     /** Seconds this reply may be cached; 0 means do not cache. */
     val ttlSeconds: Long,
+    /** M6: A and AAAA addresses in the answer, 4 or 16 bytes each, for connection domain hints. */
+    val addresses: List<ByteArray> = emptyList(),
 )
 
 object Dns {
@@ -109,6 +111,7 @@ object Dns {
         r.u16()
 
         val cnames = mutableListOf<String>()
+        val addresses = mutableListOf<ByteArray>()
         val ttlOffsets = mutableListOf<Int>()
         var minTtl = Long.MAX_VALUE
         var negativeTtl = 0L
@@ -125,6 +128,10 @@ object Dns {
             if (i < answers) {
                 minTtl = minOf(minTtl, ttl)
                 if (t == DnsType.CNAME) cnames += Reader(msg, r.pos).name()
+                if (t == DnsType.A && length == 4 || t == DnsType.AAAA && length == 16) {
+                    if (dataEnd > msg.size) throw MalformedDns("truncated address")
+                    addresses += msg.copyOfRange(r.pos, dataEnd)
+                }
             } else if (i < answers + authority && t == DnsType.SOA) {
                 // RFC 2308: negative answers live for min(SOA TTL, SOA MINIMUM).
                 val soa = Reader(msg, r.pos)
@@ -144,7 +151,7 @@ object Dns {
             rcode == Rcode.NOERROR || rcode == Rcode.NXDOMAIN -> minOf(minTtl, negativeTtl)
             else -> 0
         }
-        return DnsReply(rcode, name, type, cnames, ttlOffsets.toIntArray(), ttl.coerceIn(0, MAX_TTL))
+        return DnsReply(rcode, name, type, cnames, ttlOffsets.toIntArray(), ttl.coerceIn(0, MAX_TTL), addresses)
     }
 
     /**

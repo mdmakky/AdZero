@@ -40,6 +40,8 @@ static struct {
     size_t dns_len;
     uint64_t closed[256][3];
     int nclosed;
+    uint64_t snap[3];
+    int nsnaps, snap_n;
 } R = {.mu = PTHREAD_MUTEX_INITIALIZER};
 
 static void cb_new_flow(void *ctx, const struct adz_flow *f) {
@@ -68,6 +70,15 @@ static void cb_flow_closed(void *ctx, uint64_t id, uint64_t bytes_in, uint64_t b
         R.closed[R.nclosed][2] = bytes_out;
         R.nclosed++;
     }
+    pthread_mutex_unlock(&R.mu);
+}
+
+static void cb_flow_bytes(void *ctx, const uint64_t *t, size_t n) {
+    (void)ctx;
+    pthread_mutex_lock(&R.mu);
+    R.nsnaps++;
+    R.snap_n = (int)n;
+    if (n > 0) memcpy(R.snap, t, sizeof R.snap);
     pthread_mutex_unlock(&R.mu);
 }
 
@@ -113,7 +124,7 @@ static struct adz_config default_config(void) {
 }
 
 static int start(const struct adz_config *c) {
-    static const struct adz_callbacks cb = {.new_flow = cb_new_flow, .dns = cb_dns, .flow_closed = cb_flow_closed};
+    static const struct adz_callbacks cb = {.new_flow = cb_new_flow, .dns = cb_dns, .flow_closed = cb_flow_closed, .flow_bytes = cb_flow_bytes};
     if (tun_pair_open(T.fds) < 0) return -1;
     T.e = adz_create(T.fds[0], c, &cb);
     if (T.e == NULL) return -1;
@@ -377,6 +388,27 @@ static void udp_idle_flow_is_closed(void) {
     for (long long end = now_ms() + 1000; R.nclosed == 0 && now_ms() < end;) usleep(1000);
     pthread_mutex_lock(&R.mu);
     int ok = R.nclosed == 1 && R.closed[0][0] == id && R.closed[0][1] == 100 && R.closed[0][2] == 100;
+    pthread_mutex_unlock(&R.mu);
+    CHECK(ok);
+}
+
+/* M6: an open flow's bytes so far, without closing it. */
+static void snapshot_reports_open_flow_bytes(void) {
+    CHECK(udp_echo_start(&T.usrv, 4) == 0);
+    CHECK(start_default() == 0);
+    uint8_t data[100], pkt[256], reply[2048];
+    fill(data, sizeof data, 1);
+    CHECK(udp_send(4, LO4, 41450, T.usrv.port, data, sizeof data, pkt) > 0);
+    const struct adz_flow *f = wait_flow(1, 1000);
+    CHECK(f != NULL);
+    uint64_t id = f->id;
+    adz_verdict(T.e, id, 1, 10013);
+    CHECK(read_whole(reply, 1000) > 0);
+    adz_snapshot(T.e);
+    adz_test_kick(T.e);
+    for (long long end = now_ms() + 1000; R.nsnaps == 0 && now_ms() < end;) usleep(1000);
+    pthread_mutex_lock(&R.mu);
+    int ok = R.nsnaps == 1 && R.snap_n == 1 && R.snap[0] == id && R.snap[1] == 100 && R.snap[2] == 100 && R.nclosed == 0;
     pthread_mutex_unlock(&R.mu);
     CHECK(ok);
 }
@@ -731,6 +763,7 @@ static void every_reply_has_valid_checksums(void) {
 #define TEST(f) { #f, f }
 static const struct { const char *name; void (*fn)(void); } tests[] = {
     TEST(engine_starts_and_stops),
+    TEST(snapshot_reports_open_flow_bytes),
     TEST(tcp_allowed_echoes_1_mib_both_ways),
     TEST(tcp_refused_gets_rst_and_never_connects),
     TEST(tcp_no_synack_before_upstream_accepts),
@@ -773,7 +806,7 @@ int main(int argc, char **argv) {
         T.srv.lfd = -1;
         adz_test_clock_offset_ms = 0;
         pthread_mutex_lock(&R.mu);
-        R.nflows = R.ndns = R.nclosed = 0;
+        R.nflows = R.ndns = R.nclosed = R.nsnaps = R.snap_n = 0;
         R.auto_verdict = -1;
         pthread_mutex_unlock(&R.mu);
         cur_failed = 0;
