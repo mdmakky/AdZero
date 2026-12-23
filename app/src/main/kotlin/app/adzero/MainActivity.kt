@@ -10,6 +10,16 @@ import android.os.Build
 import android.os.Bundle
 import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
+import app.adzero.data.InstalledPackage
+import app.adzero.feature.network.AppUsageScreen
+import app.adzero.feature.network.ConnectionsMode
+import app.adzero.feature.network.ConnectionsScreen
+import app.adzero.feature.network.DataUsageScreen
+import app.adzero.feature.network.NetRange
+import app.adzero.feature.network.NetworkDiagnosticsScreen
+import app.adzero.feature.network.NetworkScreen
+import app.adzero.feature.network.ReportsScreen
+import app.adzero.vpn.NetAction
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -146,6 +156,12 @@ class MainActivity : ComponentActivity() {
             composable(REWARD_SESSION, listOf(navArgument("id") { type = NavType.LongType })) {
                 RewardSession(it.arguments!!.getLong("id"), onBack = pop)
             }
+            composable(NETWORK) { Network(onOpen = ::open, onBack = back) }
+            composable(NETWORK_USAGE) { DataUsage(onOpen = ::open, onBack = pop) }
+            composable(NETWORK_USAGE_APP, listOf(uid)) { AppUsage(it.arguments!!.getInt("uid"), onBack = pop) }
+            composable(NETWORK_CONNECTIONS) { Connections(onOpen = ::open, onBack = pop) }
+            composable(NETWORK_DIAGNOSTICS) { NetDiagnostics(onOpen = ::open, back = back, onBack = pop) }
+            composable(NETWORK_REPORTS) { Reports(onOpen = ::open, onBack = pop) }
             composable(PROFILES) { Profiles(onOpen = ::open, onBack = pop) }
             composable(SCHEDULES) { Schedules(onBack = pop) }
             composable(PROFILE, listOf(id)) { ProfileEditor(it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG), onOpen = ::open, onBack = pop) }
@@ -210,6 +226,130 @@ class MainActivity : ComponentActivity() {
             },
             onOpenPrivacy = { onOpen(PRIVACY) },
             onOpenReward = { onOpen(REWARD) },
+            onOpenNetwork = { onOpen(NETWORK) },
+        )
+    }
+
+    /** UID to its first app label; shared UIDs show one name, as on the privacy screens. */
+    @Composable
+    private fun names(model: NetworkViewModel): Map<Int, InstalledPackage> {
+        val packages by model.packages.collectAsStateWithLifecycle()
+        return remember(packages) { packages.groupBy { it.uid }.mapValues { (_, v) -> v.minBy { it.label.lowercase() } } }
+    }
+
+    /** Opens Usage access; the screen reloads when the user comes back. Never grants anything itself. */
+    @Composable
+    private fun usageAccess(model: NetworkViewModel): () -> Unit {
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { model.refresh() }
+        return { launcher.launch(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+    }
+
+    @Composable
+    private fun Network(onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: NetworkViewModel = hiltViewModel()
+        val apps = names(model)
+        val usage by model.todayUsage.collectAsStateWithLifecycle()
+        val mode by model.mode.collectAsStateWithLifecycle()
+        val live by model.connections.collectAsStateWithLifecycle()
+        val today by model.connectionsToday.collectAsStateWithLifecycle()
+        val lookups by model.blockedLookupsToday.collectAsStateWithLifecycle()
+        val checks by model.checks.collectAsStateWithLifecycle()
+        val running by model.running.collectAsStateWithLifecycle()
+        val recent by model.recent.collectAsStateWithLifecycle()
+        NetworkScreen(
+            usage = usage,
+            mode = mode,
+            active = live.count { it.open }.takeIf { mode == ConnectionsMode.LIVE },
+            connectionsToday = today,
+            blockedLookupsToday = lookups,
+            health = checks,
+            healthRunning = running,
+            recent = recent,
+            appName = { apps[it]?.label },
+            onGrant = usageAccess(model),
+            onOpenUsage = { onOpen(NETWORK_USAGE) },
+            onOpenApp = { onOpen("$NETWORK_USAGE/$it") },
+            onOpenConnections = { onOpen(NETWORK_CONNECTIONS) },
+            onOpenDiagnostics = { onOpen(NETWORK_DIAGNOSTICS) },
+            onRunDiagnostics = { model.runChecks() },
+            onOpenReports = { onOpen(NETWORK_REPORTS) },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun DataUsage(onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: NetworkViewModel = hiltViewModel()
+        val apps = names(model)
+        val state by model.rangeUsage.collectAsStateWithLifecycle()
+        val range by model.range.collectAsStateWithLifecycle()
+        DataUsageScreen(state, range, { apps[it]?.label }, { model.range.value = it }, usageAccess(model), { onOpen("$NETWORK_USAGE/$it") }, onBack)
+    }
+
+    @Composable
+    private fun AppUsage(uid: Int, onBack: () -> Unit) {
+        val model: NetworkViewModel = hiltViewModel()
+        val apps = names(model)
+        LaunchedEffect(Unit) { if (model.range.value == NetRange.TODAY) model.range.value = NetRange.WEEK }
+        val state by model.rangeUsage.collectAsStateWithLifecycle()
+        val range by model.range.collectAsStateWithLifecycle()
+        AppUsageScreen(uid, state, range, { apps[it]?.label }, { model.range.value = it }, usageAccess(model), onBack)
+    }
+
+    @Composable
+    private fun Connections(onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: NetworkViewModel = hiltViewModel()
+        val icons: FirewallViewModel = hiltViewModel()
+        val apps = names(model)
+        val mode by model.mode.collectAsStateWithLifecycle()
+        val live by model.connections.collectAsStateWithLifecycle()
+        ConnectionsScreen(
+            connections = live,
+            mode = mode,
+            appName = { apps[it]?.label },
+            packageOf = { apps[it]?.packageName },
+            icon = icons::icon,
+            onOpenFirewall = { onOpen(FIREWALL) },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun NetDiagnostics(onOpen: (String) -> Unit, back: () -> Unit, onBack: () -> Unit) {
+        val model: NetworkViewModel = hiltViewModel()
+        val checks by model.checks.collectAsStateWithLifecycle()
+        val running by model.running.collectAsStateWithLifecycle()
+        NetworkDiagnosticsScreen(
+            checks = checks,
+            running = running,
+            onRun = { model.runChecks() },
+            onRerunFailed = { model.runChecks(onlyProblems = true) },
+            onAction = {
+                when (it) {
+                    NetAction.TURN_ON -> back()
+                    NetAction.VPN_SETTINGS -> startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
+                    NetAction.PRIVATE_DNS_SETTINGS, NetAction.NETWORK_SETTINGS -> startActivity(Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS))
+                    NetAction.DNS_PROVIDER -> onOpen(SETTINGS)
+                }
+            },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
+    private fun Reports(onOpen: (String) -> Unit, onBack: () -> Unit) {
+        val model: NetworkViewModel = hiltViewModel()
+        val apps = names(model)
+        val report by model.report.collectAsStateWithLifecycle()
+        val range by model.range.collectAsStateWithLifecycle()
+        ReportsScreen(
+            report = report,
+            range = range,
+            appName = { apps[it]?.label },
+            onRangeChange = { model.range.value = it },
+            onOpenUsage = { onOpen(NETWORK_USAGE) },
+            onOpenDomain = { onOpen("$PRIVACY/domain/${Uri.encode(it)}") },
+            onBack = onBack,
         )
     }
 
@@ -641,6 +781,12 @@ class MainActivity : ComponentActivity() {
         const val PRIVACY_DOMAIN = "privacy/domain/{name}"
         const val PRIVACY_APP = "privacy/app/{uid}"
         const val PRIVACY_CHECKS = "privacy/checks"
+        const val NETWORK = "network"
+        const val NETWORK_USAGE = "network/usage"
+        const val NETWORK_USAGE_APP = "network/usage/{uid}"
+        const val NETWORK_CONNECTIONS = "network/connections"
+        const val NETWORK_DIAGNOSTICS = "network/diagnostics"
+        const val NETWORK_REPORTS = "network/reports"
         const val PROFILES = "profiles"
         const val SCHEDULES = "schedules"
         const val PROFILE = "profiles/{id}"

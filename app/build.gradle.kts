@@ -72,6 +72,7 @@ dependencies {
     implementation(project(":feature:filters"))
     implementation(project(":feature:firewall"))
     implementation(project(":feature:home"))
+    implementation(project(":feature:network"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:privacy"))
     implementation(project(":feature:reward"))

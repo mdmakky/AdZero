@@ -1,0 +1,149 @@
+<resources>
+    <!-- Shared -->
+    <string name="net_range_today">Today</string>
+    <string name="net_range_week">7 days</string>
+    <string name="net_range_month">30 days</string>
+    <string name="net_uid_removed">Removed apps</string>
+    <string name="net_uid_tethering">Hotspot and tethering</string>
+    <string name="net_uid_system">Android system</string>
+    <string name="net_uid_root">Android core services</string>
+    <string name="net_uid_unknown">Not attributed to an app</string>
+    <string name="net_uid_other">App or service %1$d (no installed app)</string>
+    <string name="net_chart_description">Data per day over %1$d days. Busiest day: %2$s on %3$s.</string>
+    <string name="net_legend">Download · upload</string>
+
+    <!-- Data usage -->
+    <string name="usage_title">Data usage</string>
+    <string name="usage_total">Total</string>
+    <string name="usage_down">Download</string>
+    <string name="usage_up">Upload</string>
+    <string name="usage_wifi">Wi-Fi</string>
+    <string name="usage_mobile">Mobile data</string>
+    <string name="usage_apps">Apps by data used</string>
+    <string name="usage_split">Wi-Fi %1$s · mobile %2$s</string>
+    <string name="usage_empty">No app used data in this period.</string>
+    <string name="usage_app_none">This app used no data in this period.</string>
+    <string name="usage_when">Foreground and background</string>
+    <string name="usage_foreground">While on screen</string>
+    <string name="usage_background">In the background</string>
+    <string name="usage_no_split">Android did not split this app\'s data into foreground and background.</string>
+    <string name="usage_last_active">Last used the network</string>
+    <string name="usage_last_active_detail">Accurate to about 2 hours</string>
+    <string name="usage_source">Counted by Android for each app, in blocks of about 2 hours, so the latest traffic can take a while to appear. Traffic Android cannot tie to an installed app is listed by what it is.</string>
+    <string name="usage_access_body">To show how much data each app uses, AdZero reads Android\'s own network statistics. Android only allows that after you turn on Usage access for AdZero.</string>
+    <string name="usage_access_button">Open Usage access settings</string>
+    <string name="usage_access_private">The numbers stay on this phone. AdZero never turns this setting on by itself.</string>
+
+    <!-- Connections -->
+    <string name="conn_title">Live connections</string>
+    <string name="conn_active">Open connections: %1$d</string>
+    <string name="conn_live_note">Updates every 2 seconds while this screen is open. Recently closed and blocked connections are listed after the open ones; nothing here is saved.</string>
+    <string name="conn_protection_off">Protection is off, so AdZero sees no connections.</string>
+    <string name="conn_firewall_off">Live connections need the firewall. With DNS blocking only, app traffic goes straight to the network and AdZero does not see it.</string>
+    <string name="conn_open_firewall">Open firewall settings</string>
+    <string name="conn_search">Search app, address, domain or port</string>
+    <string name="conn_filter_all">All</string>
+    <string name="conn_filter_allowed">Allowed</string>
+    <string name="conn_filter_blocked">Blocked</string>
+    <string name="conn_empty">No connections yet.</string>
+    <string name="conn_no_match">No connections match.</string>
+    <string name="conn_looked_up">Looked up %1$s</string>
+    <string name="conn_bytes_short">↓%1$s ↑%2$s</string>
+    <string name="conn_bytes_long">%1$s received · %2$s sent</string>
+    <string name="conn_open">Open</string>
+    <string name="conn_closed">Closed</string>
+    <string name="conn_closed_empty">Closed, no data</string>
+    <string name="conn_blocked">Blocked</string>
+    <string name="conn_blocked_by_rules">Blocked by your firewall rules</string>
+    <string name="conn_allowed">Allowed</string>
+    <string name="conn_close">Close</string>
+    <string name="conn_d_package">Package</string>
+    <string name="conn_d_remote">Remote address</string>
+    <string name="conn_d_protocol">Protocol</string>
+    <string name="conn_d_status">Status</string>
+    <string name="conn_d_verdict">Decision</string>
+    <string name="conn_d_network">Network</string>
+    <string name="conn_d_first">First seen</string>
+    <string name="conn_d_last">Last activity</string>
+    <string name="conn_d_bytes">Data</string>
+    <string name="conn_d_domain">Domain</string>
+    <string name="conn_no_domain">Unknown</string>
+    <string name="conn_domain_note">The domain is the name this app looked up that returned this address. Several sites can share one address, so it is a hint, not proof. AdZero never reads what is sent: HTTPS content stays encrypted.</string>
+    <string name="conn_net_other">Other network</string>
+    <string name="conn_net_none">No network</string>
+
+    <!-- Diagnostics -->
+    <string name="diag_title">Network diagnostics</string>
+    <string name="diag_not_run">Not run yet</string>
+    <string name="diag_running">Running checks…</string>
+    <string name="diag_running_short">Running…</string>
+    <string name="diag_run">Run diagnostics</string>
+    <string name="diag_run_again">Run again</string>
+    <string name="diag_rerun_failed">Recheck problems</string>
+    <string name="diag_read_only">Checks only look. They never change your firewall, DNS or Android settings.</string>
+    <string name="diag_all_passed">Everything checked is working</string>
+    <string name="diag_some_warnings">Working, with warnings</string>
+    <string name="diag_some_failed">Problems found</string>
+    <string name="diag_none_ran">Nothing could be checked here</string>
+    <string name="diag_passed">Passed</string>
+    <string name="diag_warning">Warning</string>
+    <string name="diag_failed">Failed</string>
+    <string name="diag_unsupported">Unsupported</string>
+    <string name="diag_internet">Internet connection</string>
+    <string name="diag_dns">DNS resolution</string>
+    <string name="diag_encrypted">Encrypted DNS</string>
+    <string name="diag_upstream">DNS provider response</string>
+    <string name="diag_vpn">AdZero VPN</string>
+    <string name="diag_conflict">Other VPN apps</string>
+    <string name="diag_ipv4">IPv4</string>
+    <string name="diag_ipv6">IPv6</string>
+    <string name="diag_change">Network changes</string>
+    <string name="diag_protection">Protection health</string>
+    <string name="diag_a_turn_on">Go to protection</string>
+    <string name="diag_a_vpn">Open Android VPN settings</string>
+    <string name="diag_a_private_dns">Open Private DNS settings</string>
+    <string name="diag_a_network">Open network settings</string>
+    <string name="diag_a_provider">Choose another DNS provider</string>
+
+    <!-- Reports -->
+    <string name="report_title">Reports</string>
+    <string name="report_usage_off">Turn on Usage access to include data usage</string>
+    <string name="report_usage_split">↓%1$s · ↑%2$s</string>
+    <string name="report_dns">DNS blocking</string>
+    <string name="report_activity_off">Keep activity on this phone is off, so there are no lookup statistics.</string>
+    <string name="report_ads">Ads</string>
+    <string name="report_trackers">Trackers</string>
+    <string name="report_malware">Malware and phishing lists</string>
+    <string name="report_c_general">General list</string>
+    <string name="report_malware_note">A blocked lookup on a malware or phishing list means an app asked for a name on that list and AdZero stopped it. It does not mean malware is on this phone.</string>
+    <string name="report_trend_legend">Blocked · allowed lookups</string>
+    <plurals name="report_lookups"><item quantity="one">%s lookup</item><item quantity="other">%s lookups</item></plurals>
+    <string name="report_top_domains">Most looked-up domains</string>
+    <string name="report_top_blocked">Most blocked domains</string>
+    <string name="report_connections">Connections</string>
+    <string name="report_connections_off">Connection statistics need the firewall and Keep activity on this phone.</string>
+    <string name="report_allowed">Allowed</string>
+    <string name="report_blocked">Blocked by rules</string>
+    <string name="report_failed">Failed</string>
+    <string name="report_connections_note">Counted when each connection started. The connection log keeps 7 days at most, so longer ranges show 7 days.</string>
+    <string name="report_sum_dns">Apps looked up %1$s names; AdZero blocked %2$s.</string>
+    <string name="report_sum_data">%2$d apps used %1$s of data.</string>
+    <string name="report_sum_conn">%1$s connections were logged, %2$s of them blocked or failed.</string>
+    <string name="report_sum_empty">Nothing recorded in this period yet.</string>
+    <string name="report_local">Built on this phone from what AdZero and Android recorded here. Nothing is sent anywhere.</string>
+
+    <!-- Dashboard -->
+    <string name="net_title">Network</string>
+    <string name="net_entry_detail">Data usage, connections, diagnostics and reports</string>
+    <string name="net_today">Today</string>
+    <string name="net_usage_needs_access">Data usage needs Usage access, which only you can turn on.</string>
+    <string name="net_all_usage">All apps and history</string>
+    <string name="net_traffic">Traffic</string>
+    <string name="net_needs_firewall">Needs the firewall</string>
+    <string name="net_blocked_connections">Blocked connections today</string>
+    <string name="net_blocked_lookups">Blocked lookups today</string>
+    <string name="net_health">Network health</string>
+    <string name="net_recent">Recent connections</string>
+    <string name="net_more">More</string>
+    <string name="net_reports_detail">Daily, weekly and monthly summaries</string>
+</resources>

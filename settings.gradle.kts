@@ -24,6 +24,7 @@ include(
     ":feature:firewall",
     ":feature:filters",
     ":feature:home",
+    ":feature:network",
     ":feature:onboarding",
     ":feature:privacy",
     ":feature:reward",
