@@ -56,6 +56,8 @@ object ProtectionHealth {
         return Health(overall, items)
     }
 
+    private fun lists(n: Int) = if (n == 1) "1 list" else "$n lists"
+
     private fun protection(i: HealthInputs) = when (i.state) {
         ProtectionState.ON -> HealthItem(HealthPart.PROTECTION, HealthLevel.OK, "Protection is on", "AdZero's VPN is running")
         ProtectionState.OFF -> HealthItem(HealthPart.PROTECTION, HealthLevel.OFF, "Protection is off", "Nothing is filtered", HealthAction.TURN_ON)
@@ -66,8 +68,8 @@ object ProtectionHealth {
 
     private fun filtering(i: HealthInputs, on: Boolean) = when {
         i.enabledLists == 0 -> HealthItem(HealthPart.FILTERING, HealthLevel.WARNING, "No blocklist is on", "Only your own rules apply", HealthAction.FILTERS)
-        !on -> HealthItem(HealthPart.FILTERING, HealthLevel.OFF, "Not filtering", "${i.enabledLists} lists ready for when protection is on", HealthAction.FILTERS)
-        else -> HealthItem(HealthPart.FILTERING, HealthLevel.OK, "DNS filtering is active", "${i.enabledLists} lists on", HealthAction.FILTERS)
+        !on -> HealthItem(HealthPart.FILTERING, HealthLevel.OFF, "Not filtering", "${lists(i.enabledLists)} ready for when protection is on", HealthAction.FILTERS)
+        else -> HealthItem(HealthPart.FILTERING, HealthLevel.OK, "DNS filtering is active", "${lists(i.enabledLists)} on", HealthAction.FILTERS)
     }
 
     private fun dns(i: HealthInputs, on: Boolean): HealthItem {
@@ -100,10 +102,10 @@ object ProtectionHealth {
         val newest = on.maxOfOrNull { it.updatedAt } ?: 0
         return when {
             on.isEmpty() -> HealthItem(HealthPart.THREATS, HealthLevel.WARNING, "No malware or phishing list is on", "Known threat sites are not blocked", HealthAction.THREATS)
-            newest == 0L -> HealthItem(HealthPart.THREATS, HealthLevel.WARNING, "Threat lists not downloaded yet", "${on.size} on", HealthAction.THREATS)
+            newest == 0L -> HealthItem(HealthPart.THREATS, HealthLevel.WARNING, "Threat lists not downloaded yet", "${lists(on.size)} on", HealthAction.THREATS)
             on.any { it.lastError != null } -> HealthItem(HealthPart.THREATS, HealthLevel.WARNING, "A threat list failed to update", "The previous version is still used", HealthAction.THREATS)
             i.now - newest > stale -> HealthItem(HealthPart.THREATS, HealthLevel.WARNING, "Threat lists are out of date", "Not updated for over $THREAT_STALE_DAYS days", HealthAction.THREATS)
-            else -> HealthItem(HealthPart.THREATS, HealthLevel.OK, "Threat lists are current", "${on.size} on", HealthAction.THREATS)
+            else -> HealthItem(HealthPart.THREATS, HealthLevel.OK, "Threat lists are current", "${lists(on.size)} on", HealthAction.THREATS)
         }
     }
 

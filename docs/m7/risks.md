@@ -8,3 +8,4 @@
 - **Quick Settings:** Android may refuse to start a foreground service from the tile on some versions; the tile then opens the app. Tile state refreshes only while the panel is open, as Android designs it.
 - **Threat lists** block names that third parties list. A match is not proof that a site or app is malicious, and lists can be wrong or late.
 - **Health** reflects what AdZero can see. It cannot detect another app's own DNS or a VPN that Android hides.
+- **Memory with big threat lists:** TIF medium (~288k) and Phishing.Database (~393k) add to the compiled filter. They are opt-in and not measured against the 60 MB ceiling.
