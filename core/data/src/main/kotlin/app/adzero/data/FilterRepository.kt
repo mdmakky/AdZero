@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
 import app.adzero.engine.Category
+import app.adzero.engine.RuleCheck
+import app.adzero.engine.RuleNote
 import app.adzero.engine.DomainSet
 import app.adzero.engine.Domains
 import app.adzero.engine.FetchResult
@@ -37,7 +39,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /** [SHRANK]: an update had under half the domains of the list in use, so it was not installed (M5, D4). */
-enum class ImportError { BAD_URL, DOWNLOAD_FAILED, UNREADABLE, TOO_LARGE, NO_DOMAINS, SHRANK }
+/** [DUPLICATE] (M8): the same address, or the same content, is already one of your lists. */
+enum class ImportError { BAD_URL, DOWNLOAD_FAILED, UNREADABLE, TOO_LARGE, NO_DOMAINS, SHRANK, DUPLICATE }
 
 class ImportException(val error: ImportError, cause: Throwable? = null) : Exception(error.name, cause)
 
@@ -45,7 +48,15 @@ class ImportException(val error: ImportError, cause: Throwable? = null) : Except
  * A list the user can add with one tap. Data only: nothing is bundled, the list is downloaded when added (D1).
  * [licence] and [source] are shown beside it.
  */
-data class BlocklistPreset(val name: String, val url: String, val category: Category, val licence: String, val source: String)
+data class BlocklistPreset(
+    val name: String,
+    val url: String,
+    val category: Category,
+    val licence: String,
+    val source: String,
+    /** M8: rough number of names when last checked, so the user can weigh coverage against memory. */
+    val size: String = "",
+)
 
 /** User rules, the active profile's domain rules and blocklists, and the [Filter] compiled from them. */
 @Singleton
@@ -102,6 +113,28 @@ class FilterRepository @Inject constructor(
         ::Filter,
     ).flowOn(Dispatchers.IO)
 
+    /** M8: notes on the user's own rules against the lists in use ([RuleCheck]). */
+    val ruleNotes: Flow<Map<String, RuleNote>> =
+        combine(rules, filter) { all, f -> RuleCheck.check(all.associate { it.domain to it.allow }, f) }.flowOn(Dispatchers.Default)
+
+    /**
+     * M8, on request only: for each enabled list, how many of its names the other enabled lists already block.
+     * ponytail: one temporary set of the other lists per list (8 bytes a name) and a count of covered lines, so a
+     * name repeated inside one list counts twice; capped at the list's unique count.
+     */
+    suspend fun overlap(): Map<Long, Int> = withContext(Dispatchers.IO) {
+        val on = blocklists.first().filter { it.enabled }
+        on.associate { list ->
+            val others = compile(on.map { it.id }.filter { it != list.id })
+            val covered = try {
+                open(list.id).use { input -> domains(input).count(others::covers) }
+            } catch (e: IOException) {
+                0
+            }
+            list.id to minOf(covered, list.domains)
+        }
+    }
+
     suspend fun setRule(domain: String, allow: Boolean) = ruleDao.put(Rule(domain, allow))
 
     suspend fun deleteRule(domain: String) = ruleDao.delete(domain)
@@ -117,6 +150,7 @@ class FilterRepository @Inject constructor(
         val full = url.trim().let { if ("://" in it) it else "https://$it" }
         val parsed = full.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: throw ImportException(ImportError.BAD_URL)
         val name = parsed.host + "/" + parsed.pathSegments.last { it.isNotEmpty() || parsed.pathSegments.size == 1 }
+        if (blocklists.first().any { it.url?.toHttpUrlOrNull() == parsed }) throw ImportException(ImportError.DUPLICATE)
         add(name.trimEnd('/'), parsed.toString(), category) { download(parsed.toString()) }
     }
 
@@ -199,17 +233,28 @@ class FilterRepository @Inject constructor(
         listDao.setUpdated(id, count, System.currentTimeMillis(), etag, lastModified, sha256)
     }
 
-    private suspend fun add(name: String, url: String?, category: Category, fetch: suspend () -> Pair<File, Int>) {
-        val (file, count) = fetch()
+    private suspend fun add(name: String, url: String?, category: Category, fetch: suspend () -> Staged) {
+        if (url != null && blocklists.first().any { it.url == url }) throw ImportException(ImportError.DUPLICATE)
+        val (file, count, sha256) = fetch()
+        // M8: the same content under another name or address adds nothing but memory.
+        if (blocklists.first().any { it.sha256 == sha256 }) {
+            withContext(Dispatchers.IO) { file.delete() }
+            throw ImportException(ImportError.DUPLICATE)
+        }
         // Inserted disabled, so the list is never compiled before its file is in place.
         val id = listDao.insert(
-            Blocklist(name = name, url = url, enabled = false, domains = count, updatedAt = System.currentTimeMillis(), category = category),
+            Blocklist(
+                name = name, url = url, enabled = false, domains = count, updatedAt = System.currentTimeMillis(), category = category,
+                sha256 = sha256,
+            ),
         )
         install(file, id)
         listDao.setEnabled(id, true)
     }
 
-    private suspend fun download(url: String): Pair<File, Int> = try {
+    private data class Staged(val file: File, val count: Int, val sha256: String)
+
+    private suspend fun download(url: String): Staged = try {
         stage {
             val response = http.newCall(Request.Builder().url(url).build()).execute()
             if (!response.isSuccessful) {
@@ -223,11 +268,11 @@ class FilterRepository @Inject constructor(
     }
 
     /** Copies a list to a temporary file and validates it. */
-    private suspend fun stage(open: () -> InputStream): Pair<File, Int> = runInterruptible(Dispatchers.IO) {
+    private suspend fun stage(open: () -> InputStream): Staged = runInterruptible(Dispatchers.IO) {
         val tmp = File.createTempFile("import", null, dir)
         try {
-            open().use { ListFetch.copy(it, tmp, MAX_BYTES) }
-            tmp to count(tmp)
+            val sha256 = open().use { ListFetch.copy(it, tmp, MAX_BYTES) }
+            Staged(tmp, count(tmp), sha256)
         } catch (e: Exception) {
             tmp.delete()
             throw when (e) {
@@ -290,15 +335,19 @@ class FilterRepository @Inject constructor(
         private const val HAGEZI_LICENCE = "GPL-3.0, HaGeZi"
         private const val HAGEZI_SOURCE = "https://github.com/hagezi/dns-blocklists"
 
-        private fun hagezi(name: String, file: String, category: Category) =
-            BlocklistPreset(name, "$HAGEZI$file-onlydomains.txt", category, HAGEZI_LICENCE, HAGEZI_SOURCE)
+        private fun hagezi(name: String, file: String, category: Category, size: String = "") =
+            BlocklistPreset(name, "$HAGEZI$file-onlydomains.txt", category, HAGEZI_LICENCE, HAGEZI_SOURCE, size)
 
         /** Licence checked 2026-12-22 (docs/m3/README.md, D1); every URL answered 200 that day. */
         val PRESETS = listOf(
             hagezi("HaGeZi Light", "light", Category.ADS),
+            // M8, licence and URLs checked 2026-12-23 (docs/m8/research.md). Bigger lists block more and break more.
+            hagezi("HaGeZi Multi Normal", "multi", Category.ADS, "~197k"),
+            hagezi("HaGeZi Multi Pro", "pro", Category.ADS, "~240k"),
+            hagezi("HaGeZi Pop-Up Ads", "popupads", Category.ADS, "~72k"),
             hagezi("HaGeZi Threat Intelligence Feeds (mini)", "tif.mini", Category.MALWARE),
             // M7, licences checked 2026-12-23 (docs/m7/research.md). Medium is ~288k names, more memory than mini.
-            hagezi("HaGeZi Threat Intelligence Feeds (medium)", "tif.medium", Category.MALWARE),
+            hagezi("HaGeZi Threat Intelligence Feeds (medium)", "tif.medium", Category.MALWARE, "~288k"),
             // ~393k phishing names, 11 MB: opt-in, and it overlaps with TIF.
             BlocklistPreset(
                 "Phishing.Database (active phishing)",
@@ -306,6 +355,7 @@ class FilterRepository @Inject constructor(
                 Category.MALWARE,
                 "MIT, © Mitchell Krog, Nissar Chababy and Phishing.Database contributors",
                 "https://github.com/Phishing-Database/Phishing.Database",
+                "~393k",
             ),
             hagezi("HaGeZi Native Tracker: Samsung", "native.samsung", Category.TRACKERS),
             hagezi("HaGeZi Native Tracker: Xiaomi", "native.xiaomi", Category.TRACKERS),

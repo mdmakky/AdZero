@@ -160,4 +160,26 @@ class FiltersScreenTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi threat intelligence mini", substring = true))
         compose.onAllNodesWithText("From hagezi", substring = true).fetchSemanticsNodes().size.let { assertEquals(1, it) }
     }
+
+    /** M8: overlap appears once checked, rule notes beside their rule, and duplicates get their own message. */
+    @Test fun overlapRuleNotesAndDuplicateMessage() {
+        var checks = 0
+        compose.setContent {
+            AdZeroTheme {
+                FiltersScreen(
+                    listOf(url(null).copy(domains = 200)), listOf(app.adzero.data.Rule("www.bad.example", true)), false, ImportError.DUPLICATE,
+                    { _, _ -> }, {}, {}, { _, _ -> }, {}, { _, _ -> }, {}, {},
+                    ruleNotes = mapOf("www.bad.example" to app.adzero.engine.RuleNote.ALLOWS_THREAT),
+                    overlap = mapOf(2L to 50),
+                    onCheckOverlap = { checks++ },
+                )
+            }
+        }
+        compose.onNodeWithText("50 names (25%) are also in your other lists").assertExists()
+        compose.onNodeWithText("Check overlap between lists").assertDoesNotExist() // only one list on
+        scrollTo("already added")
+        compose.onNodeWithText("That list is already added", substring = true).assertExists()
+        scrollTo("A malware or phishing list")
+        compose.onNodeWithText("A malware or phishing list blocks this name", substring = true).assertExists()
+    }
 }

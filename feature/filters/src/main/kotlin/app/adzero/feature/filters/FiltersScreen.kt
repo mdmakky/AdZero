@@ -53,6 +53,7 @@ import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
 import app.adzero.engine.Category
+import app.adzero.engine.RuleNote
 import app.adzero.engine.Domains
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -63,7 +64,14 @@ import app.adzero.design.R as DesignR
  * A list the user can download (decision D1). Never bundled: the app fetches [url] only when the user adds it,
  * and the row shows [source] and [licence] before that.
  */
-data class ListPreset(val name: String, val url: String, val category: Category, val source: String, val licence: String)
+data class ListPreset(
+    val name: String,
+    val url: String,
+    val category: Category,
+    val source: String,
+    val licence: String,
+    val size: String = "",
+)
 
 /**
  * @param presets downloadable lists; a preset whose URL is already a list is not offered again.
@@ -95,6 +103,9 @@ fun FiltersScreen(
     onUnmeteredOnly: (Boolean) -> Unit = {},
     onAcceptSmaller: (id: Long) -> Unit = {},
     onOpenThreats: (() -> Unit)? = null,
+    ruleNotes: Map<String, RuleNote> = emptyMap(),
+    overlap: Map<Long, Int>? = null,
+    onCheckOverlap: (() -> Unit)? = null,
 ) {
     var askUrl by rememberSaveable { mutableStateOf(false) }
     var acceptSmaller by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -104,10 +115,20 @@ fun FiltersScreen(
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item { ScreenHeader(stringResource(R.string.filters_title), onBack) }
         onOpenThreats?.let { open -> item { TextButton(open, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.threats_link)) } } }
-        item { SectionTitle(stringResource(R.string.filters_lists)) }
+        item {
+            SectionTitle(stringResource(R.string.filters_lists))
+            Note(stringResource(R.string.filters_coverage))
+        }
         items(blocklists, key = { "list-${it.id}" }) { list ->
-            BlocklistRow(list, working, { onToggleList(list.id, it) }, { onUpdateList(list.id) }, { onRemoveList(list.id) }) {
+            BlocklistRow(list, working, overlap?.get(list.id), { onToggleList(list.id, it) }, { onUpdateList(list.id) }, { onRemoveList(list.id) }) {
                 acceptSmaller = list.id
+            }
+        }
+        if (onCheckOverlap != null && blocklists.count { it.enabled } > 1) {
+            item {
+                TextButton(onCheckOverlap, Modifier.padding(horizontal = Space.s), enabled = !working) {
+                    Text(stringResource(R.string.filters_overlap_check))
+                }
             }
         }
         item {
@@ -131,7 +152,8 @@ fun FiltersScreen(
             SectionTitle(stringResource(R.string.filters_rules))
             RuleEditor(onSetRule)
         }
-        items(rules, key = { "rule-${it.domain}" }) { rule -> RuleRow(rule) { onDeleteRule(rule.domain) } }
+        if (rules.isNotEmpty()) item { Note(stringResource(R.string.filters_rules_separate)) }
+        items(rules, key = { "rule-${it.domain}" }) { rule -> RuleRow(rule, ruleNotes[rule.domain]) { onDeleteRule(rule.domain) } }
         item { AutoUpdate(settings, onAutoUpdate, onUpdateInterval, onUnmeteredOnly) }
         if (offered.isNotEmpty()) {
             item {
@@ -221,12 +243,24 @@ private val ImportError.reason: Int
         ImportError.TOO_LARGE -> R.string.filters_reason_large
         ImportError.NO_DOMAINS -> R.string.filters_reason_empty
         ImportError.SHRANK -> R.string.filters_reason_other // has its own sentence in checkStatus
+        ImportError.DUPLICATE -> R.string.filters_reason_other // only refuses an add; never stored on a list
     }
+
+@Composable
+private fun Note(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs),
+    )
+}
 
 @Composable
 private fun BlocklistRow(
     list: Blocklist,
     working: Boolean,
+    overlap: Int?,
     onToggle: (Boolean) -> Unit,
     onUpdate: () -> Unit,
     onRemove: () -> Unit,
@@ -258,6 +292,14 @@ private fun BlocklistRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (overlap != null && list.enabled && list.domains > 0) {
+                    Text(
+                        if (overlap == 0) stringResource(R.string.filters_overlap_none)
+                        else stringResource(R.string.filters_overlap, NumberFormat.getIntegerInstance().format(overlap), overlap * 100 / list.domains),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (status != null) {
                     Text(
                         status,
@@ -307,7 +349,8 @@ private fun PresetRow(preset: ListPreset, working: Boolean, onAdd: () -> Unit) {
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(preset.name, style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(R.string.filters_preset_detail, stringResource(preset.category.label), preset.source, preset.licence),
+                stringResource(R.string.filters_preset_detail, stringResource(preset.category.label), preset.source, preset.licence) +
+                    if (preset.size.isNotEmpty()) " · " + stringResource(R.string.filters_preset_size, preset.size) else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -370,7 +413,7 @@ private fun RuleEditor(onSetRule: (String, Boolean) -> Unit) {
 }
 
 @Composable
-private fun RuleRow(rule: Rule, onDelete: () -> Unit) {
+private fun RuleRow(rule: Rule, note: RuleNote?, onDelete: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(start = Space.l, end = Space.s),
         verticalAlignment = Alignment.CenterVertically,
@@ -382,6 +425,20 @@ private fun RuleRow(rule: Rule, onDelete: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (note != null) {
+                Text(
+                    stringResource(
+                        when (note) {
+                            RuleNote.ALREADY_LISTED -> R.string.filters_note_listed
+                            RuleNote.ALLOWS_THREAT -> R.string.filters_note_threat
+                            RuleNote.OVERRIDES_PARENT -> R.string.filters_note_parent
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (note == RuleNote.ALLOWS_THREAT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("filters_rule_note"),
+                )
+            }
         }
         IconButton(onDelete) {
             Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.filters_delete_rule, rule.domain))
@@ -421,4 +478,5 @@ private val ImportError.message: Int
         ImportError.TOO_LARGE -> R.string.filters_error_large
         ImportError.NO_DOMAINS -> R.string.filters_error_empty
         ImportError.SHRANK -> R.string.filters_error_shrank
+        ImportError.DUPLICATE -> R.string.filters_error_duplicate
     }

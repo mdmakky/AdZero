@@ -397,6 +397,8 @@ class MainActivity : ComponentActivity() {
         val rules by model.rules.collectAsStateWithLifecycle()
         val working by model.working.collectAsStateWithLifecycle()
         val error by model.error.collectAsStateWithLifecycle()
+        val ruleNotes by model.ruleNotes.collectAsStateWithLifecycle()
+        val overlap by model.overlap.collectAsStateWithLifecycle()
         var category by rememberSaveable { mutableStateOf(Category.GENERAL) }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
             it?.let { uri -> model.addFile(uri, category) }
@@ -425,6 +427,9 @@ class MainActivity : ComponentActivity() {
             onUpdateInterval = model::setUpdateInterval,
             onUnmeteredOnly = model::setUnmeteredOnly,
             onAcceptSmaller = model::acceptSmaller,
+            ruleNotes = ruleNotes,
+            overlap = overlap,
+            onCheckOverlap = model::checkOverlap,
         )
     }
 
@@ -873,6 +878,6 @@ class MainActivity : ComponentActivity() {
         const val REWARD_SESSION = "reward/session/{id}"
         private val SESSION_ROUTE = Regex("reward/session/[0-9]{1,18}")
 
-        val PRESETS = FilterRepository.PRESETS.map { ListPreset(it.name, it.url, it.category, it.source, it.licence) }
+        val PRESETS = FilterRepository.PRESETS.map { ListPreset(it.name, it.url, it.category, it.source, it.licence, it.size) }
     }
 }
