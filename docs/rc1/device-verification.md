@@ -92,4 +92,32 @@ Memory, `dumpsys meminfo app.adzero` TOTAL PSS, app in the background, sampled 2
 - AdZero is now 0.8.0, signed with the debug key (as 0.5.0 was).
 - Protection and firewall Quick Settings tiles added.
 - Test files in `Download/`: `adzero-rc1-before-080-plain.json`, `adzero-backup-2026-12-23-encrypted.json` (test password, not a real one). Delete them if you like.
-- Settings changed for the tests are listed in [README.md](README.md) with their state at the end of the session.
+- The settings changed for the tests were set back after the session (below).
+
+## Final S20 state (checked on the phone after restoring, 2026-12-23)
+
+| Setting | State |
+|---|---|
+| AdZero | 0.8.0 (8000), debug-key build from `rc1/main`; protection on, VPN connected |
+| Firewall | Off (switch off, no default route via `tun0`) |
+| Automation | All five conditions Off; the screen says "No condition is set, so none is being watched." |
+| Profiles | Default active, 0 app rules. Work (created for the tests) kept, 0 app rules |
+| Probe app rules | Removed: probe.a and probe.b follow the default. The probe apps stay installed. |
+| Encrypted DNS | Main Cloudflare (DoH), "Answering", no fallback; AdZero's DNS sockets use only port 443 |
+| Blocklists | StevenBlack only (the HaGeZi lists added for test F were removed) |
+| Quick Settings | Protection and Firewall tiles kept in the panel |
+| Wi-Fi | On |
+
+## Not verified on the S20
+
+These checks were not done on the S20. Where an emulator or automated test covers them, that is **not** S20 verification.
+
+| Check | Why not | Other coverage |
+|---|---|---|
+| Fresh-install onboarding | Needs a fresh install or cleared data, which the rules forbid | Emulator `OnboardingScreenTest` only |
+| Custom resolver entered by hand | `adb` typing drops letters on the Samsung keyboard | Format message seen on the S20; M7 emulator run for the server checks |
+| Usage access and data usage | Granting Usage access is the owner's choice | None on the S20 |
+| Profile Quick Settings tile | Added only through the panel's edit screen | None on the S20 |
+| Live switch to the fallback resolver | The main resolver never failed during the session | Engine unit tests only |
+| Battery use | No reliable measurement in this session | None |
+| Backup that contains automation rules | No rule existed when the backup was tested | Unit and instrumented tests |

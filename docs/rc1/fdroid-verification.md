@@ -1,6 +1,6 @@
 # F-Droid and Linux reproducibility check (owner)
 
-**Status: not verified.** Two clean checkouts on one macOS machine built identical unsigned APKs (M8). No Linux build and no F-Droid build has been run, so AdZero must not claim reproducible builds yet.
+**Status: not verified.** Two clean checkouts on one macOS machine built identical unsigned APKs (M8). No Linux build and no F-Droid build has been run, so AdZero must not claim reproducible builds yet. The claim needs **both** checks to pass: the Linux comparison (part 1) and `fdroid build` (part 2).
 
 RC1 check on macOS, commit `f19de43`: an incremental build in the main checkout and a clean `scripts/release.sh` build in a fresh git worktree differ only in `META-INF/version-control-info.textproto`. In a worktree (`.git` is a file) the Android Gradle plugin writes `generate_error_reason: NO_VALID_GIT_FOUND` instead of the commit. **Build release and comparison APKs from a normal `git clone`, never from a worktree.** The signed and unsigned APKs from the same worktree are identical apart from the signature.
 
@@ -28,8 +28,13 @@ unzip commandlinetools-linux-*_latest.zip && mv cmdline-tools latest
 yes | latest/bin/sdkmanager --licenses
 latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
-git clone <AdZero repository> AdZero && cd AdZero
-git checkout v0.8.0                 # the release tag
+# Source: before the repository is public, carry it over as a git bundle made on the Mac:
+#   (Mac)   cd /Users/makky/Desktop/AdZero && git bundle create ~/adzero-0.8.0.bundle --all
+#   (Linux) git clone ~/adzero-0.8.0.bundle AdZero
+# After publishing: git clone https://<host>/<owner>/AdZero.git AdZero
+cd AdZero
+git checkout v0.8.0                 # the release tag, or the same full commit hash you signed
+test -d .git && echo "normal clone" # a worktree would record no commit in the APK
 scripts/release.sh                  # no ADZERO_* variables: unsigned build
 python3 scripts/apkcompare.py /path/to/AdZero-0.8.0.apk release/0.8.0/AdZero-0.8.0-unsigned.apk
 ```
@@ -38,7 +43,13 @@ python3 scripts/apkcompare.py /path/to/AdZero-0.8.0.apk release/0.8.0/AdZero-0.8
 - `gradle/verification-metadata.xml` checks every dependency.
 - The NDK and CMake versions are pinned in `firewall/build.gradle.kts`. The build fails if they are missing; it does not fall back to other versions.
 
-**Expected:** `IDENTICAL apart from the signature`. Compare with the signed APK you published, or with the macOS unsigned APK from the same commit.
+Compare the Linux APK with your **signed** APK. Copy `AdZero-0.8.0.apk` from the Mac clone's `release/0.8.0/` to the Linux machine first:
+
+```sh
+python3 scripts/apkcompare.py ~/AdZero-0.8.0.apk release/0.8.0/AdZero-0.8.0-unsigned.apk; echo "exit=$?"
+```
+
+**Expected:** `IDENTICAL apart from the signature`, exit 0. Compare with the signed APK you published, or with the macOS unsigned APK from the same commit.
 
 **If it differs**, check these entries first:
 - `lib/*/libadzero*.so`: native code. Build paths can end up in debug sections.
@@ -89,6 +100,23 @@ python3 /path/to/AdZero/scripts/apkcompare.py /path/to/AdZero-0.8.0.apk unsigned
 A mismatch skips the version. F-Droid publishes nothing under another key.
 
 Then open the merge request on fdroiddata, as in `docs/m5/release-guide.md` step 4.
+
+## Missing before an F-Droid submission
+
+`docs/m8/fdroid-app.adzero.yml` is a draft. These are still open:
+
+| Item | Status |
+|---|---|
+| `SourceCode`, `IssueTracker`, `Changelog`, `Repo`: `<host>/<owner>` | Placeholder. Needs the public repository. |
+| `Binaries:` URL | Placeholder. The signed APK must be downloadable at exactly `…/v0.8.0/AdZero-0.8.0.apk` (`%v` = versionName). |
+| `AllowedAPKSigningKeys:` | Placeholder. Your certificate SHA-256 (signing checklist step 6b), lower case, no colons. |
+| `commit:` | Placeholder. The full hash of the commit you signed and tagged. |
+| Tag `v0.8.0` pushed | Needed for `UpdateCheckMode: Tags`. |
+| CMake `3.22.1` | AdZero's native code needs it. Not checked: whether F-Droid's buildserver provides it or AGP can fetch it there. Watch the `fdroid build` log. |
+| Scanner | Not run. The only tracked binary jar is `gradle/wrapper/gradle-wrapper.jar`; F-Droid builds with its own Gradle. A font (`hanken_grotesk.ttf`) and PNG screenshots are in the tree. |
+| License | `GPL-3.0-or-later` matches `LICENSE` and `NOTICE`. Done. |
+| Description, summary, changelog | From `fastlane/metadata/android/en-US/` (`changelogs/8000.txt`, 276 characters, under the 500 limit). Done. |
+| Icon, screenshots | F-Droid takes the icon from the APK; phone screenshots exist in fastlane. Done. |
 
 ## Known open points
 - The scanner has not been run on AdZero.
