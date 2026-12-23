@@ -1,5 +1,11 @@
 package app.adzero.feature.network
 
+import androidx.compose.ui.Alignment
+import app.adzero.design.R as DesignR
+import androidx.compose.ui.res.painterResource
+import app.adzero.design.Tone
+import app.adzero.design.AzBadge
+import app.adzero.design.AzIconTile
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,8 +27,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.adzero.design.AdZero
 import app.adzero.design.ScreenHeader
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.vpn.Health
 import app.adzero.vpn.HealthAction
 import app.adzero.vpn.HealthItem
@@ -44,7 +52,18 @@ fun ProtectionHealthScreen(health: Health?, onAction: (HealthAction) -> Unit, on
             return@LazyColumn
         }
         item {
-            Column(Modifier.padding(horizontal = Space.l, vertical = Space.s).testTag(HealthTags.OVERALL)) {
+            val tone = when (health.overall) {
+                Overall.PROTECTED -> Tone.Accent
+                Overall.GAPS -> Tone.Warn
+                Overall.NOT_PROTECTED -> Tone.Bad
+            }
+            Row(
+                Modifier.padding(start = Space.l, end = Space.l, top = Space.s, bottom = Space.l),
+                horizontalArrangement = Arrangement.spacedBy(Space.m),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+            AzIconTile(painterResource(DesignR.drawable.ic_shield), tone = tone, size = 52.dp)
+            Column(Modifier.weight(1f).testTag(HealthTags.OVERALL)) {
                 Text(
                     stringResource(
                         when (health.overall) {
@@ -55,20 +74,21 @@ fun ProtectionHealthScreen(health: Health?, onAction: (HealthAction) -> Unit, on
                     ),
                     style = MaterialTheme.typography.headlineSmall,
                     color = when (health.overall) {
-                        Overall.PROTECTED -> MaterialTheme.colorScheme.primary
-                        Overall.GAPS -> MaterialTheme.colorScheme.tertiary
+                        Overall.PROTECTED -> AdZero.colors.ok
+                        Overall.GAPS -> AdZero.colors.warn
                         Overall.NOT_PROTECTED -> MaterialTheme.colorScheme.error
                     },
                 )
                 Small(stringResource(R.string.health_scope))
             }
+            }
         }
-        items(health.items, key = { it.part }) { HealthRow(it, onAction) }
+        itemsIndexed(health.items, key = { _, it -> it.part }) { i, h -> HealthRow(h, onAction, Modifier.azGroupItem(i, health.items.size, 64.dp)) }
     }
 }
 
 @Composable
-private fun HealthRow(h: HealthItem, onAction: (HealthAction) -> Unit) {
+private fun HealthRow(h: HealthItem, onAction: (HealthAction) -> Unit, modifier: Modifier = Modifier) {
     val level = stringResource(
         when (h.level) {
             HealthLevel.OK -> R.string.health_ok
@@ -78,22 +98,29 @@ private fun HealthRow(h: HealthItem, onAction: (HealthAction) -> Unit) {
         },
     )
     Row(
-        Modifier.fillMaxWidth().let { m -> h.action?.let { a -> m.clickable { onAction(a) } } ?: m }
-            .heightIn(min = 64.dp).padding(horizontal = Space.l, vertical = Space.s)
+        modifier.fillMaxWidth().let { m -> h.action?.let { a -> m.clickable { onAction(a) } } ?: m }
+            .heightIn(min = 64.dp).padding(horizontal = Space.m, vertical = Space.sm)
             .semantics(mergeDescendants = true) { stateDescription = level }.testTag(HealthTags.ITEM),
-        horizontalArrangement = Arrangement.spacedBy(Space.m),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(level, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelLarge, color = h.level.color())
+        AzIconTile(painterResource(h.level.icon()), tone = h.level.tone(), size = 36.dp)
         Column(Modifier.weight(1f)) {
-            Text(h.summary, style = MaterialTheme.typography.bodyLarge)
+            Text(h.summary, style = MaterialTheme.typography.titleMedium)
             Small(h.detail)
         }
+        AzBadge(level, tone = h.level.tone())
     }
 }
 
-@Composable
-private fun HealthLevel.color(): Color = when (this) {
-    HealthLevel.OK -> MaterialTheme.colorScheme.primary
-    HealthLevel.WARNING -> MaterialTheme.colorScheme.tertiary
-    HealthLevel.OFF, HealthLevel.UNSUPPORTED -> MaterialTheme.colorScheme.onSurfaceVariant
+private fun HealthLevel.tone(): Tone = when (this) {
+    HealthLevel.OK -> Tone.Accent
+    HealthLevel.WARNING -> Tone.Warn
+    HealthLevel.OFF, HealthLevel.UNSUPPORTED -> Tone.Neutral
+}
+
+private fun HealthLevel.icon(): Int = when (this) {
+    HealthLevel.OK -> DesignR.drawable.ic_check
+    HealthLevel.WARNING -> DesignR.drawable.ic_alert
+    HealthLevel.OFF, HealthLevel.UNSUPPORTED -> DesignR.drawable.ic_info
 }

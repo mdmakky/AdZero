@@ -7,17 +7,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import app.adzero.data.FlowEvent
+import app.adzero.design.AzGroup
+import app.adzero.design.AzPillButton
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.engine.FlowVerdict
 import app.adzero.vpn.NetCheck
 import java.text.DateFormat
@@ -65,23 +67,26 @@ fun NetworkScreen(
         when (usage) {
             UsageState.NoAccess -> item {
                 Body(stringResource(R.string.net_usage_needs_access))
-                TextButton(onGrant, Modifier.padding(horizontal = Space.m).testTag(UsageTags.GRANT)) { Text(stringResource(R.string.usage_access_button)) }
+                AzPillButton(stringResource(R.string.usage_access_button), onGrant, Modifier.padding(horizontal = Space.l, vertical = Space.s).testTag(UsageTags.GRANT))
             }
             UsageState.Loading -> item { Loading() }
             is UsageState.Ready -> {
                 val t = usage.usage.total
                 item {
                     Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s).testTag(NetworkTags.USAGE), horizontalArrangement = Arrangement.spacedBy(Space.l)) {
-                        Figure(bytes(t.total), stringResource(R.string.usage_total))
-                        Figure(bytes(t.rx), stringResource(R.string.usage_down))
-                        Figure(bytes(t.tx), stringResource(R.string.usage_up))
+                        Figure(bytes(t.total), stringResource(R.string.usage_total), Modifier.weight(1f), accent = true)
+                        Figure(bytes(t.rx), stringResource(R.string.usage_down), Modifier.weight(1f))
+                        Figure(bytes(t.tx), stringResource(R.string.usage_up), Modifier.weight(1f))
                     }
                 }
                 val top = usage.usage.apps.take(3)
+                val run = top.size + 1
                 if (top.isNotEmpty()) {
-                    items(top, key = { "top${it.uid}" }) { ValueRow(uidLabel(it.uid, appName), null, bytes(it.total), { onOpenApp(it.uid) }) }
+                    itemsIndexed(top, key = { _, it -> "top${it.uid}" }) { i, it ->
+                        ValueRow(uidLabel(it.uid, appName), null, bytes(it.total), { onOpenApp(it.uid) }, Modifier.azGroupItem(i, run))
+                    }
                 }
-                item { ValueRow(stringResource(R.string.net_all_usage), null, "", onOpenUsage) }
+                item { ValueRow(stringResource(R.string.net_all_usage), null, "", onOpenUsage, Modifier.azGroupItem(top.size, run)) }
             }
         }
 
@@ -92,11 +97,17 @@ fun NetworkScreen(
                 ConnectionsMode.FIREWALL_OFF -> stringResource(R.string.net_needs_firewall)
                 ConnectionsMode.PROTECTION_OFF -> stringResource(R.string.conn_protection_off)
             }
-            ValueRow(stringResource(R.string.conn_title), detail, active?.let { count(it.toLong()) } ?: "", onOpenConnections, Modifier.testTag(NetworkTags.CONNECTIONS))
-            connectionsToday?.let { c ->
-                ValueRow(stringResource(R.string.net_blocked_connections), null, count(c.filterKeys { it.blocked }.values.sum()))
+            val activeValue = active?.let { count(it.toLong()) } ?: ""
+            val blockedConnections = connectionsToday?.let { c -> count(c.filterKeys { it.blocked }.values.sum()) }
+            val blockedLookups = blockedLookupsToday?.let { count(it) }
+            val connectionsLabel = stringResource(R.string.conn_title)
+            val blockedConnectionsLabel = stringResource(R.string.net_blocked_connections)
+            val blockedLookupsLabel = stringResource(R.string.net_blocked_lookups)
+            AzGroup(dividerInset = 16.dp) {
+                row { ValueRow(connectionsLabel, detail, activeValue, onOpenConnections, Modifier.testTag(NetworkTags.CONNECTIONS)) }
+                blockedConnections?.let { v -> row { ValueRow(blockedConnectionsLabel, null, v) } }
+                blockedLookups?.let { v -> row { ValueRow(blockedLookupsLabel, null, v) } }
             }
-            blockedLookupsToday?.let { ValueRow(stringResource(R.string.net_blocked_lookups), null, count(it)) }
         }
 
         item { SectionTitle(stringResource(R.string.net_health)) }
@@ -111,25 +122,28 @@ fun NetworkScreen(
                 },
                 "",
                 onOpenDiagnostics,
-                Modifier.testTag(NetworkTags.HEALTH),
+                Modifier.azGroupItem(0, 1).testTag(NetworkTags.HEALTH),
             )
-            if (health.isEmpty() && !healthRunning) TextButton(onRunDiagnostics, Modifier.padding(horizontal = Space.m)) { Text(stringResource(R.string.diag_run)) }
+            if (health.isEmpty() && !healthRunning) {
+                AzPillButton(stringResource(R.string.diag_run), onRunDiagnostics, Modifier.padding(horizontal = Space.l, vertical = Space.s))
+            }
         }
 
         if (recent.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.net_recent)) }
-            items(recent, key = { "r${it.id}" }) { e ->
+            itemsIndexed(recent, key = { _, it -> "r${it.id}" }) { i, e ->
                 ValueRow(
                     uidLabel(e.uid, appName),
                     e.domain?.let { stringResource(R.string.conn_looked_up, it) } ?: "${e.remoteAddress}:${e.remotePort}",
                     DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(e.time)) +
                         if (e.verdict.blocked) " · " + stringResource(R.string.conn_blocked) else "",
+                    modifier = Modifier.azGroupItem(i, recent.size),
                 )
             }
         }
 
         item { SectionTitle(stringResource(R.string.net_more)) }
-        item { ValueRow(stringResource(R.string.report_title), stringResource(R.string.net_reports_detail), "", onOpenReports) }
+        item { ValueRow(stringResource(R.string.report_title), stringResource(R.string.net_reports_detail), "", onOpenReports, Modifier.azGroupItem(0, 1)) }
         item { Body(stringResource(R.string.report_local), Modifier.padding(vertical = Space.m)) }
     }
 }

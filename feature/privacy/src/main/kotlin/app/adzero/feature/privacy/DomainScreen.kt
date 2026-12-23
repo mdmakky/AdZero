@@ -2,6 +2,7 @@ package app.adzero.feature.privacy
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,11 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -25,9 +25,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.adzero.data.DomainDay
+import app.adzero.design.AdZero
+import app.adzero.design.AzPillButton
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.engine.Category
 import app.adzero.engine.Outcome
 import app.adzero.engine.Verdict
@@ -108,8 +111,8 @@ fun DomainScreen(
                     }
                     val apps = days.groupBy { it.uid }.map { (uid, rows) -> uid to rows.sumOf { it.count } }.sortedByDescending { it.second }
                     item { Section(R.string.privacy_domain_apps, PrivacyTags.APPS) }
-                    items(apps, key = { "a-${it.first}" }) { (uid, count) ->
-                        LinkRow(appLabel(uid, appName), atLeast(count), { onOpenApp(uid) })
+                    itemsIndexed(apps, key = { _, it -> "a-${it.first}" }) { i, (uid, count) ->
+                        LinkRow(appLabel(uid, appName), atLeast(count), { onOpenApp(uid) }, Modifier.azGroupItem(i, apps.size))
                     }
                 }
             }
@@ -136,7 +139,7 @@ private fun Verdict(verdict: Verdict) {
     Text(
         stringResource(text),
         style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.primary,
+        color = AdZero.colors.accentText,
         modifier = Modifier.padding(horizontal = Space.l),
     )
 }
@@ -145,14 +148,10 @@ private fun Verdict(verdict: Verdict) {
 @Composable
 private fun Actions(blocked: Boolean, activeProfile: String?, onSetRule: (allow: Boolean, profileOnly: Boolean) -> Unit) {
     val allow = blocked
-    Column(Modifier.padding(horizontal = Space.s, vertical = Space.s)) {
-        TextButton({ onSetRule(allow, false) }) {
-            Text(stringResource(if (allow) R.string.privacy_allow_everywhere else R.string.privacy_block_everywhere))
-        }
+    Column(Modifier.padding(horizontal = Space.l, vertical = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+        AzPillButton(stringResource(if (allow) R.string.privacy_allow_everywhere else R.string.privacy_block_everywhere), { onSetRule(allow, false) })
         if (activeProfile != null) {
-            TextButton({ onSetRule(allow, true) }) {
-                Text(stringResource(if (allow) R.string.privacy_allow_profile else R.string.privacy_block_profile, activeProfile))
-            }
+            AzPillButton(stringResource(if (allow) R.string.privacy_allow_profile else R.string.privacy_block_profile, activeProfile), { onSetRule(allow, true) })
         }
     }
 }
@@ -166,7 +165,7 @@ private fun DayBars(days: List<DomainDay>, range: PrivacyRange, today: Int) {
     val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
     val description = atLeast(span.sumOf { it.second }) + ". " + span.filter { it.second > 0 }.joinToString(", ") { (day, n) -> "${LocalDate.ofEpochDay(day.toLong()).format(format)}: ${n.formatted()}" }
     val bar = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val track = MaterialTheme.colorScheme.surfaceContainerLow
     Canvas(
         Modifier.fillMaxWidth().height(64.dp).padding(horizontal = Space.l)
             .testTag(PrivacyTags.DAYS)

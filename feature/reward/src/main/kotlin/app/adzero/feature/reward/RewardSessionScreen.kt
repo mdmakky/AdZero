@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,11 +22,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import app.adzero.data.AdSession
 import app.adzero.data.AdSessionDomain
+import app.adzero.design.AzGroup
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.engine.AdFinding
 
 /**
@@ -52,14 +55,16 @@ fun RewardSessionScreen(
         if (session == null) return@LazyColumn
         item {
             SectionTitle(stringResource(R.string.reward_facts))
-            InfoRow(stringResource(R.string.reward_fact_started), time(session.startedAt))
-            InfoRow(stringResource(R.string.reward_fact_last), time(session.lastAt))
-            InfoRow(stringResource(R.string.reward_fact_app), appLabel(session.uid, session.packageName, appName))
-            InfoRow(stringResource(R.string.reward_fact_networks), networks(familiesOf(session.families), familyName))
+            AzGroup(dividerInset = 16.dp) {
+                row { InfoRow(stringResource(R.string.reward_fact_started), time(session.startedAt)) }
+                row { InfoRow(stringResource(R.string.reward_fact_last), time(session.lastAt)) }
+                row { InfoRow(stringResource(R.string.reward_fact_app), appLabel(session.uid, session.packageName, appName)) }
+                row { InfoRow(stringResource(R.string.reward_fact_networks), networks(familiesOf(session.families), familyName)) }
+            }
         }
         if (!domains.isNullOrEmpty()) {
             item { SectionTitle(stringResource(R.string.reward_domains)) }
-            items(domains, key = { "${it.domain}-${it.blocked}" }) { d ->
+            itemsIndexed(domains, key = { _, it -> "${it.domain}-${it.blocked}" }) { i, d ->
                 InfoRow(
                     d.domain,
                     stringResource(
@@ -72,13 +77,14 @@ fun RewardSessionScreen(
                                 ?: stringResource(R.string.reward_blocked)
                         },
                     ),
+                    Modifier.azGroupItem(i, domains.size),
                 )
             }
         }
         item {
             SectionTitle(stringResource(R.string.reward_inference))
             Column(
-                Modifier.padding(horizontal = Space.l, vertical = Space.xs).testTag(RewardTags.INFERENCE),
+                Modifier.padding(start = Space.l, end = Space.l, top = Space.xs, bottom = Space.l).testTag(RewardTags.INFERENCE),
                 verticalArrangement = Arrangement.spacedBy(Space.s),
             ) {
                 Text(

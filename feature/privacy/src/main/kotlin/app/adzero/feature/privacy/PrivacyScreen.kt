@@ -1,14 +1,16 @@
 package app.adzero.feature.privacy
 
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import app.adzero.design.AdZero
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -21,9 +23,12 @@ import app.adzero.data.AppCount
 import app.adzero.data.DayTotal
 import app.adzero.data.DomainCount
 import app.adzero.data.DomainStat
+import app.adzero.design.AzGroup
+import app.adzero.design.AzPillButton
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.engine.Category
 import app.adzero.engine.CheckId
 import app.adzero.engine.CheckResult
@@ -79,16 +84,17 @@ fun PrivacyScreen(
             val trackers = byDomain(data!!.trackers.filter { it.category == Category.TRACKERS })
             if (trackers.isNotEmpty()) {
                 item { Section(R.string.privacy_top_trackers, PrivacyTags.TRACKERS) }
-                items(trackers, key = { "t-${it.domain}" }) { DomainRow(it, onOpenDomain) }
+                itemsIndexed(trackers, key = { _, it -> "t-${it.domain}" }) { i, it -> DomainRow(it, onOpenDomain, Modifier.azGroupItem(i, trackers.size)) }
             }
             val apps = data.apps.filter { it.uid != DomainStat.NO_UID && it.trackers > 0 }.sortedByDescending { it.trackers }.take(TOP)
             if (apps.isNotEmpty()) {
                 item { Section(R.string.privacy_tracker_apps, PrivacyTags.APPS) }
-                items(apps, key = { "a-${it.uid}" }) { app ->
+                itemsIndexed(apps, key = { _, it -> "a-${it.uid}" }) { i, app ->
                     LinkRow(
                         appLabel(app.uid, appName),
                         pluralStringResource(R.plurals.privacy_tracker_lookups, app.trackers.toInt(), app.trackers.formatted()),
                         { onOpenApp(app.uid) },
+                        Modifier.azGroupItem(i, apps.size),
                     )
                 }
             }
@@ -118,7 +124,7 @@ internal fun byDomain(rows: List<DomainCount>): List<DomainTotal> = rows.groupBy
     .take(TOP)
 
 @Composable
-internal fun DomainRow(row: DomainTotal, onOpenDomain: (String) -> Unit) {
+internal fun DomainRow(row: DomainTotal, onOpenDomain: (String) -> Unit, modifier: Modifier = Modifier) {
     val verdict = stringResource(
         when (row.verdicts) {
             setOf(true) -> R.string.privacy_blocked
@@ -126,7 +132,7 @@ internal fun DomainRow(row: DomainTotal, onOpenDomain: (String) -> Unit) {
             else -> R.string.privacy_blocked_and_allowed
         },
     )
-    LinkRow(row.domain, "${atLeast(row.count)} · $verdict", { onOpenDomain(row.domain) })
+    LinkRow(row.domain, "${atLeast(row.count)} · $verdict", { onOpenDomain(row.domain) }, modifier)
 }
 
 @Composable
@@ -148,20 +154,25 @@ internal fun Hero(totals: List<DayTotal>) {
     val blocked = totals.filter { it.blocked }
     val split = SPLIT_ORDER.map { c -> blocked.filter { it.category == c }.sumOf { it.count } }
     val lookups = totals.sumOf { it.count }
-    Column(Modifier.padding(vertical = Space.m).testTag(PrivacyTags.HERO).semantics(mergeDescendants = true) {}) {
+    val count = split.sum().formatted()
+    val line = stringResource(R.string.privacy_hero, atLeast(lookups), count)
+    val accent = AdZero.colors.accentText
+    // The blocked figure in the accent, as in the prototype; the sentence itself is unchanged.
+    val styled = buildAnnotatedString {
+        append(line)
+        val at = line.lastIndexOf(count)
+        if (at >= 0) addStyle(SpanStyle(color = accent), at, at + count.length)
+    }
+    Column(Modifier.padding(top = Space.l, bottom = Space.m).testTag(PrivacyTags.HERO).semantics(mergeDescendants = true) {}) {
         Text(
-            stringResource(R.string.privacy_hero, atLeast(lookups), split.sum().formatted()),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(horizontal = Space.l),
+            styled,
+            style = MaterialTheme.typography.headlineLarge,
+            modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s),
         )
         if (split.sum() > 0) {
-            Text(
-                SPLIT_ORDER.zip(split).filter { it.second > 0 }.map { (c, n) -> "${blockedBy(c)} ${n.formatted()}" }.joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Space.l, vertical = Space.s),
-            )
             CategoryBar(split)
+            val parts = SPLIT_ORDER.zip(split).map { (c, n) -> blockedBy(c) to n }
+            CategoryLegend(parts, parts.filter { it.second > 0 }.joinToString(" · ") { (l, n) -> "$l ${n.formatted()}" })
         }
     }
 }
@@ -173,8 +184,10 @@ private fun ChecklistSummary(result: ScoreResult, onOpenChecks: () -> Unit, onFi
         ScoreLine(result)
         val open = result.checks.filter { it is CheckResult.Failed || it is CheckResult.CouldNotCheck }
         if (open.isEmpty()) Body(stringResource(R.string.privacy_all_passed))
-        open.forEach { CheckRow(it, onFix) }
-        TextButton(onOpenChecks, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.privacy_see_checks)) }
+        if (open.isNotEmpty()) {
+            AzGroup(Modifier.padding(top = Space.sm), dividerInset = CHECK_INSET) { open.forEach { row { CheckRow(it, onFix) } } }
+        }
+        AzPillButton(stringResource(R.string.privacy_see_checks), onOpenChecks, Modifier.padding(start = Space.l, top = Space.sm))
     }
 }
 

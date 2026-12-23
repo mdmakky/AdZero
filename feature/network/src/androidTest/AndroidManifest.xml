@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The test APK merges the vpn module's Hilt receivers but has no @HiltAndroidApp application.
+  Android 15 sends BOOT_COMPLETED when the test APK first starts, which crashed the whole run.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <receiver android:name="app.adzero.vpn.RestoreReceiver" tools:node="remove" />
+        <receiver android:name="app.adzero.vpn.ScheduleReceiver" tools:node="remove" />
+        <receiver android:name="app.adzero.vpn.AllowAdsReceiver" tools:node="remove" />
+    </application>
+</manifest>

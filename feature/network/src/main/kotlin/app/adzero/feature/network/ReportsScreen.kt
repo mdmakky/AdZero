@@ -2,12 +2,14 @@ package app.adzero.feature.network
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +22,7 @@ import app.adzero.data.DomainCount
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.engine.Category
 import app.adzero.engine.FlowVerdict
 
@@ -68,7 +71,7 @@ fun ReportsScreen(
 
         item { SectionTitle(stringResource(R.string.usage_title)) }
         when (val u = report.usage) {
-            UsageState.NoAccess -> item { ValueRow(stringResource(R.string.report_usage_off), null, "", onOpenUsage) }
+            UsageState.NoAccess -> item { ValueRow(stringResource(R.string.report_usage_off), null, "", onOpenUsage, Modifier.azGroupItem(0, 1)) }
             UsageState.Loading -> item { Loading() }
             is UsageState.Ready -> {
                 item {
@@ -77,10 +80,15 @@ fun ReportsScreen(
                         stringResource(R.string.report_usage_split, bytes(u.usage.total.rx), bytes(u.usage.total.tx)),
                         bytes(u.usage.total.total),
                         onOpenUsage,
+                        Modifier.azGroupItem(0, 1),
                     )
                 }
                 if (range != NetRange.TODAY) item { DayBars(u.usage.days()) }
-                items(u.usage.apps.take(5), key = { "u${it.uid}" }) { ValueRow(uidLabel(it.uid, appName), null, bytes(it.total)) }
+                val top = u.usage.apps.take(5)
+                if (top.isNotEmpty()) item { Spacer(Modifier.height(Space.sm)) }
+                itemsIndexed(top, key = { _, it -> "u${it.uid}" }) { i, it ->
+                    ValueRow(uidLabel(it.uid, appName), null, bytes(it.total), modifier = Modifier.azGroupItem(i, top.size))
+                }
             }
         }
 
@@ -92,9 +100,9 @@ fun ReportsScreen(
             val by = blockedBy(dns)
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.l)) {
-                    Figure(count(by[Category.ADS] ?: 0), stringResource(R.string.report_ads))
-                    Figure(count(by[Category.TRACKERS] ?: 0), stringResource(R.string.report_trackers))
-                    Figure(count(by[Category.MALWARE] ?: 0), stringResource(R.string.report_malware))
+                    Figure(count(by[Category.ADS] ?: 0), stringResource(R.string.report_ads), Modifier.weight(1f), accent = true)
+                    Figure(count(by[Category.TRACKERS] ?: 0), stringResource(R.string.report_trackers), Modifier.weight(1f))
+                    Figure(count(by[Category.MALWARE] ?: 0), stringResource(R.string.report_malware), Modifier.weight(1f))
                 }
                 Body(stringResource(R.string.report_malware_note))
             }
@@ -108,11 +116,15 @@ fun ReportsScreen(
             }
             if (report.allowedDomains.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.report_top_domains)) }
-                items(report.allowedDomains, key = { "a${it.domain}" }) { DomainRow(it, onOpenDomain) }
+                itemsIndexed(report.allowedDomains, key = { _, it -> "a${it.domain}" }) { i, it ->
+                    DomainRow(it, onOpenDomain, Modifier.azGroupItem(i, report.allowedDomains.size))
+                }
             }
             if (report.blockedDomains.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.report_top_blocked)) }
-                items(report.blockedDomains, key = { "b${it.domain}" }) { DomainRow(it, onOpenDomain) }
+                itemsIndexed(report.blockedDomains, key = { _, it -> "b${it.domain}" }) { i, it ->
+                    DomainRow(it, onOpenDomain, Modifier.azGroupItem(i, report.blockedDomains.size))
+                }
             }
         }
 
@@ -123,9 +135,9 @@ fun ReportsScreen(
         } else {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.l)) {
-                    Figure(count(c.filterKeys { !it.blocked }.values.sum()), stringResource(R.string.report_allowed))
-                    Figure(count(c.filterKeys { it.blocked && it != FlowVerdict.FAILED }.values.sum()), stringResource(R.string.report_blocked))
-                    Figure(count(c[FlowVerdict.FAILED] ?: 0), stringResource(R.string.report_failed))
+                    Figure(count(c.filterKeys { !it.blocked }.values.sum()), stringResource(R.string.report_allowed), Modifier.weight(1f))
+                    Figure(count(c.filterKeys { it.blocked && it != FlowVerdict.FAILED }.values.sum()), stringResource(R.string.report_blocked), Modifier.weight(1f), accent = true)
+                    Figure(count(c[FlowVerdict.FAILED] ?: 0), stringResource(R.string.report_failed), Modifier.weight(1f))
                 }
                 Body(stringResource(R.string.report_connections_note))
             }
@@ -152,8 +164,8 @@ private fun Summary(r: NetReport, modifier: Modifier) {
 }
 
 @Composable
-private fun DomainRow(d: DomainCount, onOpen: (String) -> Unit) =
-    ValueRow(d.domain, d.category?.let { stringResource(it.label) }, count(d.count), { onOpen(d.domain) })
+private fun DomainRow(d: DomainCount, onOpen: (String) -> Unit, modifier: Modifier = Modifier) =
+    ValueRow(d.domain, d.category?.let { stringResource(it.label) }, count(d.count), { onOpen(d.domain) }, modifier)
 
 private val Category.label
     get() = when (this) {

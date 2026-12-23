@@ -1,16 +1,15 @@
 package app.adzero.feature.reward
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,9 +18,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import app.adzero.design.AzButton
+import app.adzero.design.AzButtonKind
+import app.adzero.design.AzGroup
+import app.adzero.design.AzPillButton
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.design.azGroupItem
 import app.adzero.engine.AdRole
 import app.adzero.engine.Category
 import app.adzero.engine.Outcome
@@ -49,24 +53,28 @@ fun RewardLabScreen(
     onSwitchProfile: () -> Unit,
     onBack: () -> Unit,
 ) {
-    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
+    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(bottom = Space.l)) {
         item {
             ScreenHeader(stringResource(R.string.reward_lab_title), onBack)
             AppPicker(apps, selected, appName, onSelectApp)
-            InfoRow(
-                stringResource(R.string.reward_lab_profile),
-                profile,
-                trailing = { TextButton(onSwitchProfile) { Text(stringResource(R.string.reward_lab_switch)) } },
-            )
+            AzGroup {
+                row {
+                    InfoRow(
+                        stringResource(R.string.reward_lab_profile),
+                        profile,
+                        trailing = { AzPillButton(stringResource(R.string.reward_lab_switch), onSwitchProfile) },
+                    )
+                }
+            }
             Body(stringResource(R.string.reward_lab_limits), Modifier.padding(vertical = Space.s))
         }
         if (rows != null) {
             item { SectionTitle(stringResource(R.string.reward_lab_hosts)) }
-            items(rows, key = { it.host }) { r ->
+            itemsIndexed(rows, key = { _, it -> it.host }) { i, r ->
                 InfoRow(
                     r.host,
                     stringResource(R.string.reward_lab_line, familyName(r.family), roleLabel(r.role), verdictLabel(r, now)),
-                    Modifier.testTag(RewardTags.labRow(r.host)),
+                    Modifier.azGroupItem(i, rows.size).testTag(RewardTags.labRow(r.host)),
                 )
             }
         }
@@ -78,9 +86,12 @@ private fun AppPicker(apps: List<String>, selected: String?, appName: (String) -
     var open by rememberSaveable { mutableStateOf(false) }
     val any = stringResource(R.string.reward_lab_any_app)
     Box(Modifier.padding(horizontal = Space.l, vertical = Space.s)) {
-        OutlinedButton({ open = true }, Modifier.testTag(RewardTags.APP_PICKER)) {
-            Text(stringResource(R.string.reward_lab_app, selected?.let { appName(it) ?: it } ?: any))
-        }
+        AzButton(
+            stringResource(R.string.reward_lab_app, selected?.let { appName(it) ?: it } ?: any),
+            { open = true },
+            Modifier.testTag(RewardTags.APP_PICKER),
+            kind = AzButtonKind.Ghost,
+        )
         DropdownMenu(open, { open = false }) {
             (listOf<String?>(null) + apps).forEach { p ->
                 DropdownMenuItem({ Text(p?.let { appName(it) ?: it } ?: any) }, { open = false; onSelect(p) })

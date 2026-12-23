@@ -3,7 +3,6 @@ package app.adzero.feature.reward
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.adzero.data.DomainStat
+import app.adzero.design.AdZero
 import app.adzero.design.Space
 import app.adzero.engine.AdFinding
 import app.adzero.engine.AdRole
@@ -124,12 +124,12 @@ internal fun Chip(text: String, modifier: Modifier = Modifier, onClick: (() -> U
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
+        color = AdZero.colors.accentText,
         modifier = modifier
-            .clip(MaterialTheme.shapes.small)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
+            .clip(CircleShape)
+            .background(AdZero.colors.accentSoft)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 32.dp) else Modifier)
-            .padding(horizontal = Space.s, vertical = 6.dp),
+            .padding(horizontal = Space.sm, vertical = 6.dp),
     )
 }
 
@@ -166,13 +166,13 @@ internal fun InfoRow(
         modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier.semantics(mergeDescendants = true) {})
             .heightIn(min = 56.dp)
-            .padding(horizontal = Space.l, vertical = Space.s),
+            .padding(horizontal = Space.m, vertical = Space.s),
         horizontalArrangement = Arrangement.spacedBy(Space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         trailing()
