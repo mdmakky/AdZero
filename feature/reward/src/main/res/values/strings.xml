@@ -112,7 +112,8 @@
     <string name="reward_verdict_malware">Blocked by a malware list</string>
     <string name="reward_verdict_failed">Could not check</string>
     <string name="reward_lab_lede">Which ad servers AdZero blocks right now.</string>
-    <string name="reward_lab_how">Lists and rules work the same for every app. Pick an app to also see its ad allowance and whether the firewall blocks it. The active profile’s rules are included.</string>
+    <string name="reward_lab_how">These are ad networks other apps and games build in. Ads that an app serves from its own servers, as TikTok, YouTube and Instagram do in their feeds, come from the same place as the posts, so blocking them breaks the app.</string>
+    <string name="reward_lab_how_app">Lists and rules work the same for every app. Pick an app to also see its ad allowance and whether the firewall blocks it. The active profile’s rules are included.</string>
     <string name="reward_lab_app_label">App</string>
     <string name="reward_lab_count">%1$d of %2$d blocked</string>
     <string name="reward_lab_all_blocked">Ads from these networks won’t load.</string>
@@ -121,7 +122,7 @@
     <string name="reward_lab_blocked">Blocked</string>
     <string name="reward_lab_allowed">Allowed</string>
     <string name="reward_lab_unknown">Unknown</string>
-    <string name="reward_lab_same_as_any">Same as any app: this app has no ad allowance.</string>
+    <string name="reward_lab_same_as_any">Same as any app. Ads from the app’s own servers, like in TikTok or YouTube feeds, can’t be blocked without breaking the app.</string>
     <string name="reward_lab_firewall_all">The firewall blocks this app’s internet, so no ads load in it.</string>
     <string name="reward_lab_firewall_wifi">The firewall blocks this app on Wi-Fi, so no ads load there.</string>
     <string name="reward_lab_firewall_mobile">The firewall blocks this app on mobile data, so no ads load there.</string>
