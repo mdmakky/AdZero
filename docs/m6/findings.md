@@ -21,7 +21,10 @@ Base: `main` at b6f4c78 (M1–M5). Branch `m6/main`, worktree `.claude/worktrees
 - **Live connections need firewall mode.** In DNS-only mode only DNS lookups are visible; the Activity screen covers those.
 - **Bytes per connection** are live only, kept for open flows and recently closed ones while the tunnel runs. History rows have no byte counts.
 - **Domains are a hint,** limited to the same app's own lookups. Encrypted DNS inside an app, or its own DNS cache, leaves connections without a domain.
-- **Another VPN** is reported only when it has taken over AdZero's VPN slot.
+- **Another VPN** is reported only when it has taken over AdZero's VPN slot (Warning), or when a VPN network is visible while AdZero is off. Otherwise the check says "Unsupported": Android can hide other VPNs from apps.
+- **Foreground/background split** is shown only when Android's summary carries it; otherwise the app says so instead of showing 0.
+- **Connection statistics** come from `flow_event`, which keeps 7 days and 5,000 rows (`EventLog`), so 30-day reports show at most 7 days of connections. Lookup statistics keep 30 days (`domain_stat`).
+- **Malware/phishing counts** are blocked lookups of names on those lists, worded in the app as such, never as malware found.
 - **Usage figures come from Android** and can trail real time by up to about 2 hours (its bucket size).
 
 ## Architecture decisions
@@ -31,6 +34,12 @@ Base: `main` at b6f4c78 (M1–M5). Branch `m6/main`, worktree `.claude/worktrees
 3. One additive migration, v5 → v6: `flow_event.domain TEXT NULL`.
 4. A new module, `feature/network`, holds the Network dashboard, Data usage and app detail, Live connections, Diagnostics and Reports screens. ViewModels stay in `:app`, as for every other feature.
 5. Diagnostic results use a small `NetCheck` model with four states: Passed, Warning, Failed and Unsupported. Unsupported is never counted as a failure. Diagnostics never change a setting; a recommended action opens the relevant screen.
+
+## Status (m6/main)
+
+All five features are implemented: `44bd903` (data, diagnostics, queries) and `85791a3` (screens, routes), on top of `76096f8` and `9fee3e8`.
+Checked: JVM tests (`UsageTest`, `NetChecksTest`, `NetworkLogicTest`, `ConnectionsTest`, `DomainHintsTest`), native host tests 35/35, `MigrationTest` 9/9 and `NetworkScreensTest` 4/4 on the emulator. A manual emulator run showed data usage (Usage access granted with `appops`), all ten diagnostics, and live connections in firewall mode with domain hints and byte counts.
+Not re-measured: memory and CPU. The M5 figures still stand: highest PSS 52.3 MB against a 60 MB ceiling (the 45 MB target is not met), screen-on idle CPU 0.233%, screen-off not fully met, and upstream DNS ±1 ms not proven. The byte snapshot runs only while a screen shows connections.
 
 ## Implementation order
 
