@@ -17,7 +17,7 @@ class BackupCodecTest {
         assertEquals(
             setOf(
                 "format", "version", "createdAt", "app", "settings", "rules", "lists", "profiles", "appRules",
-                "domainRules", "rewardApps", "schedules",
+                "domainRules", "rewardApps", "schedules", "automation",
             ),
             json.keys().asSequence().toSet(),
         )
@@ -181,6 +181,7 @@ class BackupCodecTest {
             profileRules = listOf(ProfileRule(2, "news.example", false)),
             rewardApps = listOf(RewardApp("com.example.game", monitor = true, notify = true)),
             schedules = listOf(ProfileSchedule(1, 2, days = 0b0011111, startMinute = 540, endMinute = 1020)),
+            automation = listOf(AutomationRule(condition = app.adzero.engine.Trigger.SCREEN_OFF, profileId = 2)),
         )
     }
 }

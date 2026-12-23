@@ -51,7 +51,12 @@ class ProfileRepository @Inject constructor(
      */
     suspend fun setActive(id: Long, manual: Boolean = true) {
         // The hold first: if the process dies between the writes, the old profile stays rather than being overridden.
-        if (manual) settings.setManualProfileUntil(schedules.state().nextBoundary?.toEpochMilli() ?: 0)
+        if (manual) {
+            // M7: with automation on, the hold also lasts until the applying rule changes (no schedule: only that).
+            val boundary = schedules.state().nextBoundary?.toEpochMilli()
+            val until = boundary ?: if (schedules.automationEnabled()) Long.MAX_VALUE else 0
+            settings.setManualHold(until, schedules.automationKey())
+        }
         settings.setActiveProfileId(id)
     }
 

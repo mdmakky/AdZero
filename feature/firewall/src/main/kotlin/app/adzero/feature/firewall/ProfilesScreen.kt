@@ -79,6 +79,7 @@ fun ProfilesScreen(
     onBack: () -> Unit,
     /** M5: opens the schedules; null hides the link. */
     onOpenSchedules: (() -> Unit)? = null,
+    onOpenAutomation: (() -> Unit)? = null,
 ) {
     val snackbar = remember { SnackbarHostState() }
     val switch = switchWithNotice(snackbar, onSwitch)
@@ -97,6 +98,7 @@ fun ProfilesScreen(
                         Text(stringResource(R.string.profile_new))
                     }
                     onOpenSchedules?.let { SchedulesLink(it) }
+                    onOpenAutomation?.let { TextButton(it, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.automation_link)) } }
                     Body(stringResource(R.string.profiles_holds), Modifier.padding(top = Space.m))
                     Body(stringResource(R.string.profiles_global), Modifier.padding(top = Space.s, bottom = Space.l))
                 }

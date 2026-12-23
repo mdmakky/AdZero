@@ -27,6 +27,8 @@ data class Backup(
     val profileRules: List<ProfileRule>,
     val rewardApps: List<RewardApp>,
     val schedules: List<ProfileSchedule>,
+    /** M7; empty in older files. */
+    val automation: List<AutomationRule> = emptyList(),
 ) {
     companion object {
         /** Raised only for a change an older app cannot read; such a file is refused, not partly applied. */

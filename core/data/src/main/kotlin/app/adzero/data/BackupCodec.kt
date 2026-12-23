@@ -2,6 +2,7 @@ package app.adzero.data
 
 import app.adzero.engine.Category
 import app.adzero.engine.DnsProvider
+import app.adzero.engine.Trigger
 import app.adzero.engine.Domains
 import app.adzero.engine.Mask
 import java.nio.ByteBuffer
@@ -54,6 +55,7 @@ object BackupCodec {
     private val LIST_KEYS = setOf("name", "url", "enabled", "category", "default")
     private val PROFILE_KEYS = setOf("id", "name", "blockUnruled", "template", "createdAt")
     private val APP_RULE_KEYS = setOf("profileId", "packageName", "mask", "updatedAt")
+    private val AUTOMATION_KEYS = setOf("condition", "profileId", "enabled")
     private val SCHEDULE_KEYS = setOf("id", "profileId", "days", "startMinute", "endMinute", "enabled")
 
     /** Pretty-printed, so a user can read what the file reveals before sharing it. */
@@ -104,6 +106,7 @@ object BackupCodec {
                     .put("startMinute", it.startMinute).put("endMinute", it.endMinute).put("enabled", it.enabled)
             },
         )
+        .put("automation", backup.automation.json { JSONObject().put("condition", it.condition.name).put("profileId", it.profileId).put("enabled", it.enabled) })
         .toString(2)
 
     private fun BackupSettings.toJson() = JSONObject()
@@ -189,7 +192,7 @@ object BackupCodec {
     private class Parsed(val backup: Backup?, val errors: List<String>)
 
     private fun Check.backup(root: JSONObject): Parsed {
-        val top = obj(root, "file", TOP_KEYS)
+        val top = obj(root, "file", TOP_KEYS, setOf("automation"))
         val createdAt = top?.let { long(it, "createdAt", "file", 0..Long.MAX_VALUE) }
         val appVersion = top?.let { string(it, "app", "file") }
         val settings = top?.let { obj(it.opt("settings"), "settings", SETTINGS_KEYS, OPTIONAL_SETTINGS_KEYS) }?.let { settings(it) }
@@ -245,6 +248,14 @@ object BackupCodec {
             )
         }
         unique(schedules, "schedules") { it.id }
+        val automation = items(top, "automation", Trigger.entries.size, AUTOMATION_KEYS) { o, at ->
+            AutomationRule(
+                condition = enum<Trigger>(o, "condition", at) ?: Trigger.SCREEN_OFF,
+                profileId = profileId(o, at),
+                enabled = bool(o, "enabled", at) ?: false,
+            )
+        }
+        unique(automation, "automation") { it.condition }
         if (errors.isNotEmpty() || settings == null || createdAt == null || appVersion == null) return Parsed(null, errors)
         return Parsed(
             Backup(
@@ -258,6 +269,7 @@ object BackupCodec {
                 profileRules = domainRules,
                 rewardApps = rewardApps,
                 schedules = schedules,
+                automation = automation,
             ),
             errors,
         )

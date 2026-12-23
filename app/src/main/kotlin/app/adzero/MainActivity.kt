@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import app.adzero.data.InstalledPackage
 import app.adzero.feature.network.AppUsageScreen
 import app.adzero.feature.settings.EncryptedDnsScreen
+import app.adzero.feature.firewall.AutomationScreen
 import app.adzero.feature.network.ConnectionsMode
 import app.adzero.feature.network.ConnectionsScreen
 import app.adzero.feature.network.DataUsageScreen
@@ -166,6 +167,7 @@ class MainActivity : ComponentActivity() {
             composable(NETWORK_REPORTS) { Reports(onOpen = ::open, onBack = pop) }
             composable(PROFILES) { Profiles(onOpen = ::open, onBack = pop) }
             composable(SCHEDULES) { Schedules(onBack = pop) }
+            composable(AUTOMATION) { Automation(onBack = pop) }
             composable(PROFILE, listOf(id)) { ProfileEditor(it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG), onOpen = ::open, onBack = pop) }
             composable(PROFILE_APPS, listOf(id)) {
                 Firewall(settings, onOpen = ::open, onBack = pop, editing = it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG))
@@ -689,7 +691,17 @@ class MainActivity : ComponentActivity() {
             onCreate = model::create,
             onBack = onBack,
             onOpenSchedules = { onOpen(SCHEDULES) },
+            onOpenAutomation = { onOpen(AUTOMATION) },
         )
+    }
+
+    @Composable
+    private fun Automation(onBack: () -> Unit) {
+        val model: ProfilesViewModel = hiltViewModel()
+        val all by model.all.collectAsStateWithLifecycle()
+        val rules by model.automation.collectAsStateWithLifecycle()
+        val signals by model.signals.collectAsStateWithLifecycle()
+        AutomationScreen(rules, all.orEmpty(), signals, model::setAutomation, onBack)
     }
 
     @Composable
@@ -812,6 +824,7 @@ class MainActivity : ComponentActivity() {
         const val NETWORK_REPORTS = "network/reports"
         const val PROFILES = "profiles"
         const val SCHEDULES = "schedules"
+        const val AUTOMATION = "automation"
         const val PROFILE = "profiles/{id}"
         const val PROFILE_APPS = "profiles/{id}/apps"
         const val PROFILE_APP = "profiles/{id}/apps/{uid}"

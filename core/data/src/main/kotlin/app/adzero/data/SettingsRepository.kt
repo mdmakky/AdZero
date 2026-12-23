@@ -39,6 +39,10 @@ data class Settings(
     val primaryResolver: String = "",
     /** M7: an encrypted fallback, or blank for none. Never plaintext. */
     val fallbackResolver: String = "",
+    /** M7: the automation rule (0 none) that applied when the user chose a profile by hand; the hold ends when it changes. */
+    val manualAutomationRule: Long = 0,
+    /** M7: the profile to return to when automation stops applying; 0 none. */
+    val automationBase: Long = 0,
 ) {
     /** The resolver in use; an unreadable stored value falls back to the [dnsProvider] preset. */
     val primary: Resolver get() = Resolver.decode(primaryResolver) ?: Resolver.preset(dnsProvider)
@@ -69,6 +73,8 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             manualProfileUntil = prefs[MANUAL_PROFILE_UNTIL] ?: 0,
             primaryResolver = prefs[PRIMARY_RESOLVER] ?: "",
             fallbackResolver = prefs[FALLBACK_RESOLVER] ?: "",
+            manualAutomationRule = prefs[MANUAL_AUTOMATION_RULE] ?: 0,
+            automationBase = prefs[AUTOMATION_BASE] ?: 0,
         )
     }
 
@@ -132,6 +138,19 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[MANUAL_PROFILE_UNTIL] = until }
     }
 
+    /** M7: a manual choice; one write so a crash never leaves half a hold. */
+    suspend fun setManualHold(until: Long, automationRule: Long) {
+        store.edit {
+            it[MANUAL_PROFILE_UNTIL] = until
+            it[MANUAL_AUTOMATION_RULE] = automationRule
+            it[AUTOMATION_BASE] = 0
+        }
+    }
+
+    suspend fun setAutomationBase(id: Long) {
+        store.edit { it[AUTOMATION_BASE] = id }
+    }
+
     internal companion object {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -147,5 +166,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val MANUAL_PROFILE_UNTIL = longPreferencesKey("manual_profile_until")
         val PRIMARY_RESOLVER = stringPreferencesKey("primary_resolver")
         val FALLBACK_RESOLVER = stringPreferencesKey("fallback_resolver")
+        val MANUAL_AUTOMATION_RULE = longPreferencesKey("manual_automation_rule")
+        val AUTOMATION_BASE = longPreferencesKey("automation_base")
     }
 }

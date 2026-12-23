@@ -30,6 +30,15 @@ interface BackupDao {
     @Query("SELECT * FROM profile_schedule ORDER BY id")
     suspend fun schedules(): List<ProfileSchedule>
 
+    @Query("SELECT * FROM automation_rule ORDER BY id")
+    suspend fun automation(): List<AutomationRule>
+
+    @Query("DELETE FROM automation_rule")
+    suspend fun clearAutomation()
+
+    @Insert
+    suspend fun insertAutomation(rules: List<AutomationRule>)
+
     /** The database part of a [Backup], read in one transaction so it is consistent. */
     @Transaction
     suspend fun snapshot(createdAt: Long, appVersion: String, settings: BackupSettings) = Backup(
@@ -43,6 +52,7 @@ interface BackupDao {
         profileRules = profileRules(),
         rewardApps = rewardApps(),
         schedules = schedules(),
+        automation = automation(),
     )
 
     @Query("DELETE FROM rule")
@@ -109,6 +119,7 @@ interface BackupDao {
         clearProfileRules()
         clearRewardApps()
         clearSchedules()
+        clearAutomation()
         setDefaultListEnabled(backup.lists.find { it.isDefault }?.enabled ?: false)
         val (default, others) = backup.profiles.partition { it.id == FirewallProfile.DEFAULT_ID }
         default.forEach { updateProfile(it) }
@@ -118,6 +129,7 @@ interface BackupDao {
         insertProfileRules(backup.profileRules)
         insertRewardApps(backup.rewardApps)
         insertSchedules(backup.schedules)
+        insertAutomation(backup.automation)
         return insertLists(
             downloads.map { Blocklist(name = it.name, url = it.url, enabled = false, domains = 0, updatedAt = 0, category = it.category) },
         )
