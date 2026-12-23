@@ -16,6 +16,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -36,6 +37,7 @@ class FiltersViewModel @Inject constructor(
     val rules = filters.rules.stateIn(viewModelScope, whileShown, emptyList())
     val working = MutableStateFlow(false)
     val error = MutableStateFlow<ImportError?>(null)
+    val progress = filters.progress.asStateFlow()
 
     /** M8: notes on the user's rules. Collecting compiles the enabled lists, shared with the service. */
     val ruleNotes = filters.ruleNotes.stateIn(viewModelScope, whileShown, emptyMap())

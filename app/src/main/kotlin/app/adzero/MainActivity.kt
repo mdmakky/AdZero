@@ -213,7 +213,8 @@ class MainActivity : ComponentActivity() {
                 val blocklists by model.blocklists.collectAsStateWithLifecycle()
                 val working by model.working.collectAsStateWithLifecycle()
                 val error by model.error.collectAsStateWithLifecycle()
-                CatalogScreen(blocklists, PRESETS, working, error, onAdd = { model.addPreset(it.url) }, onBack = pop)
+                val progress by model.progress.collectAsStateWithLifecycle()
+                CatalogScreen(blocklists, PRESETS, working, error, onAdd = { model.addPreset(it.url) }, onBack = pop, progress = progress)
             }
             composable(HEALTH) { HealthOverview(onOpen = ::open, back = back, onBack = pop) }
             val uid = navArgument("uid") { type = NavType.IntType }
@@ -475,6 +476,7 @@ class MainActivity : ComponentActivity() {
         val error by model.error.collectAsStateWithLifecycle()
         val ruleNotes by model.ruleNotes.collectAsStateWithLifecycle()
         val overlap by model.overlap.collectAsStateWithLifecycle()
+        val progress by model.progress.collectAsStateWithLifecycle()
         var category by rememberSaveable { mutableStateOf(Category.GENERAL) }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
             it?.let { uri -> model.addFile(uri, category) }
@@ -487,6 +489,7 @@ class MainActivity : ComponentActivity() {
             onToggleList = model::setListEnabled,
             onUpdateList = model::updateList,
             onUpdateAll = model::updateAll,
+            progress = progress,
             onRemoveList = model::removeList,
             onAddUrlAs = model::addUrl,
             onAddFileAs = {

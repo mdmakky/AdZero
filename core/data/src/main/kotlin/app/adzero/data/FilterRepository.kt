@@ -1,5 +1,7 @@
 package app.adzero.data
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import app.adzero.engine.HttpStatusException
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -40,7 +42,14 @@ import okhttp3.Request
 
 /** [SHRANK]: an update had under half the domains of the list in use, so it was not installed (M5, D4). */
 /** [DUPLICATE] (M8): the same address, or the same content, is already one of your lists. */
-enum class ImportError { BAD_URL, DOWNLOAD_FAILED, UNREADABLE, TOO_LARGE, NO_DOMAINS, SHRANK, DUPLICATE }
+enum class ImportError { BAD_URL, DOWNLOAD_FAILED, UNREADABLE, TOO_LARGE, NO_DOMAINS, SHRANK, DUPLICATE, REFUSED }
+
+/** A download in progress: [total] is -1 when the server didn't say; [read] == [total] once it is being checked. */
+data class Download(val name: String, val read: Long, val total: Long)
+
+/** 401, 403 and 429 mean the site turned the request away (e.g. rate limits), not a broken connection. */
+private fun downloadError(e: IOException) =
+    if (e is HttpStatusException && e.code in setOf(401, 403, 429)) ImportError.REFUSED else ImportError.DOWNLOAD_FAILED
 
 class ImportException(val error: ImportError, cause: Throwable? = null) : Exception(error.name, cause)
 
@@ -70,6 +79,9 @@ class FilterRepository @Inject constructor(
     private val dir get() = File(context.filesDir, "blocklists").apply { mkdirs() }
 
     val rules: Flow<List<Rule>> = ruleDao.all()
+    /** The download running now, for a progress bar; null when none. */
+    val progress = MutableStateFlow<Download?>(null)
+
     val blocklists: Flow<List<Blocklist>> = listDao.all()
 
     /**
@@ -151,7 +163,7 @@ class FilterRepository @Inject constructor(
         val parsed = full.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: throw ImportException(ImportError.BAD_URL)
         val name = parsed.host + "/" + parsed.pathSegments.last { it.isNotEmpty() || parsed.pathSegments.size == 1 }
         if (blocklists.first().any { it.url?.toHttpUrlOrNull() == parsed }) throw ImportException(ImportError.DUPLICATE)
-        add(name.trimEnd('/'), parsed.toString(), category) { download(parsed.toString()) }
+        add(name.trimEnd('/'), parsed.toString(), category) { download(parsed.toString(), name.trimEnd('/')) }
     }
 
     suspend fun addFromFile(uri: Uri, category: Category = Category.GENERAL) = add(displayName(uri), null, category) {
@@ -170,7 +182,7 @@ class FilterRepository @Inject constructor(
         }
     }
 
-    suspend fun addPreset(preset: BlocklistPreset) = add(preset.name, preset.url, preset.category) { download(preset.url) }
+    suspend fun addPreset(preset: BlocklistPreset) = add(preset.name, preset.url, preset.category) { download(preset.url, preset.name) }
 
     /** Held by every [update], manual or from [ListUpdater], so two updates (and their counts) never overlap. */
     private val updateLock = Mutex()
@@ -190,15 +202,18 @@ class FilterRepository @Inject constructor(
             val cached = withContext(Dispatchers.IO) { file(id).exists() }
             val result = try {
                 runInterruptible(Dispatchers.IO) {
-                    ListFetch.fetch(http, url, list.etag.takeIf { cached }, list.lastModified.takeIf { cached }, dir, MAX_BYTES)
+                    ListFetch.fetch(http, url, list.etag.takeIf { cached }, list.lastModified.takeIf { cached }, dir, MAX_BYTES) { read, total ->
+                        progress.value = Download(list.name, read, total)
+                    }
                 }
             } catch (e: ListTooLargeException) {
                 throw ImportException(ImportError.TOO_LARGE, e)
             } catch (e: IOException) {
-                throw ImportException(ImportError.DOWNLOAD_FAILED, e)
+                throw ImportException(downloadError(e), e)
             } catch (e: IllegalArgumentException) {
                 throw ImportException(ImportError.BAD_URL, e)
             }
+            progress.value = Download(list.name, 1, 1) // downloaded: now checking
             if (result !is FetchResult.Fetched || (cached && result.sha256 == list.sha256)) {
                 if (result is FetchResult.Fetched) {
                     withContext(Dispatchers.IO) { result.file.delete() }
@@ -220,6 +235,8 @@ class FilterRepository @Inject constructor(
         } catch (e: ImportException) {
             listDao.setChecked(id, System.currentTimeMillis(), e.error.name)
             throw e
+        } finally {
+            progress.value = null
         }
     }
 
@@ -254,24 +271,29 @@ class FilterRepository @Inject constructor(
 
     private data class Staged(val file: File, val count: Int, val sha256: String)
 
-    private suspend fun download(url: String): Staged = try {
-        stage {
+    private suspend fun download(url: String, name: String): Staged = try {
+        var total = -1L
+        stage({ read -> progress.value = Download(name, read, total) }) {
             val response = http.newCall(Request.Builder().url(url).build()).execute()
             if (!response.isSuccessful) {
                 response.close()
-                throw IOException("HTTP ${response.code}")
+                throw HttpStatusException(response.code)
             }
+            total = response.body.contentLength()
             response.body.byteStream()
         }
     } catch (e: ImportException) {
-        throw if (e.error == ImportError.UNREADABLE) ImportException(ImportError.DOWNLOAD_FAILED, e) else e
+        // stage() reports any read failure as UNREADABLE; for a download it is a download error.
+        throw if (e.error == ImportError.UNREADABLE) ImportException((e.cause as? IOException)?.let(::downloadError) ?: ImportError.DOWNLOAD_FAILED, e) else e
+    } finally {
+        progress.value = null
     }
 
     /** Copies a list to a temporary file and validates it. */
-    private suspend fun stage(open: () -> InputStream): Staged = runInterruptible(Dispatchers.IO) {
+    private suspend fun stage(onProgress: (Long) -> Unit = {}, open: () -> InputStream): Staged = runInterruptible(Dispatchers.IO) {
         val tmp = File.createTempFile("import", null, dir)
         try {
-            val sha256 = open().use { ListFetch.copy(it, tmp, MAX_BYTES) }
+            val sha256 = open().use { ListFetch.copy(it, tmp, MAX_BYTES, onProgress) }
             Staged(tmp, count(tmp), sha256)
         } catch (e: Exception) {
             tmp.delete()

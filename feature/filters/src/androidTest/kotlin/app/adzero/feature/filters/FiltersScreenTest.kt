@@ -6,7 +6,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import app.adzero.data.Blocklist
+import app.adzero.data.Download
 import app.adzero.data.ImportError
 import app.adzero.data.Settings
 import app.adzero.design.AdZeroTheme
@@ -67,29 +68,44 @@ class FiltersScreenTest {
     private fun day(at: Long) = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(at))
 
     @Composable
-    private fun Catalog(lists: List<Blocklist> = listOf(steven), onPreset: (ListPreset) -> Unit = {}) =
-        AdZeroTheme { CatalogScreen(lists, listOf(trackers, malware), false, null, onPreset, {}) }
+    private fun Catalog(lists: List<Blocklist> = listOf(steven), onPreset: (ListPreset) -> Unit = {}, progress: Download? = null) =
+        AdZeroTheme { CatalogScreen(lists, listOf(trackers, malware), progress != null, null, onPreset, {}, progress) }
 
-    private fun scrollTo(text: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(text, substring = true))
+    private fun scrollTo(text: String) = compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text, substring = true))
 
     /** M5 decision 5: a restored URL list that never downloaded says so, and claims no list in use. */
     @Test fun aRestoredListThatNeverDownloadedSaysSo() {
         val restored = url(ImportError.DOWNLOAD_FAILED.name).copy(enabled = false, domains = 0, updatedAt = 0)
         compose.setContent { Screen(lists = listOf(restored)) }
+        compose.onNodeWithText("Download failed · blocks nothing yet").assertExists() // the row: one short line
+        compose.onNodeWithText("not downloaded", substring = true).assertExists()
+        assertEquals(0, compose.onAllNodesWithText("updated", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("HaGeZi Light").performClick() // the details sheet has the whole story
         compose.onNodeWithText("Download failed on", substring = true)
             .assertTextContains("couldn’t download it. This list blocks nothing until it downloads", substring = true)
-        compose.onNodeWithText("not downloaded", substring = true).assertExists()
         assertEquals(0, compose.onAllNodesWithText("Using the list from", substring = true).fetchSemanticsNodes().size)
-        assertEquals(0, compose.onAllNodesWithText("updated", substring = true).fetchSemanticsNodes().size)
     }
 
     /** U5. */
     @Test fun aFailedCheckSaysSoAndNamesTheListInUse() {
         compose.setContent { Screen(lists = listOf(url(ImportError.DOWNLOAD_FAILED.name))) }
+        compose.onNodeWithText("Update failed · still using the last copy").assertExists()
+        assertEquals(0, compose.onAllNodesWithText("Use the smaller list").fetchSemanticsNodes().size)
+        compose.onNodeWithText("HaGeZi Light").performClick()
         compose.onNodeWithText("Last check failed on", substring = true)
             .assertTextContains("couldn’t download it. Using the list from ${day(inUse)}.", substring = true)
         assertEquals(0, compose.onAllNodesWithText("Up to date", substring = true).fetchSemanticsNodes().size)
-        assertEquals(0, compose.onAllNodesWithText("Use the smaller list").fetchSemanticsNodes().size)
+    }
+
+    @Test fun aRefusedDownloadSaysTheSiteRefused() {
+        compose.setContent { Screen(lists = listOf(url(ImportError.REFUSED.name))) }
+        compose.onNodeWithText("HaGeZi Light").performClick()
+        compose.onNodeWithText("the site refused the download", substring = true).assertExists()
+    }
+
+    @Test fun aDownloadShowsItsPercentage() {
+        compose.setContent { Catalog(progress = Download("HaGeZi Pro", 45, 100)) }
+        compose.onNodeWithText("Downloading HaGeZi Pro · 45%").assertExists()
     }
 
     @Test fun aSuccessfulCheckIsUpToDateAndANeverCheckedListSaysNothing() {
@@ -103,7 +119,7 @@ class FiltersScreenTest {
     @Test fun aShrunkenListOffersTheSmallerListOnlyAfterConfirming() {
         var accepted: Long? = null
         compose.setContent { Screen(lists = listOf(url(ImportError.SHRANK.name)), onAcceptSmaller = { accepted = it }) }
-        compose.onNodeWithText("less than half the domains", substring = true).assertTextContains("Using the list from ${day(inUse)}", substring = true)
+        compose.onNodeWithText("New copy is much smaller · not used").assertExists()
         compose.onNodeWithText("Use the smaller list").performClick()
         assertEquals(null, accepted)
         compose.onNode(hasText("Use it") and hasAnyAncestor(isDialog())).performClick()
@@ -157,17 +173,17 @@ class FiltersScreenTest {
     @Test fun presetShowsLicenceAndSourceBeforeAdding() {
         var added: ListPreset? = null
         compose.setContent { Catalog(onPreset = { added = it }) }
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi native trackers (Apple)", substring = true))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("HaGeZi native trackers (Apple)", substring = true))
         compose.onNodeWithText("HaGeZi native trackers (Apple)", substring = true)
-            .assertTextContains("Trackers · From hagezi/dns-blocklists · Licence GPL-3.0", substring = true)
+            .assertTextContains("hagezi/dns-blocklists · GPL-3.0", substring = true)
         compose.onAllNodesWithText("Add")[0].performClick()
         assertEquals(trackers, added)
     }
 
     @Test fun addedPresetIsNotOfferedAgain() {
         compose.setContent { Catalog(lists = listOf(steven, Blocklist(2, trackers.name, trackers.url, true, 10, 1_797_552_000_000L, Category.TRACKERS))) }
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi threat intelligence mini", substring = true))
-        compose.onAllNodesWithText("From hagezi", substring = true).fetchSemanticsNodes().size.let { assertEquals(1, it) }
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("HaGeZi threat intelligence mini", substring = true))
+        compose.onAllNodesWithText("hagezi/dns-blocklists", substring = true).fetchSemanticsNodes().size.let { assertEquals(1, it) }
     }
 
     @Test fun browseListsOpensTheCatalog() {
@@ -182,13 +198,13 @@ class FiltersScreenTest {
     @Test fun presetsFilterByType() {
         compose.setContent { Catalog() }
         fun chip(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(PRESET_TYPES_TAG)))
-        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(PRESET_TYPES_TAG))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(PRESET_TYPES_TAG))
         chip("Malware").performClick()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi threat intelligence mini", substring = true))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("HaGeZi threat intelligence mini", substring = true))
         assertEquals(0, compose.onAllNodesWithText("HaGeZi native trackers (Apple)", substring = true).fetchSemanticsNodes().size)
-        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(PRESET_TYPES_TAG))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(PRESET_TYPES_TAG))
         chip("All").performClick()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi native trackers (Apple)", substring = true))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("HaGeZi native trackers (Apple)", substring = true))
     }
 
     /** M8: overlap appears once checked, rule notes beside their rule, and duplicates get their own message. */
@@ -207,8 +223,7 @@ class FiltersScreenTest {
         }
         compose.onNodeWithText("50 names (25%) are also in your other lists").assertExists()
         compose.onNodeWithText("Check overlap between lists").assertDoesNotExist() // only one list on
-        scrollTo("already added")
-        compose.onNodeWithText("That list is already added", substring = true).assertExists()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("That list is already added", substring = true).fetchSemanticsNodes().isNotEmpty() } // a snackbar
         compose.onNodeWithText("My rules").performClick()
         scrollTo("A malware or phishing list")
         compose.onNodeWithText("A malware or phishing list blocks this name", substring = true).assertExists()
