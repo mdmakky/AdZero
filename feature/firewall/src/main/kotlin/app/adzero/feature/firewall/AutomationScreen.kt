@@ -65,6 +65,8 @@ fun AutomationScreen(
             Body(stringResource(R.string.automation_body))
             Text(
                 when {
+                    // RC1: the service reads signals only while an enabled rule exists, so null alone does not mean protection is off.
+                    signals == null && engineRules.none { it.enabled } -> stringResource(R.string.automation_unset)
                     signals == null -> stringResource(R.string.automation_off)
                     applying == null -> stringResource(R.string.automation_now_none, describe(signals))
                     else -> stringResource(R.string.automation_now, describe(signals), name(applying.profileId))

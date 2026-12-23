@@ -166,6 +166,7 @@
     <string name="automation_link">Automation</string>
     <string name="automation_title">Automation</string>
     <string name="automation_body">Switch profiles on their own when the screen turns off, on Wi-Fi or mobile data, or on a metered network. Choosing a profile by hand holds until the condition or the next schedule changes.</string>
+    <string name="automation_unset">No condition is set, so none is being watched.</string>
     <string name="automation_off">Protection is off, so no condition is being watched.</string>
     <string name="automation_now">Now: %1$s. Using %2$s.</string>
     <string name="automation_now_none">Now: %1$s. No rule applies.</string>
