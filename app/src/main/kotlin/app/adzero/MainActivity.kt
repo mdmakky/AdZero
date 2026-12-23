@@ -478,6 +478,7 @@ class MainActivity : ComponentActivity() {
             error = error,
             onToggleList = model::setListEnabled,
             onUpdateList = model::updateList,
+            onUpdateAll = model::updateAll,
             onRemoveList = model::removeList,
             onAddUrlAs = model::addUrl,
             onAddFileAs = {
@@ -489,7 +490,6 @@ class MainActivity : ComponentActivity() {
             onBack = onBack,
             presets = PRESETS,
             onAddPreset = { model.addPreset(it.url) },
-            onOpenThreats = { onOpen(THREATS) },
             settings = settings,
             onAutoUpdate = model::setAutoUpdate,
             onUpdateInterval = model::setUpdateInterval,

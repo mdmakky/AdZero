@@ -2,8 +2,8 @@
     <string name="filters_title">Blocklists and rules</string>
     <string name="filters_lists">Blocklists</string>
     <plurals name="filters_domains">
-        <item quantity="one">%1$s domain, updated %2$s</item>
-        <item quantity="other">%1$s domains, updated %2$s</item>
+        <item quantity="one">%1$s domain · %2$s</item>
+        <item quantity="other">%1$s domains · %2$s</item>
     </plurals>
     <string name="filters_update">Update</string>
     <string name="filters_not_downloaded">not downloaded</string>
@@ -78,7 +78,7 @@
     <string name="threats_error">Last update failed: %1$s. The previous version is still used.</string>
     <string name="threats_stale">Not updated for over %1$d days</string>
     <string name="threats_update">Update now</string>
-    <string name="filters_coverage">Lists block whole names, for every app. They cannot remove an ad that comes from the same name as the content, and an app with its own encrypted DNS skips them. Every list can block something you want (a false positive): if a site or app breaks, allow its name with a rule below. Bigger lists block more, break more and use more memory.</string>
+    <string name="filters_coverage">Lists block whole names, for every app. They cannot remove an ad that comes from the same name as the content, and an app with its own encrypted DNS skips them. Every list can block something you want (a false positive): if a site or app breaks, allow its name under My rules. Bigger lists block more, break more and use more memory.</string>
     <string name="filters_overlap_check">Check overlap between lists</string>
     <string name="filters_overlap">%1$s names (%2$d%%) are also in your other lists</string>
     <string name="filters_overlap_none">No names shared with your other lists</string>
@@ -88,4 +88,23 @@
     <string name="filters_note_parent">Overrides your rule for a parent name. The more specific rule wins.</string>
     <string name="filters_preset_size">%1$s names</string>
     <string name="filters_error_duplicate">That list is already added (same address or same content). Nothing changed.</string>
+    <string name="filters_lede">Lists block ad and tracker names in every app.</string>
+    <string name="filters_about">About blocklists</string>
+    <string name="filters_ok">OK</string>
+    <string name="filters_tab_lists">Lists</string>
+    <string name="filters_tab_rules">My rules</string>
+    <string name="filters_add_title">Add a list</string>
+    <string name="filters_update_all">Update all</string>
+    <string name="filters_details">Show details</string>
+    <string name="filters_source">Source</string>
+    <string name="filters_last_check">Last check</string>
+    <string name="filters_summary_updated">updated %1$s</string>
+    <plurals name="filters_summary">
+        <item quantity="one">%d list on</item>
+        <item quantity="other">%d lists on</item>
+    </plurals>
+    <plurals name="filters_summary_domains">
+        <item quantity="one">%1$s domain</item>
+        <item quantity="other">%1$s domains</item>
+    </plurals>
 </resources>

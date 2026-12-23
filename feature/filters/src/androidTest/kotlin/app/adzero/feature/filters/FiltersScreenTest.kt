@@ -91,6 +91,8 @@ class FiltersScreenTest {
 
     @Test fun aSuccessfulCheckIsUpToDateAndANeverCheckedListSaysNothing() {
         compose.setContent { Screen(lists = listOf(steven, url(null))) }
+        assertEquals(0, compose.onAllNodesWithText("Up to date", substring = true).fetchSemanticsNodes().size) // only a problem shows on the row
+        compose.onNodeWithText("HaGeZi Light").performClick() // the details sheet
         compose.onNodeWithText("Up to date · checked ${day(checked)}", substring = true).assertExists()
         assertEquals(1, compose.onAllNodesWithText("Up to date", substring = true).fetchSemanticsNodes().size)
     }
@@ -179,6 +181,7 @@ class FiltersScreenTest {
         compose.onNodeWithText("Check overlap between lists").assertDoesNotExist() // only one list on
         scrollTo("already added")
         compose.onNodeWithText("That list is already added", substring = true).assertExists()
+        compose.onNodeWithText("My rules").performClick()
         scrollTo("A malware or phishing list")
         compose.onNodeWithText("A malware or phishing list blocks this name", substring = true).assertExists()
     }
