@@ -68,6 +68,7 @@ fun HomeScreen(
     onOpenPrivacy: (() -> Unit)? = null,
     onOpenReward: (() -> Unit)? = null,
     onOpenNetwork: (() -> Unit)? = null,
+    onOpenHealth: (() -> Unit)? = null,
 ) {
     val on = status.state == ProtectionState.ON
     val snackbar = remember { SnackbarHostState() }
@@ -128,6 +129,7 @@ fun HomeScreen(
             }
             PowerButton(status.state, onTurnOn, onTurnOff)
             Spacer(Modifier.height(Space.s))
+            onOpenHealth?.let { LinkRow(R.string.home_health, it) }
             onOpenPrivacy?.let { LinkRow(R.string.home_privacy, it) }
             onOpenNetwork?.let { LinkRow(R.string.home_network, it) }
             onOpenReward?.let { LinkRow(R.string.home_reward, it) }

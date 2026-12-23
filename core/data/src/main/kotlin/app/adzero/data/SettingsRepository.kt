@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.adzero.engine.DnsProvider
+import app.adzero.engine.Resolver
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +35,19 @@ data class Settings(
     val updateUnmeteredOnly: Boolean = true,
     /** M5 (D6): wall clock, ms; a manual profile choice holds until then (the next schedule boundary). 0: no hold. */
     val manualProfileUntil: Long = 0,
+    /** M7: [Resolver.encode] text; blank means [dnsProvider] over DoH, as in M1–M6. */
+    val primaryResolver: String = "",
+    /** M7: an encrypted fallback, or blank for none. Never plaintext. */
+    val fallbackResolver: String = "",
+    /** M7: the automation rule (0 none) that applied when the user chose a profile by hand; the hold ends when it changes. */
+    val manualAutomationRule: Long = 0,
+    /** M7: the profile to return to when automation stops applying; 0 none. */
+    val automationBase: Long = 0,
 ) {
+    /** The resolver in use; an unreadable stored value falls back to the [dnsProvider] preset. */
+    val primary: Resolver get() = Resolver.decode(primaryResolver) ?: Resolver.preset(dnsProvider)
+    val fallback: Resolver? get() = Resolver.decode(fallbackResolver)?.takeIf { it != primary }
+
     companion object {
         /** Weekly (D3). */
         const val DEFAULT_UPDATE_INTERVAL_HOURS = 24L * 7
@@ -58,6 +71,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             updateIntervalHours = prefs[UPDATE_INTERVAL_HOURS] ?: Settings.DEFAULT_UPDATE_INTERVAL_HOURS,
             updateUnmeteredOnly = prefs[UPDATE_UNMETERED_ONLY] ?: true,
             manualProfileUntil = prefs[MANUAL_PROFILE_UNTIL] ?: 0,
+            primaryResolver = prefs[PRIMARY_RESOLVER] ?: "",
+            fallbackResolver = prefs[FALLBACK_RESOLVER] ?: "",
+            manualAutomationRule = prefs[MANUAL_AUTOMATION_RULE] ?: 0,
+            automationBase = prefs[AUTOMATION_BASE] ?: 0,
         )
     }
 
@@ -70,7 +87,19 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     }
 
     suspend fun setDnsProvider(provider: DnsProvider) {
-        store.edit { it[DNS_PROVIDER] = provider.name }
+        store.edit {
+            it[DNS_PROVIDER] = provider.name
+            it[PRIMARY_RESOLVER] = ""
+        }
+    }
+
+    /** A preset primary also sets [Settings.dnsProvider], so older code paths and backups agree. */
+    suspend fun setResolvers(primary: Resolver, fallback: Resolver?) {
+        store.edit {
+            it[PRIMARY_RESOLVER] = Resolver.encode(primary)
+            it[FALLBACK_RESOLVER] = fallback?.let(Resolver::encode).orEmpty()
+            primary.preset?.let { p -> it[DNS_PROVIDER] = p.name }
+        }
     }
 
     suspend fun setLogActivity(enabled: Boolean) {
@@ -109,6 +138,19 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[MANUAL_PROFILE_UNTIL] = until }
     }
 
+    /** M7: a manual choice; one write so a crash never leaves half a hold. */
+    suspend fun setManualHold(until: Long, automationRule: Long) {
+        store.edit {
+            it[MANUAL_PROFILE_UNTIL] = until
+            it[MANUAL_AUTOMATION_RULE] = automationRule
+            it[AUTOMATION_BASE] = 0
+        }
+    }
+
+    suspend fun setAutomationBase(id: Long) {
+        store.edit { it[AUTOMATION_BASE] = id }
+    }
+
     internal companion object {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -122,5 +164,9 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val UPDATE_INTERVAL_HOURS = longPreferencesKey("update_interval_hours")
         val UPDATE_UNMETERED_ONLY = booleanPreferencesKey("update_unmetered_only")
         val MANUAL_PROFILE_UNTIL = longPreferencesKey("manual_profile_until")
+        val PRIMARY_RESOLVER = stringPreferencesKey("primary_resolver")
+        val FALLBACK_RESOLVER = stringPreferencesKey("fallback_resolver")
+        val MANUAL_AUTOMATION_RULE = longPreferencesKey("manual_automation_rule")
+        val AUTOMATION_BASE = longPreferencesKey("automation_base")
     }
 }

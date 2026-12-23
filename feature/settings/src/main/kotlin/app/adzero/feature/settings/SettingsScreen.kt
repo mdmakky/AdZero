@@ -33,7 +33,9 @@ import app.adzero.data.ThemeMode
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
+import app.adzero.engine.DnsProtocol
 import app.adzero.engine.DnsProvider
+import androidx.compose.foundation.clickable
 
 @Composable
 fun SettingsScreen(
@@ -49,13 +51,29 @@ fun SettingsScreen(
     onRestore: () -> Unit = {},
     onConfirmRestore: (Backup) -> Unit = {},
     onDismissBackup: () -> Unit = {},
+    onOpenEncryptedDns: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
         ScreenHeader(stringResource(R.string.settings_title), onBack)
 
         SectionTitle(stringResource(R.string.settings_dns))
         Body(stringResource(R.string.settings_dns_body))
-        Choices(DnsProvider.entries, settings.dnsProvider, { it.label }, onDnsProviderChange)
+        val preset: DnsProvider? = settings.primary.takeIf { it.protocol == DnsProtocol.DOH }?.preset
+        Choices(DnsProvider.entries, preset, { it?.label.orEmpty() }) { it?.let(onDnsProviderChange) }
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onOpenEncryptedDns).heightIn(min = 56.dp).padding(horizontal = Space.l),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_dns_advanced), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.settings_dns_current, settings.primary.protocol.label, settings.primary.label) +
+                        (settings.fallback?.let { " · " + stringResource(R.string.settings_dns_with_fallback, it.label) } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         SectionTitle(stringResource(R.string.settings_privacy))
         Row(

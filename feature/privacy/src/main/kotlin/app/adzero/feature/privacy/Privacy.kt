@@ -45,6 +45,7 @@ typealias AppIconLoader = suspend (packageName: String) -> ImageBitmap?
 
 /** Stable test tags for the privacy screens. */
 object PrivacyTags {
+    const val LISTED_IN = "privacy_listed_in"
     const val RANGE = "privacy_range"
     const val HERO = "privacy_hero"
     const val EMPTY = "privacy_empty"

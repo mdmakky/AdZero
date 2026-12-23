@@ -82,7 +82,7 @@
     <string name="privacy_verdict_blocked_alias">Blocked: it is an alias of a listed name</string>
     <string name="privacy_verdict_blocked_trackers">Blocked by a tracker list</string>
     <string name="privacy_verdict_blocked_ads">Blocked by an ads list</string>
-    <string name="privacy_verdict_blocked_malware">Blocked by a malware list</string>
+    <string name="privacy_verdict_blocked_malware">Blocked: listed as a malware or phishing site</string>
     <string name="privacy_verdict_blocked_general">Blocked by one of your lists</string>
     <string name="privacy_allow_everywhere">Allow in every profile</string>
     <string name="privacy_block_everywhere">Block in every profile</string>
@@ -109,4 +109,6 @@
     <string name="checks_how">How the checklist is scored</string>
     <string name="checks_how_body">A passed check earns its points and a failed one earns none. Checks that don’t apply are left out, and the rest is scaled to 100. When any check could not run, there is no number.</string>
     <string name="checks_points">%1$d points</string>
+    <string name="privacy_listed_in">Listed in: %1$s</string>
+    <string name="privacy_threat_note">These lists name sites reported as malicious or phishing by their publishers. A listing is not proof that this site, or the app that looked it up, is harmful, and lists can be wrong.</string>
 </resources>

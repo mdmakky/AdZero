@@ -27,6 +27,8 @@ data class Backup(
     val profileRules: List<ProfileRule>,
     val rewardApps: List<RewardApp>,
     val schedules: List<ProfileSchedule>,
+    /** M7; empty in older files. */
+    val automation: List<AutomationRule> = emptyList(),
 ) {
     companion object {
         /** Raised only for a change an older app cannot read; such a file is refused, not partly applied. */
@@ -48,6 +50,9 @@ data class BackupSettings(
     val autoUpdate: Boolean,
     val updateIntervalHours: Long,
     val updateUnmeteredOnly: Boolean,
+    /** M7; blank in older files. */
+    val primaryResolver: String = "",
+    val fallbackResolver: String = "",
 )
 
 /** A blocklist without its content. [url] null: imported from a file, so it cannot be fetched again. */

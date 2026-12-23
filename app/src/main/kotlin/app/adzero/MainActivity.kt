@@ -12,6 +12,11 @@ import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
 import app.adzero.data.InstalledPackage
 import app.adzero.feature.network.AppUsageScreen
+import app.adzero.feature.settings.EncryptedDnsScreen
+import app.adzero.feature.firewall.AutomationScreen
+import app.adzero.feature.filters.ThreatScreen
+import app.adzero.feature.network.ProtectionHealthScreen
+import app.adzero.vpn.HealthAction
 import app.adzero.feature.network.ConnectionsMode
 import app.adzero.feature.network.ConnectionsScreen
 import app.adzero.feature.network.DataUsageScreen
@@ -136,10 +141,12 @@ class MainActivity : ComponentActivity() {
         NavHost(nav, startDestination = HOME) {
             composable(HOME) { Home(settings, onOpen = ::open) }
             composable(ACTIVITY) { Activity(settings, back) }
-            composable(FILTERS) { Filters(settings, back) }
+            composable(FILTERS) { Filters(settings, onOpen = ::open, onBack = back) }
             composable(FIREWALL) { Firewall(settings, onOpen = ::open, onBack = back) }
             // Sub-screens go back one step, not home.
             val pop: () -> Unit = { nav.popBackStack() }
+            composable(THREATS) { Threats(settings, onBack = pop) }
+            composable(HEALTH) { HealthOverview(onOpen = ::open, back = back, onBack = pop) }
             val uid = navArgument("uid") { type = NavType.IntType }
             val id = navArgument(FirewallViewModel.PROFILE_ARG) { type = NavType.LongType }
             composable(FIREWALL_APP, listOf(uid)) { AppDetail(it.arguments!!.getInt("uid"), settings, onBack = pop) }
@@ -156,6 +163,7 @@ class MainActivity : ComponentActivity() {
             composable(REWARD_SESSION, listOf(navArgument("id") { type = NavType.LongType })) {
                 RewardSession(it.arguments!!.getLong("id"), onBack = pop)
             }
+            composable(ENCRYPTED_DNS) { EncryptedDns(settings, onBack = pop) }
             composable(NETWORK) { Network(onOpen = ::open, onBack = back) }
             composable(NETWORK_USAGE) { DataUsage(onOpen = ::open, onBack = pop) }
             composable(NETWORK_USAGE_APP, listOf(uid)) { AppUsage(it.arguments!!.getInt("uid"), onBack = pop) }
@@ -164,6 +172,7 @@ class MainActivity : ComponentActivity() {
             composable(NETWORK_REPORTS) { Reports(onOpen = ::open, onBack = pop) }
             composable(PROFILES) { Profiles(onOpen = ::open, onBack = pop) }
             composable(SCHEDULES) { Schedules(onBack = pop) }
+            composable(AUTOMATION) { Automation(onBack = pop) }
             composable(PROFILE, listOf(id)) { ProfileEditor(it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG), onOpen = ::open, onBack = pop) }
             composable(PROFILE_APPS, listOf(id)) {
                 Firewall(settings, onOpen = ::open, onBack = pop, editing = it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG))
@@ -171,11 +180,22 @@ class MainActivity : ComponentActivity() {
             composable(PROFILE_APP, listOf(id, uid)) { AppDetail(it.arguments!!.getInt("uid"), settings, onBack = pop) }
             composable(FIREWALL_DEFAULTS) { FirewallDefaults(settings, onOpen = ::open, onBack = { nav.popBackStack() }) }
             // Also opened from the firewall settings; from home `popBackStack` is the same as `back`.
-            composable(SETTINGS) { Settings(settings, viewModel, onBack = { nav.popBackStack() }) }
+            composable(SETTINGS) { Settings(settings, viewModel, onOpen = ::open, onBack = { nav.popBackStack() }) }
         }
         // The profile tile's long press (QS_TILE_PREFERENCES) opens the profile list, after the graph is set.
         val fromTile = intent?.action == TileService.ACTION_QS_TILE_PREFERENCES
-        LaunchedEffect(fromTile) { if (fromTile) open(PROFILES) }
+        val tile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent?.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME, android.content.ComponentName::class.java)
+        } else {
+            @Suppress("DEPRECATION") intent?.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME)
+        }
+        LaunchedEffect(fromTile) {
+            if (fromTile) when (tile?.className) {
+                ProtectionTileService::class.java.name -> Unit // Home is already showing
+                FirewallTileService::class.java.name -> open(FIREWALL)
+                else -> open(PROFILES)
+            }
+        }
         val route = pendingRoute.value
         LaunchedEffect(route) { route?.let { open(it); pendingRoute.value = null } }
     }
@@ -206,7 +226,7 @@ class MainActivity : ComponentActivity() {
         HomeScreen(
             status = status,
             consentDenied = consentDenied,
-            dnsProvider = settings.dnsProvider.label,
+            dnsProvider = settings.primary.label,
             onTurnOn = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -227,6 +247,7 @@ class MainActivity : ComponentActivity() {
             onOpenPrivacy = { onOpen(PRIVACY) },
             onOpenReward = { onOpen(REWARD) },
             onOpenNetwork = { onOpen(NETWORK) },
+            onOpenHealth = { onOpen(HEALTH) },
         )
     }
 
@@ -370,7 +391,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Filters(settings: Settings, onBack: () -> Unit) {
+    private fun Filters(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
         val model: FiltersViewModel = hiltViewModel()
         val blocklists by model.blocklists.collectAsStateWithLifecycle()
         val rules by model.rules.collectAsStateWithLifecycle()
@@ -398,6 +419,7 @@ class MainActivity : ComponentActivity() {
             onBack = onBack,
             presets = PRESETS,
             onAddPreset = { model.addPreset(it.url) },
+            onOpenThreats = { onOpen(THREATS) },
             settings = settings,
             onAutoUpdate = model::setAutoUpdate,
             onUpdateInterval = model::setUpdateInterval,
@@ -489,6 +511,7 @@ class MainActivity : ComponentActivity() {
         val model: PrivacyViewModel = hiltViewModel()
         val verdict by remember(name) { model.verdict(name) }.collectAsStateWithLifecycle(null)
         val days by remember(name) { model.domainDays(name) }.collectAsStateWithLifecycle(null)
+        val listedIn by remember(name) { model.listedIn(name) }.collectAsStateWithLifecycle(null)
         val range by model.range.collectAsStateWithLifecycle()
         val profile by model.activeProfile.collectAsStateWithLifecycle()
         val packages by model.packages.collectAsStateWithLifecycle()
@@ -506,6 +529,7 @@ class MainActivity : ComponentActivity() {
             onRangeChange = { model.range.value = it },
             onOpenApp = { onOpen("$PRIVACY/app/$it") },
             onSetRule = { allow, profileOnly -> model.setDomainRule(name, allow, profileOnly) },
+            listedIn = listedIn,
             onBack = onBack,
         )
     }
@@ -676,7 +700,41 @@ class MainActivity : ComponentActivity() {
             onCreate = model::create,
             onBack = onBack,
             onOpenSchedules = { onOpen(SCHEDULES) },
+            onOpenAutomation = { onOpen(AUTOMATION) },
         )
+    }
+
+    @Composable
+    private fun HealthOverview(onOpen: (String) -> Unit, back: () -> Unit, onBack: () -> Unit) {
+        val model: HealthViewModel = hiltViewModel()
+        val health by model.health.collectAsStateWithLifecycle()
+        ProtectionHealthScreen(health, {
+            when (it) {
+                HealthAction.TURN_ON -> back()
+                HealthAction.ENCRYPTED_DNS -> onOpen(ENCRYPTED_DNS)
+                HealthAction.FILTERS -> onOpen(FILTERS)
+                HealthAction.THREATS -> onOpen(THREATS)
+                HealthAction.FIREWALL -> onOpen(FIREWALL)
+                HealthAction.AUTOMATION -> onOpen(AUTOMATION)
+            }
+        }, onBack)
+    }
+
+    @Composable
+    private fun Threats(settings: Settings, onBack: () -> Unit) {
+        val model: FiltersViewModel = hiltViewModel()
+        val lists by model.blocklists.collectAsStateWithLifecycle()
+        val working by model.working.collectAsStateWithLifecycle()
+        ThreatScreen(lists, PRESETS, working, settings.autoUpdate, model::setListEnabled, model::updateList, { model.addPreset(it.url) }, onBack)
+    }
+
+    @Composable
+    private fun Automation(onBack: () -> Unit) {
+        val model: ProfilesViewModel = hiltViewModel()
+        val all by model.all.collectAsStateWithLifecycle()
+        val rules by model.automation.collectAsStateWithLifecycle()
+        val signals by model.signals.collectAsStateWithLifecycle()
+        AutomationScreen(rules, all.orEmpty(), signals, model::setAutomation, onBack)
     }
 
     @Composable
@@ -694,7 +752,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Settings(settings: Settings, viewModel: AppViewModel, onBack: () -> Unit) {
+    private fun Settings(settings: Settings, viewModel: AppViewModel, onOpen: (String) -> Unit, onBack: () -> Unit) {
         val backup: BackupViewModel = hiltViewModel()
         val prompt by backup.prompt.collectAsStateWithLifecycle()
         val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -713,7 +771,16 @@ class MainActivity : ComponentActivity() {
             onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
             onConfirmRestore = backup::restore,
             onDismissBackup = backup::dismiss,
+            onOpenEncryptedDns = { onOpen(ENCRYPTED_DNS) },
         )
+    }
+
+    @Composable
+    private fun EncryptedDns(settings: Settings, onBack: () -> Unit) {
+        val model: DnsViewModel = hiltViewModel()
+        val status by model.status.collectAsStateWithLifecycle()
+        val check by model.check.collectAsStateWithLifecycle()
+        EncryptedDnsScreen(settings.primary, settings.fallback, status, check, model::choose, model::checkAndUse, onBack)
     }
 
     @Composable
@@ -781,6 +848,7 @@ class MainActivity : ComponentActivity() {
         const val PRIVACY_DOMAIN = "privacy/domain/{name}"
         const val PRIVACY_APP = "privacy/app/{uid}"
         const val PRIVACY_CHECKS = "privacy/checks"
+        const val ENCRYPTED_DNS = "settings/dns"
         const val NETWORK = "network"
         const val NETWORK_USAGE = "network/usage"
         const val NETWORK_USAGE_APP = "network/usage/{uid}"
@@ -789,6 +857,9 @@ class MainActivity : ComponentActivity() {
         const val NETWORK_REPORTS = "network/reports"
         const val PROFILES = "profiles"
         const val SCHEDULES = "schedules"
+        const val AUTOMATION = "automation"
+        const val THREATS = "filters/threats"
+        const val HEALTH = "health"
         const val PROFILE = "profiles/{id}"
         const val PROFILE_APPS = "profiles/{id}/apps"
         const val PROFILE_APP = "profiles/{id}/apps/{uid}"

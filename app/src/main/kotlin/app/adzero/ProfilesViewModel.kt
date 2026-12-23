@@ -36,6 +36,17 @@ class ProfilesViewModel @Inject constructor(
     fun saveSchedule(s: ProfileSchedule) = run { scheduleRows.put(s); alarm.sync() }
     fun deleteSchedule(id: Long) = run { scheduleRows.delete(id); alarm.sync() }
 
+    /** M7. Null until loaded. */
+    val automation = scheduleRows.automation.stateIn(viewModelScope, whileShown, null)
+    val signals = app.adzero.data.AutomationSignals.current
+
+    /** A null profile removes the condition's rule. Applies at once, like a schedule edit. */
+    fun setAutomation(t: app.adzero.engine.Trigger, profileId: Long?) = run {
+        val existing = automation.value?.find { it.condition == t }
+        if (profileId == null) existing?.let { scheduleRows.deleteAutomation(it.id) } else scheduleRows.putAutomation(app.adzero.data.AutomationRule(condition = t, profileId = profileId))
+        alarm.sync()
+    }
+
     fun create(name: String, template: ProfileTemplate) = run { profiles.create(name, template) }
     fun rename(id: Long, name: String) = run { profiles.rename(id, name) }
     fun duplicate(id: Long, name: String) = run { profiles.duplicate(id, name) }

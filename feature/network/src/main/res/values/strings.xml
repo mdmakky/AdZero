@@ -146,4 +146,13 @@
     <string name="net_recent">Recent connections</string>
     <string name="net_more">More</string>
     <string name="net_reports_detail">Daily, weekly and monthly summaries</string>
+
+    <!-- Protection health (M7) -->
+    <string name="health_title">Protection health</string>
+    <string name="health_protected">Protected</string>
+    <string name="health_gaps">Protected, with gaps</string>
+    <string name="health_not_protected">Not protected</string>
+    <string name="health_scope">What AdZero can see on this phone. It cannot see an app\'s own encrypted DNS, or a VPN that Android hides.</string>
+    <string name="health_ok">OK</string>
+    <string name="health_off">Off</string>
 </resources>

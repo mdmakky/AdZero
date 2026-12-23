@@ -31,7 +31,7 @@ class DohUpstream(
     socketFactory: SocketFactory = SocketFactory.getDefault(),
     timeoutMs: Long = 4_000,
     configure: OkHttpClient.Builder.() -> Unit = {},
-) : Upstream {
+) : EncryptedUpstream {
     constructor(provider: DnsProvider, socketFactory: SocketFactory) :
         this(provider.url, provider.addresses.map(InetAddress::getByName), socketFactory)
 
@@ -57,12 +57,12 @@ class DohUpstream(
     }
 
     /** Abandons connections tied to a network that is gone. Queries in progress retry on the new one. */
-    fun reset() {
+    override fun reset() {
         client.dispatcher.cancelAll()
         client.connectionPool.evictAll()
     }
 
-    fun close() {
+    override fun close() {
         reset()
         client.dispatcher.executorService.shutdown()
     }

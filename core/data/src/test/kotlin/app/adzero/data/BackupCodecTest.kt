@@ -17,7 +17,7 @@ class BackupCodecTest {
         assertEquals(
             setOf(
                 "format", "version", "createdAt", "app", "settings", "rules", "lists", "profiles", "appRules",
-                "domainRules", "rewardApps", "schedules",
+                "domainRules", "rewardApps", "schedules", "automation",
             ),
             json.keys().asSequence().toSet(),
         )
@@ -36,6 +36,11 @@ class BackupCodecTest {
 
     @Test fun roundTrip() {
         assertEquals(SAMPLE, BackupCodec.parse(BackupCodec.write(SAMPLE).toByteArray()))
+    }
+
+    @Test fun rejectsAResolverThisAppCannotUse() {
+        val text = BackupCodec.write(SAMPLE).replace("preset:CLOUDFLARE:DOH", "plain:8.8.8.8")
+        assertTrue(rejected(text.toByteArray(), "resolver").any { "settings.fallbackResolver" in it })
     }
 
     @Test fun corpusBaseIsValid() {
@@ -156,6 +161,8 @@ class BackupCodecTest {
                 autoUpdate = true,
                 updateIntervalHours = 24,
                 updateUnmeteredOnly = false,
+                primaryResolver = "dot:dns.example:853|192.0.2.1",
+                fallbackResolver = "preset:CLOUDFLARE:DOH",
             ),
             rules = listOf(Rule("ads.example", false), Rule("ok.example", true)),
             lists = listOf(
@@ -174,6 +181,7 @@ class BackupCodecTest {
             profileRules = listOf(ProfileRule(2, "news.example", false)),
             rewardApps = listOf(RewardApp("com.example.game", monitor = true, notify = true)),
             schedules = listOf(ProfileSchedule(1, 2, days = 0b0011111, startMinute = 540, endMinute = 1020)),
+            automation = listOf(AutomationRule(condition = app.adzero.engine.Trigger.SCREEN_OFF, profileId = 2)),
         )
     }
 }

@@ -111,7 +111,7 @@ class Diagnostics @Inject constructor(
     }
 
     private suspend fun upstream(): CheckResult {
-        val provider = settings.settings.first().dnsProvider.label
+        val provider = settings.settings.first().primary.label
         val engine = protection.engine ?: return DiagnosticChecks.upstream(provider, null, null)
         val started = System.nanoTime()
         val error = try {

@@ -140,15 +140,16 @@ interface BlocklistDao {
     entities = [
         Event::class, Rule::class, Blocklist::class, FirewallProfile::class, AppRule::class, FlowEvent::class,
         ProfileRule::class, DomainStat::class, AdSession::class, AdSessionDomain::class, AdAllowance::class,
-        RewardApp::class, ProfileSchedule::class,
+        RewardApp::class, ProfileSchedule::class, AutomationRule::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = SeedDefaultProfile::class),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class AdZeroDatabase : RoomDatabase() {

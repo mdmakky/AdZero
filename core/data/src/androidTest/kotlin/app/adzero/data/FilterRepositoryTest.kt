@@ -54,6 +54,19 @@ class FilterRepositoryTest {
         assertEquals(listOf(Category.GENERAL, Category.TRACKERS, Category.MALWARE), filters.blocklists.first().map { it.category })
     }
 
+    /** M7: the explanation names every enabled list that has the name or a parent, and skips disabled ones. */
+    @Test fun listsContainingNamesEnabledListsWithTheDomainOrAParent() = runTest {
+        val (filters) = repos()
+        filters.addFromFile(listFile("tracker.example"), Category.TRACKERS)
+        filters.addFromFile(listFile("bad.example", "tracker.example"), Category.MALWARE)
+        val names = { d: String -> kotlinx.coroutines.runBlocking { filters.listsContaining(d).map { it.category } } }
+        assertEquals(listOf(Category.MALWARE), names("x.bad.example"))
+        assertEquals(listOf(Category.TRACKERS, Category.MALWARE), names("tracker.example"))
+        filters.setEnabled(filters.blocklists.first().single { it.category == Category.TRACKERS }.id, false)
+        assertEquals(listOf(Category.MALWARE), names("tracker.example"))
+        assertEquals(emptyList<Category>(), names("fine.example"))
+    }
+
     @Test fun aListChangeCompilesOnlyItsCategoryAndCollectorsShareTheSets() = runTest {
         val (filters) = repos()
         filters.addFromFile(listFile("ads.example"), Category.ADS)
@@ -105,7 +118,12 @@ class FilterRepositoryTest {
     }
 
     @Test fun presetsAreHaGeZiDownloadsWithLicence() {
-        val presets = FilterRepository.PRESETS
+        val all = FilterRepository.PRESETS
+        assertTrue(all.all { it.url.startsWith("https://") && it.licence.isNotBlank() && it.source.startsWith("https://") })
+        // M7: one non-HaGeZi source, checked in docs/m7/research.md.
+        val (presets, others) = all.partition { "/hagezi/" in it.url }
+        assertEquals(listOf("https://phish.co.za/latest/phishing-domains-ACTIVE.txt"), others.map { it.url })
+        assertTrue(others.single().licence.startsWith("MIT") && others.single().category == Category.MALWARE)
         assertTrue(presets.all { it.url.startsWith("https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/") && it.url.endsWith("-onlydomains.txt") })
         assertTrue(presets.all { it.licence == "GPL-3.0, HaGeZi" && it.source == "https://github.com/hagezi/dns-blocklists" })
         assertEquals(Category.ADS, presets.single { it.url.endsWith("/light-onlydomains.txt") }.category)

@@ -59,6 +59,8 @@ fun DomainScreen(
     onSetRule: (allow: Boolean, profileOnly: Boolean) -> Unit,
     onBack: () -> Unit,
     today: Int = LocalDate.now().toEpochDay().toInt(),
+    /** M7: names of the enabled lists that contain this domain or a parent; null while they are being read. */
+    listedIn: List<String>? = null,
 ) {
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
@@ -75,6 +77,21 @@ fun DomainScreen(
                     .padding(horizontal = Space.s, vertical = Space.xs),
             )
             verdict?.let { Verdict(it) }
+            if (!listedIn.isNullOrEmpty()) {
+                Text(
+                    stringResource(R.string.privacy_listed_in, listedIn.joinToString(", ")),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = Space.l, vertical = Space.xs).testTag(PrivacyTags.LISTED_IN),
+                )
+                if (verdict?.category == Category.MALWARE) {
+                    Text(
+                        stringResource(R.string.privacy_threat_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = Space.l),
+                    )
+                }
+            }
         }
         verdict?.let { item { Actions(it.outcome.blocked, activeProfile, onSetRule) } }
         if (!activityOn) {

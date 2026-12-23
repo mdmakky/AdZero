@@ -57,6 +57,42 @@ class ScheduleRepositoryTest {
         assertTrue(r.schedules.schedules.first().isEmpty())
     }
 
+    /** M7: automation wins over the active profile, a manual choice holds until the rule changes, then it is gone. */
+    @Test fun automationSwitchesAndAManualChoiceHoldsUntilTheConditionChanges() = runTest {
+        val r = repos()
+        val work = r.work()
+        val now = at("2026-12-23T12:00:00+01:00")
+        val screenOn = app.adzero.engine.Signals(true, app.adzero.engine.NetworkKind.WIFI, false)
+        val screenOff = screenOn.copy(screenOn = false)
+        try {
+            r.schedules.putAutomation(AutomationRule(condition = app.adzero.engine.Trigger.SCREEN_OFF, profileId = work))
+            AutomationSignals.current.value = screenOff
+            r.schedules.apply(now)
+            assertEquals(work, r.settings.settings.first().activeProfileId)
+            AutomationSignals.current.value = screenOn
+            r.schedules.apply(now)
+            assertEquals(FirewallProfile.DEFAULT_ID, r.settings.settings.first().activeProfileId) // back to the base
+            // Manual choice with the screen on: holds while the screen stays on…
+            r.profiles.setActive(work)
+            r.schedules.apply(now)
+            assertEquals(work, r.settings.settings.first().activeProfileId)
+            // …ends at screen-off (the rule wants work anyway), and stays ended when the screen comes back.
+            AutomationSignals.current.value = screenOff
+            r.schedules.apply(now)
+            assertEquals(0L, r.settings.settings.first().manualProfileUntil)
+            r.profiles.setActive(FirewallProfile.DEFAULT_ID)
+            r.schedules.apply(now)
+            assertEquals(FirewallProfile.DEFAULT_ID, r.settings.settings.first().activeProfileId) // held against the rule
+            AutomationSignals.current.value = screenOn
+            r.schedules.apply(now)
+            AutomationSignals.current.value = screenOff
+            r.schedules.apply(now)
+            assertEquals(work, r.settings.settings.first().activeProfileId) // the hold did not come back
+        } finally {
+            AutomationSignals.current.value = null
+        }
+    }
+
     @Test fun deletingTheProfileDeletesItsSchedules() = runTest {
         val r = repos()
         val work = r.work()

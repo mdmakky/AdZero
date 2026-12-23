@@ -209,6 +209,20 @@ class MigrationTest {
         assertEquals(listOf(listOf("ads.example")), migrated.rows("SELECT domain FROM event"))
     }
 
+    @Test fun version6RowsSurviveVersion7() {
+        helper.createDatabase(db, 6).apply {
+            insertM2Rows()
+            execSQL("INSERT INTO profile_schedule (id, profileId, days, startMinute, endMinute, enabled) VALUES (1, 2, 31, 540, 1020, 1)")
+            close()
+        }
+        val migrated = helper.runMigrationsAndValidate(db, 7, true)
+        assertEquals(listOf(listOf("2", "31")), migrated.rows("SELECT profileId, days FROM profile_schedule"))
+        assertEquals(listOf(listOf("2")), migrated.rows("SELECT COUNT(*) FROM app_rule"))
+        assertEquals(listOf(listOf("0")), migrated.rows("SELECT COUNT(*) FROM automation_rule"))
+        migrated.execSQL("INSERT INTO automation_rule (condition, profileId, enabled) VALUES ('SCREEN_OFF', 2, 1)")
+        assertEquals(listOf(listOf("SCREEN_OFF", "2", "1")), migrated.rows("SELECT condition, profileId, enabled FROM automation_rule"))
+    }
+
     @Test fun version1MigratesToVersion5InOneRun() {
         helper.createDatabase(db, 1).apply {
             execSQL("INSERT INTO event (id, time, domain, type, outcome) VALUES (1, 100, 'ads.example', 1, 'BLOCKED')")

@@ -8,6 +8,13 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import app.adzero.engine.Automation
+import app.adzero.engine.Signals
+import app.adzero.engine.Trigger
+import app.adzero.engine.TriggerRule
+import kotlinx.coroutines.flow.MutableStateFlow
 import app.adzero.engine.ScheduleState
 import app.adzero.engine.ScheduleWindow
 import app.adzero.engine.Schedules
@@ -39,8 +46,42 @@ data class ProfileSchedule(
     @ColumnInfo(defaultValue = "1") val enabled: Boolean = true,
 )
 
+/**
+ * M7: while [condition] holds, [profileId] is active. One rule per condition (unique), so rules cannot conflict;
+ * deleting the profile deletes its rule.
+ */
+@Entity(
+    tableName = "automation_rule",
+    foreignKeys = [ForeignKey(FirewallProfile::class, ["id"], ["profileId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["condition"], unique = true), Index("profileId")],
+)
+data class AutomationRule(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val condition: Trigger,
+    val profileId: Long,
+    @ColumnInfo(defaultValue = "1") val enabled: Boolean = true,
+)
+
+/**
+ * What the running VPN service sees (screen, network, metered); null while it is not running, so no automation
+ * rule matches. Process memory only. ponytail: a global, as the service and the repositories share one process.
+ */
+object AutomationSignals {
+    val current = MutableStateFlow<Signals?>(null)
+}
+
 @Dao
 interface ScheduleDao {
+    @Query("SELECT * FROM automation_rule ORDER BY id")
+    fun automation(): Flow<List<AutomationRule>>
+
+    /** A rule for a condition that already has one replaces it (unique index). */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putAutomation(rule: AutomationRule): Long
+
+    @Query("DELETE FROM automation_rule WHERE id = :id")
+    suspend fun deleteAutomation(id: Long)
+
     @Query("SELECT * FROM profile_schedule ORDER BY id")
     fun all(): Flow<List<ProfileSchedule>>
 
@@ -69,6 +110,26 @@ class ScheduleRepository @Inject constructor(private val dao: ScheduleDao, priva
      */
     suspend fun put(schedule: ProfileSchedule): Long = dao.put(schedule).also { settings.setManualProfileUntil(0) }
 
+    val automation: Flow<List<AutomationRule>> = dao.automation()
+
+    /** True while an enabled automation rule exists; the service reads signals only then. */
+    val automationLive: Flow<Boolean> = automation.map { all -> all.any { it.enabled } }.distinctUntilChanged()
+
+    /** Ends a manual hold, like a schedule edit. Call `ScheduleAlarm.sync()` after. */
+    suspend fun putAutomation(rule: AutomationRule): Long = dao.putAutomation(rule).also { settings.setManualProfileUntil(0) }
+
+    suspend fun deleteAutomation(id: Long) {
+        dao.deleteAutomation(id)
+        settings.setManualProfileUntil(0)
+    }
+
+    private suspend fun rules() = dao.automation().first().map { TriggerRule(it.id, it.condition, it.profileId, it.enabled) }
+
+    /** The id of the automation rule that applies now; 0 for none. A manual hold remembers it. */
+    suspend fun automationKey(): Long = Automation.match(rules(), AutomationSignals.current.value)?.id ?: 0
+
+    suspend fun automationEnabled(): Boolean = rules().any { it.enabled }
+
     suspend fun delete(id: Long) {
         dao.delete(id)
         settings.setManualProfileUntil(0)
@@ -87,9 +148,31 @@ class ScheduleRepository @Inject constructor(private val dao: ScheduleDao, priva
      * no alarm). Not a manual switch, so it sets no hold. Safe to call any number of times, late or early.
      */
     suspend fun apply(now: ZonedDateTime = ZonedDateTime.now()): Instant? {
-        val state = state(now)
-        val id = state.profileId
-        if (id != null && id != settings.settings.first().activeProfileId) settings.setActiveProfileId(id)
-        return state.nextBoundary
+        val s = settings.settings.first()
+        val scheduled = Schedules.activeAt(
+            dao.all().first().map { ScheduleWindow(it.id, it.profileId, it.days, it.startMinute, it.endMinute, it.enabled) },
+            0,
+            now,
+            FirewallProfile.DEFAULT_ID,
+        )
+        val match = Automation.match(rules(), AutomationSignals.current.value)
+        // M7: manual hold > automation > schedule > the profile from before automation took over.
+        val inHold = now.toInstant().toEpochMilli() < s.manualProfileUntil
+        val held = inHold && s.manualAutomationRule == (match?.id ?: 0)
+        // An automation change ends the hold for good; otherwise it would come back when the condition flips back.
+        if (inHold && !held) settings.setManualProfileUntil(0)
+        val target = when {
+            held -> null
+            match != null -> {
+                if (s.automationBase == 0L && s.activeProfileId != match.profileId) settings.setAutomationBase(s.activeProfileId)
+                match.profileId
+            }
+            else -> {
+                if (s.automationBase != 0L) settings.setAutomationBase(0)
+                scheduled.profileId ?: s.automationBase.takeIf { it != 0L }
+            }
+        }
+        if (target != null && target != s.activeProfileId) settings.setActiveProfileId(target)
+        return scheduled.nextBoundary
     }
 }

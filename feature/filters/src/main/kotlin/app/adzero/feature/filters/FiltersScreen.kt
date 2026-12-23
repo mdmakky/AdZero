@@ -94,6 +94,7 @@ fun FiltersScreen(
     onUpdateInterval: (hours: Long) -> Unit = {},
     onUnmeteredOnly: (Boolean) -> Unit = {},
     onAcceptSmaller: (id: Long) -> Unit = {},
+    onOpenThreats: (() -> Unit)? = null,
 ) {
     var askUrl by rememberSaveable { mutableStateOf(false) }
     var acceptSmaller by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -102,6 +103,7 @@ fun FiltersScreen(
 
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item { ScreenHeader(stringResource(R.string.filters_title), onBack) }
+        onOpenThreats?.let { open -> item { TextButton(open, Modifier.padding(horizontal = Space.s)) { Text(stringResource(R.string.threats_link)) } } }
         item { SectionTitle(stringResource(R.string.filters_lists)) }
         items(blocklists, key = { "list-${it.id}" }) { list ->
             BlocklistRow(list, working, { onToggleList(list.id, it) }, { onUpdateList(list.id) }, { onRemoveList(list.id) }) {

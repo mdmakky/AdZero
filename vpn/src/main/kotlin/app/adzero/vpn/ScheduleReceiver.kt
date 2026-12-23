@@ -1,5 +1,10 @@
 package app.adzero.vpn
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import app.adzero.data.AutomationSignals
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -50,11 +55,27 @@ class ScheduleAlarm @Inject constructor(
 
     /** Service hook: once at tunnel start, then at every screen-on while a live schedule exists. Runs until cancelled. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    suspend fun follow() {
+    suspend fun follow() = coroutineScope {
         sync()
         // drop(1): screenOn() starts with the current state, which the sync above already covered.
-        schedules.anyLive.flatMapLatest { live -> if (live) screenOn(context).drop(1).filter { it } else emptyFlow() }
-            .collect { sync() }
+        launch {
+            schedules.anyLive.flatMapLatest { live -> if (live) screenOn(context).drop(1).filter { it } else emptyFlow() }
+                .collect { sync() }
+        }
+        // M7: automation signals, read only while an enabled rule exists. Cleared when protection stops.
+        try {
+            schedules.automationLive.flatMapLatest { live -> if (live) automationSignals(context) else flowOf(null) }
+                .collect {
+                    AutomationSignals.current.value = it
+                    sync()
+                }
+        } finally {
+            // Protection stopped: no rule applies any more, so the profile from before automation comes back.
+            if (AutomationSignals.current.value != null) {
+                AutomationSignals.current.value = null
+                withContext(NonCancellable) { sync() }
+            }
+        }
     }
 
     /**

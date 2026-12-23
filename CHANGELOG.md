@@ -6,6 +6,13 @@ AdZero is distributed as a direct APK (and on F-Droid if the reproducibility che
 
 The first public release. It contains everything built in milestones M1 to M4, plus the M5 work that is merged before the release is tagged.
 
+### M7: advanced protection
+- Encrypted DNS: DNS over TLS alongside DNS over HTTPS, for Cloudflare and Quad9 or a custom resolver. A custom resolver is checked with a real lookup before it is saved, and every failure has a plain explanation. An optional encrypted fallback takes over when the main resolver stops answering. The live health of both resolvers is shown. Lookups are never sent unencrypted.
+- Automation: switch profiles when the screen turns off, on Wi-Fi or mobile data, or on a metered or unmetered network. There is one rule per condition, with a fixed order, so rules never conflict. A profile chosen by hand holds until the condition or the next schedule changes. Rules apply only while protection is on.
+- Threat protection: added HaGeZi Threat Intelligence Feeds (medium) and Phishing.Database, each with its licence. A new screen shows every threat list's source, licence, version, size and update state. The domain page names the lists that contain a blocked site and says a listing is not proof.
+- Quick Settings: new protection and firewall tiles that show what the service is actually doing. When the VPN permission is missing or another VPN is active, they open the app.
+- Protection health: one overview of protection, filtering, encrypted DNS, fallback, threat lists, firewall and automation. It says "Protected" only when nothing essential is missing.
+
 ### M6: network intelligence
 - Network screen, linked from Home: today's data use, live connections, blocked connections and lookups, network health, and recent connections.
 - Per-app data usage from Android's own statistics, after you grant Usage access: upload and download, Wi-Fi and mobile, today, 7 or 30 days, and a daily chart per app. Traffic that belongs to no installed app is named for what it is.

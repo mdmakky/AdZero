@@ -75,7 +75,7 @@ class NetworkDiagnostics @Inject constructor(
         return when (id) {
             NetCheckId.INTERNET -> NetChecks.internet(net?.let { cm.getNetworkCapabilities(it.network) }?.let(::Caps))
             NetCheckId.DNS_RESOLUTION -> NetChecks.resolution(on, resolve(PROBE))
-            NetCheckId.ENCRYPTED_DNS -> NetChecks.encrypted(on, settings.settings.first().dnsProvider.label, net?.let { cm.getLinkProperties(it.network)?.isPrivateDnsActive })
+            NetCheckId.ENCRYPTED_DNS -> NetChecks.encrypted(on, settings.settings.first().primary.let { "${it.protocol.label} to ${it.label}" }, net?.let { cm.getLinkProperties(it.network)?.isPrivateDnsActive })
             NetCheckId.UPSTREAM -> NetChecks.fromChecklist(id, diagnostics.guarded(CheckId.UPSTREAM), on)
             NetCheckId.VPN_STATE -> NetChecks.vpnState(status.state)
             NetCheckId.VPN_CONFLICT -> NetChecks.conflict(status.state, !on && protection.anotherVpnIsActive())
@@ -176,7 +176,7 @@ internal object NetChecks {
     )
 
     fun encrypted(on: Boolean, provider: String, privateDns: Boolean?): NetCheck = when {
-        on -> NetCheck(NetCheckId.ENCRYPTED_DNS, NetStatus.PASSED, "Lookups leave this phone encrypted", "DNS over HTTPS to $provider")
+        on -> NetCheck(NetCheckId.ENCRYPTED_DNS, NetStatus.PASSED, "Lookups leave this phone encrypted", provider)
         privateDns == true -> NetCheck(NetCheckId.ENCRYPTED_DNS, NetStatus.PASSED, "Android's Private DNS encrypts lookups", "Private DNS active; AdZero is off, so nothing is blocked")
         privateDns == null -> NetCheck(NetCheckId.ENCRYPTED_DNS, NetStatus.UNSUPPORTED, "No network to check", "no network")
         else -> NetCheck(NetCheckId.ENCRYPTED_DNS, NetStatus.WARNING, "Lookups are not encrypted", "AdZero is off and Private DNS is not active", NetAction.TURN_ON)

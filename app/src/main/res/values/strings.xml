@@ -8,4 +8,16 @@
     <string name="reward_source_general">The general list</string>
     <string name="reward_source_trackers">A tracker list</string>
     <string name="reward_source_malware">A malware list</string>
+    <string name="protection_tile">AdZero protection</string>
+    <string name="firewall_tile">AdZero firewall</string>
+    <string name="tile_on">On · %1$s</string>
+    <string name="tile_starting">Starting…</string>
+    <string name="tile_recovering">Reconnecting…</string>
+    <string name="tile_stopping">Stopping…</string>
+    <string name="tile_off">Off</string>
+    <string name="tile_revoked">Another VPN took over</string>
+    <string name="tile_failed">Could not start</string>
+    <string name="tile_fw_unsupported">Needs a 64-bit phone</string>
+    <string name="tile_fw_running">Filtering apps</string>
+    <string name="tile_fw_waiting">On when protection runs</string>
 </resources>
