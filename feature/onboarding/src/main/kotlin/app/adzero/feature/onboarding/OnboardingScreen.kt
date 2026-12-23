@@ -68,18 +68,13 @@ fun OnboardingScreen(onDone: () -> Unit) {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(vertical = Space.l)) {
         HorizontalPager(pager, Modifier.weight(1f)) { index ->
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.l),
-                verticalArrangement = Arrangement.Bottom,
-            ) {
-                val icon = pages[index].icon
-                if (icon == null) {
-                    ZeroMark(MarkState.On, Modifier.height(168.dp), glow = true)
-                    Spacer(Modifier.height(Space.xl))
-                } else {
-                    AzIconTile(painterResource(icon), size = 56.dp)
-                    Spacer(Modifier.height(Space.l))
+            // Top-aligned with a fixed hero slot, so the title starts at the same height on every page.
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.l, vertical = Space.xl)) {
+                Box(Modifier.height(HERO), contentAlignment = Alignment.BottomStart) {
+                    val icon = pages[index].icon
+                    if (icon == null) ZeroMark(MarkState.On, Modifier.height(HERO), glow = true) else AzIconTile(painterResource(icon), size = 72.dp)
                 }
+                Spacer(Modifier.height(Space.xl))
                 Text(
                     stringResource(pages[index].title),
                     style = MaterialTheme.typography.displaySmall,
@@ -110,6 +105,8 @@ fun OnboardingScreen(onDone: () -> Unit) {
         )
     }
 }
+
+private val HERO = 144.dp
 
 /** Page position, decorative: the pages are read in order and the button says what comes next. */
 @Composable
