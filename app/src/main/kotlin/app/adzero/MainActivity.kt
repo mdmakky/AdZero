@@ -755,9 +755,7 @@ class MainActivity : ComponentActivity() {
     private fun Settings(settings: Settings, viewModel: AppViewModel, onOpen: (String) -> Unit, onBack: () -> Unit) {
         val backup: BackupViewModel = hiltViewModel()
         val prompt by backup.prompt.collectAsStateWithLifecycle()
-        val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-            uri?.let(backup::export)
-        }
+        val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json"), backup::export)
         val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(backup::read) }
         SettingsScreen(
             settings = settings,
@@ -767,7 +765,12 @@ class MainActivity : ComponentActivity() {
             versionName = BuildConfig.VERSION_NAME,
             onBack = onBack,
             backupPrompt = prompt,
-            onExport = { export.launch("adzero-backup-${java.time.LocalDate.now()}.json") },
+            onExport = { password ->
+                backup.prepareExport(password)
+                val kind = if (password != null) "-encrypted" else ""
+                export.launch("adzero-backup-${java.time.LocalDate.now()}$kind.json")
+            },
+            onUnlock = backup::unlock,
             onRestore = { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
             onConfirmRestore = backup::restore,
             onDismissBackup = backup::dismiss,

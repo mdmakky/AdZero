@@ -53,23 +53,37 @@ class BackupRepository @Inject constructor(
         )
     }
 
-    /** Writes a backup to [uri], chosen by the user with the system file picker. */
-    suspend fun export(uri: Uri) {
+    /**
+     * Writes a backup to [uri], chosen by the user with the system file picker. With a [password] the file is
+     * encrypted ([BackupCrypto]); the caller keeps and wipes the password, which is never stored.
+     */
+    suspend fun export(uri: Uri, password: CharArray? = null) {
         val text = BackupCodec.write(snapshot())
+        val bytes = withContext(Dispatchers.Default) {
+            password?.let { BackupCrypto.encrypt(text, it) } ?: text.toByteArray()
+        }
         withContext(Dispatchers.IO) {
-            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: throw IOException("no stream")
+            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: throw IOException("no stream")
         }
     }
 
+    /** A file that was read: a [Backup] ready to preview, or encrypted content that needs the password. */
+    sealed interface ReadResult {
+        class Plain(val backup: Backup) : ReadResult
+        class Locked(val bytes: ByteArray) : ReadResult
+    }
+
     /** Reads and validates [uri]; writes nothing. Throws [BackupException]. */
-    suspend fun read(uri: Uri): Backup = BackupCodec.parse(
-        withContext(Dispatchers.IO) {
+    suspend fun read(uri: Uri): ReadResult {
+        val bytes = withContext(Dispatchers.IO) {
             try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
-                    // One byte over the cap is enough for the codec to refuse the file.
+                    // One byte over the cap is enough for the codec to refuse the file. An encrypted file is base64,
+                    // about a third larger than the backup inside it.
+                    val cap = BackupCodec.MAX_BYTES * 2
                     val out = ByteArrayOutputStream()
                     val buffer = ByteArray(16 * 1024)
-                    while (out.size() <= BackupCodec.MAX_BYTES) {
+                    while (out.size() <= cap) {
                         val n = input.read(buffer)
                         if (n < 0) break
                         out.write(buffer, 0, n)
@@ -81,8 +95,14 @@ class BackupRepository @Inject constructor(
                 if (e !is IOException && e !is SecurityException) throw e
                 throw BackupException(listOf("The file could not be read."))
             }
-        },
-    )
+        }
+        return if (BackupCrypto.isEncrypted(bytes)) ReadResult.Locked(bytes) else ReadResult.Plain(BackupCodec.parse(bytes))
+    }
+
+    /** Decrypts and validates a [ReadResult.Locked] file. Throws [BackupException]; writes nothing. */
+    suspend fun unlock(bytes: ByteArray, password: CharArray): Backup = withContext(Dispatchers.Default) {
+        BackupCodec.parse(BackupCrypto.decrypt(bytes, password).toByteArray())
+    }
 
     /**
      * Replaces rules, lists, profiles, app and domain rules, reward choices and schedules with [backup] in one

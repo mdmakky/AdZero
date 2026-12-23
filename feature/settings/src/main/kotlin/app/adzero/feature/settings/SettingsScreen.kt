@@ -47,11 +47,12 @@ fun SettingsScreen(
     onBack: () -> Unit,
     // M5 (LB): defaults keep the app building until the routes wire them (I5).
     backupPrompt: BackupPrompt? = null,
-    onExport: () -> Unit = {},
+    onExport: (CharArray?) -> Unit = {},
     onRestore: () -> Unit = {},
     onConfirmRestore: (Backup) -> Unit = {},
     onDismissBackup: () -> Unit = {},
     onOpenEncryptedDns: () -> Unit = {},
+    onUnlock: (ByteArray, CharArray) -> Unit = { _, _ -> },
 ) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())) {
         ScreenHeader(stringResource(R.string.settings_title), onBack)
@@ -97,7 +98,7 @@ fun SettingsScreen(
 
         SectionTitle(stringResource(R.string.settings_backup))
         Body(stringResource(R.string.settings_backup_body))
-        BackupSection(backupPrompt, onExport, onRestore, onConfirmRestore, onDismissBackup)
+        BackupSection(backupPrompt, onExport, onRestore, onConfirmRestore, onDismissBackup, onUnlock)
 
         SectionTitle(stringResource(R.string.settings_about))
         Body(stringResource(R.string.settings_version, versionName))

@@ -19,7 +19,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** Export and restore on the settings screen (M5 lane LB). [prompt] drives the warning, summary and result dialogs. */
+/**
+ * Export and restore on the settings screen (M5 lane LB, M8 encryption). [prompt] drives the password, summary and
+ * result dialogs.
+ */
 @HiltViewModel
 class BackupViewModel @Inject constructor(
     app: Application,
@@ -30,28 +33,67 @@ class BackupViewModel @Inject constructor(
     private val _prompt = MutableStateFlow<BackupPrompt?>(null)
     val prompt = _prompt.asStateFlow()
 
-    fun export(uri: Uri) = viewModelScope.launch {
+    /** Held only between the password dialog and the file picker, then wiped. Never stored. */
+    private var password: CharArray? = null
+
+    /** Before the file picker opens: null exports without encryption. */
+    fun prepareExport(password: CharArray?) {
+        wipe()
+        this.password = password
+    }
+
+    /** [uri] null: the picker was cancelled. */
+    fun export(uri: Uri?) = viewModelScope.launch {
+        if (uri == null) return@launch wipe()
+        val encrypted = password != null
+        if (encrypted) _prompt.value = BackupPrompt.Working
         _prompt.value = BackupPrompt.Exported(
             try {
-                backups.export(uri)
+                backups.export(uri, password)
                 true
             } catch (e: IOException) {
                 false
             } catch (e: SecurityException) {
                 false
+            } finally {
+                wipe()
             },
+            encrypted,
         )
     }
 
+    private fun wipe() {
+        password?.fill('\u0000')
+        password = null
+    }
+
+    override fun onCleared() = wipe()
+
     fun read(uri: Uri) = viewModelScope.launch {
         _prompt.value = try {
-            BackupPrompt.Confirm(backups.read(uri))
+            when (val r = backups.read(uri)) {
+                is BackupRepository.ReadResult.Plain -> BackupPrompt.Confirm(r.backup)
+                is BackupRepository.ReadResult.Locked -> BackupPrompt.Locked(r.bytes)
+            }
         } catch (e: BackupException) {
             BackupPrompt.Rejected(e.errors)
         } catch (e: IOException) {
             BackupPrompt.Rejected(listOf(e.message ?: "The file could not be read."))
         } catch (e: SecurityException) {
             BackupPrompt.Rejected(listOf("AdZero is not allowed to read that file."))
+        }
+    }
+
+    /** The password is wiped here whatever happens. A wrong one asks again. */
+    fun unlock(bytes: ByteArray, password: CharArray) = viewModelScope.launch {
+        _prompt.value = BackupPrompt.Working
+        _prompt.value = try {
+            BackupPrompt.Confirm(backups.unlock(bytes, password), encrypted = true)
+        } catch (e: BackupException) {
+            if (e.errors.singleOrNull()?.startsWith("Wrong password") == true) BackupPrompt.Locked(bytes, wrong = true)
+            else BackupPrompt.Rejected(e.errors)
+        } finally {
+            password.fill('\u0000')
         }
     }
 
