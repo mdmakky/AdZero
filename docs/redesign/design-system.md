@@ -1,6 +1,6 @@
-# Design system (Phase 2)
+# Design system
 
-Status: built in `core/design`, not yet used by the screens. Screens move to it in Phase 3.
+Status: built in `core/design` (Phase 2). Every screen uses it since Phase 3.
 
 The system implements the approved direction: OLED black and Mangrove, from [design-direction.md](design-direction.md). The browser reference is `design-preview/`.
 
@@ -43,15 +43,18 @@ Emulator captures:
 | `ZeroMark(state, glow)` | The Home mark. `MarkState.Off` is a plain "0". `Starting` runs an orbiting arc. `On` strikes the slash through with a pop. `ZeroMark(active)` still works for existing callers. |
 | `ZeroMarkWatermark` | The faint rotated mark behind the Home hero. |
 | `AzGroup { row { } }`, `AzGroupLabel`, `AzNote` | Grouped inset lists with hairlines. Replaces `SectionTitle` and the ad-hoc row columns. |
-| `AzRow`, `AzSwitchRow`, `AzLeadIcon` | Every list row. A switch row is one accessible control. |
+| `AzRow`, `AzSwitchRow`, `AzRadioRow`, `AzLeadIcon` | Every list row. A switch or radio row is one accessible control. |
+| `Modifier.azGroupItem(index, count, dividerInset)` | Group styling for `LazyColumn` items, so long lists stay lazy. |
+| `AzSegmented` | The Insights switcher (Privacy · Network · Log). |
 | `AzSwitch` | M3 switch in Mangrove; the thumb grows while pressed. |
 | `AzPowerRow` | Master switches (protection, firewall). Accent tint while on; presses in. |
 | `AzIconTile`, `AzBadge`, `Tone` | Icon tiles for settings, checks and headers; Blocked / Allowed / Failed pills. |
-| `AzSheetHeader`, `AzPickCard` | Every bottom sheet's header, and picker cards (profiles, automation targets). |
-| `AzDialog` | Confirmations: icon tile, ghost dismiss, filled confirm (red when destructive). Long labels stack. |
+| `AzSheetHeader`, `AzPickCard` | Every bottom sheet's header, and picker cards (profiles, templates, automation targets). `inset = 0.dp` inside dialogs. |
+| `AzDialog` | Every dialog: icon tile, ghost dismiss, filled confirm (red when destructive). Long labels stack. `confirmModifier` carries test tags. |
 | `AzButton` (Primary, Ghost, Tonal, Danger), `AzPillButton` | All buttons. Replaces the all-TextButton pattern. |
 | `AzCountUp`, `AzLedger`, `AzDayStrip` | Figures that roll up from 0, the two-figure ledger, and the 24-hour bars. |
 | `AzEmpty`, `AzBanner` | Empty states with one action; inline degraded-state banners. |
+| `AzLoading` | The one loading spinner. It appears after 300 ms, so quick local loads don't flash. |
 | `AzSnackbar`, `azNavigationItemColors`, `azFilterChipColors` | Snackbar with an accent Undo, navigation bar colours, filter chip colours. |
 
 ## Brand
@@ -59,12 +62,25 @@ Emulator captures:
 - The logo and launcher icon now use a Mint-to-Mangrove gradient (`#8BE6BD` to `#2FA477`) on `#06110C`.
 - The launch window is black in dark mode and `#F6F8F7` in light mode.
 
-## Kept for now
+## Navigation and motion
 
-`ScreenHeader` and `SectionTitle` stay until their screens move in Phase 3.
+- Four tabs: Home, Protection, Apps and Insights. Settings opens from Home's gear. Insights is one screen with a segmented switcher.
+- Push and pop use a 280 ms shared-axis slide with a fade. Switching tabs fades. The system animation scale applies, so reduced motion gives instant cuts.
+- Titles are large and scroll away with the content. There is no collapsing top bar: the system back gesture is always available, and a pinned bar on ~30 screens would cost more than it gives.
 
-## Known gaps for Phase 3
+## Screens
 
-- The screens still use their old layouts. Only colours and type have changed.
-- The 4-tab navigation, the large collapsing top bars and screen transitions arrive with the screens.
-- The icon set is still the 4 existing drawables plus `ic_check`. Phase 3 needs the full set: shield, apps, insights, lock, list, and so on.
+Phase 3 captures, dark theme on the emulator:
+- Tabs: [home](phase3-home.png), [protection](phase3-protection.png), [apps](phase3-apps.png), [insights privacy](phase3-insights-privacy.png), [network](phase3-insights-network-seg.png), [log](phase3-insights-log.png).
+- Protection: [filters](phase3-filters.png), [DNS](phase3-dns.png), [profiles](phase3-profiles.png), [new profile templates](phase3-profile-templates.png), [automation](phase3-automation.png).
+- Apps: [app detail](phase3-app-detail.png), [firewall defaults](phase3-firewall-defaults.png).
+- Insights: [health](phase3-insights-health.png), [activity](phase3-insights-activity.png), [reward](phase3-insights-reward.png).
+- Settings: [top](phase3-settings.png), [bottom](phase3-settings-2.png).
+
+The light theme was checked on every tab and on Settings. No fixes were needed.
+
+## Known gaps
+
+- Onboarding has no capture. It shows only after a fresh install or cleared data, which the project rules forbid on both devices.
+- Local copies of rows, notes, app icons and search fields remain in some feature modules. They look the same as the shared components but are not yet replaced.
+- Tablet layout (a navigation rail instead of the bar) is not built.
