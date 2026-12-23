@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -161,6 +162,19 @@ class FiltersScreenTest {
         compose.setContent { Screen(lists = listOf(steven, Blocklist(2, trackers.name, trackers.url, true, 10, 1_797_552_000_000L, Category.TRACKERS))) }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi threat intelligence mini", substring = true))
         compose.onAllNodesWithText("From hagezi", substring = true).fetchSemanticsNodes().size.let { assertEquals(1, it) }
+    }
+
+    /** The download list filters by type; "All" brings every list back. */
+    @Test fun presetsFilterByType() {
+        compose.setContent { Screen() }
+        fun chip(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(PRESET_TYPES_TAG)))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(PRESET_TYPES_TAG))
+        chip("Malware").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi threat intelligence mini", substring = true))
+        assertEquals(0, compose.onAllNodesWithText("HaGeZi native trackers (Apple)", substring = true).fetchSemanticsNodes().size)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(PRESET_TYPES_TAG))
+        chip("All").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("HaGeZi native trackers (Apple)", substring = true))
     }
 
     /** M8: overlap appears once checked, rule notes beside their rule, and duplicates get their own message. */
