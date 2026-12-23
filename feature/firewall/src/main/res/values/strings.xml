@@ -119,7 +119,6 @@
     <string name="profile_template_sleep">Sleep</string>
     <string name="profile_template_gaming">Gaming</string>
     <string name="profile_template_custom">Custom</string>
-    <string name="profile_new_body">A new profile starts with no rules. The template only sets its name and icon.</string>
     <string name="profile_name">Name</string>
     <string name="profile_create">Create</string>
     <string name="profile_save">Save</string>
@@ -185,4 +184,15 @@
     <string name="automation_no_network">No network</string>
     <string name="automation_order">When several conditions hold, the first in this list wins: screen off, then the network type, then metered. Automation comes before schedules.</string>
     <string name="automation_limits">Rules work only while protection is on: Android tells AdZero about the screen and network only while its VPN runs. Metered is what Android reports; some hotspots count as metered. A change waits about a second, so a brief switch does not flip profiles.</string>
+    <string name="automation_lede">Switch profiles by screen or network.</string>
+    <string name="profile_new_empty">Starts with no rules.</string>
+    <plurals name="profile_new_blocks">
+        <item quantity="one">Blocks %d app on this phone. Works while the firewall is on; change it anytime.</item>
+        <item quantity="other">Blocks %d apps on this phone. Works while the firewall is on; change them anytime.</item>
+    </plurals>
+    <string name="profile_blocks_kinds">Blocks %1$s</string>
+    <string name="kind_games">games</string>
+    <string name="kind_social">social</string>
+    <string name="kind_video">video</string>
+    <string name="kind_news">news</string>
 </resources>

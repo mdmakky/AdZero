@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** One installed package as PackageManager reports it. */
-data class InstalledPackage(val packageName: String, val uid: Int, val label: String, val system: Boolean)
+/** One installed package as PackageManager reports it. [category] is the app's ApplicationInfo.category, -1 when unset. */
+data class InstalledPackage(val packageName: String, val uid: Int, val label: String, val system: Boolean, val category: Int = -1)
 
 /**
  * Installed packages, from PackageManager.
@@ -59,7 +59,7 @@ class InstalledApps internal constructor(
             }
             // AdZero itself is left out: its own connections are protected and never pass the firewall.
             return apps.filter { it.packageName != own }.map {
-                InstalledPackage(it.packageName, it.uid, it.loadLabel(pm).toString(), it.flags and ApplicationInfo.FLAG_SYSTEM != 0)
+                InstalledPackage(it.packageName, it.uid, it.loadLabel(pm).toString(), it.flags and ApplicationInfo.FLAG_SYSTEM != 0, it.category)
             }
         }
     }

@@ -30,8 +30,10 @@ class ProfileRepository @Inject constructor(
     val activeDomainRules: Flow<Map<String, Boolean>> = activeId.flatMapLatest(dao::domainRules)
         .map { rules -> rules.associate { it.domain to it.allow } }
 
+    /** A new profile with its template's starter app rules (none for Home and Custom). */
     suspend fun create(name: String, template: ProfileTemplate): Long =
         dao.insert(FirewallProfile(name = name, template = template, createdAt = System.currentTimeMillis()))
+            .also { firewall.seedTemplate(it, template) }
 
     suspend fun rename(id: Long, name: String) = dao.rename(id, name)
 

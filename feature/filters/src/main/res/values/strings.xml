@@ -78,7 +78,7 @@
     <string name="threats_update">Update now</string>
     <string name="filters_coverage">Lists block whole names, for every app. They cannot remove an ad that comes from the same name as the content, and an app with its own encrypted DNS skips them. Every list can block something you want (a false positive): if a site or app breaks, allow its name under My rules. Bigger lists block more, break more and use more memory.</string>
     <string name="filters_overlap_check">Check overlap between lists</string>
-    <string name="filters_overlap">%1$s names (%2$d%%) are also in your other lists</string>
+    <string name="filters_overlap">%2$d%% in other lists</string>
     <string name="filters_overlap_none">No names shared with your other lists</string>
     <string name="filters_rules_separate">Your rules are kept apart from the lists: updates, restores of lists and removing a list never change them. A rule beats every list.</string>
     <string name="filters_note_listed">Your lists already block this. The rule still applies if you remove them.</string>

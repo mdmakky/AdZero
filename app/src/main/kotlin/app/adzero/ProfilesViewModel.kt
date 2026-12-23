@@ -48,6 +48,7 @@ class ProfilesViewModel @Inject constructor(
     }
 
     fun create(name: String, template: ProfileTemplate) = run { profiles.create(name, template) }
+    fun templateApps(template: ProfileTemplate) = firewall.templateApps(template)
     fun rename(id: Long, name: String) = run { profiles.rename(id, name) }
     fun duplicate(id: Long, name: String) = run { profiles.duplicate(id, name) }
     // Deleting a profile deletes its schedules (foreign key), so the alarm follows.

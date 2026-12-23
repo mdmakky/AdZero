@@ -1,5 +1,7 @@
 package app.adzero.feature.firewall
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +33,7 @@ import app.adzero.data.AutomationRule
 import app.adzero.data.ProfileSummary
 import app.adzero.design.AdZero
 import app.adzero.design.AzPillButton
+import app.adzero.design.AzTips
 import app.adzero.design.ScreenHeader
 import app.adzero.design.azGroupItem
 import app.adzero.design.Space
@@ -65,8 +68,10 @@ fun AutomationScreen(
     val name = { id: Long -> profiles.find { it.id == id }?.name.orEmpty() }
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
-            ScreenHeader(stringResource(R.string.automation_title), onBack)
-            Body(stringResource(R.string.automation_body))
+            ScreenHeader(stringResource(R.string.automation_title), onBack) {
+                AzTips(listOf(R.string.automation_body, R.string.automation_order, R.string.automation_limits).map { stringResource(it) })
+            }
+            Body(stringResource(R.string.automation_lede))
             Text(
                 when {
                     // RC1: the service reads signals only while an enabled rule exists, so null alone does not mean protection is off.
@@ -93,10 +98,7 @@ fun AutomationScreen(
                 profiles,
             ) { onSet(t, it) }
         }
-        item {
-            Body(stringResource(R.string.automation_order), Modifier.padding(top = Space.m))
-            Body(stringResource(R.string.automation_limits), Modifier.padding(top = Space.s, bottom = Space.l))
-        }
+        item { Spacer(Modifier.height(Space.l)) }
     }
 }
 

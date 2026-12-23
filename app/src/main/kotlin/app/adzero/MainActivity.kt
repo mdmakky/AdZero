@@ -801,6 +801,7 @@ class MainActivity : ComponentActivity() {
             onBack = onBack,
             onOpenSchedules = { onOpen(SCHEDULES) },
             onOpenAutomation = { onOpen(AUTOMATION) },
+            templateApps = model::templateApps,
         )
     }
 

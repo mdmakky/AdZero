@@ -231,7 +231,7 @@ class FiltersScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("50 names (25%) are also in your other lists").assertExists()
+        compose.onNodeWithText("25% in other lists").assertExists()
         compose.onNodeWithText("Check overlap between lists").assertDoesNotExist() // only one list on
         compose.waitUntil(5_000) { compose.onAllNodesWithText("That list is already added", substring = true).fetchSemanticsNodes().isNotEmpty() } // a snackbar
         compose.onNodeWithText("My rules").performClick()

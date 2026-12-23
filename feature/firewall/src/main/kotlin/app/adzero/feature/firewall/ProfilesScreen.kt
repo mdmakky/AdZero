@@ -1,5 +1,9 @@
 package app.adzero.feature.firewall
 
+import app.adzero.data.AppKind
+import app.adzero.data.TemplateRules
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +59,7 @@ import app.adzero.design.AzLeadIcon
 import app.adzero.design.AzPillButton
 import app.adzero.design.AzRow
 import app.adzero.design.Radius
+import app.adzero.design.AzTips
 import app.adzero.design.ScreenHeader
 import app.adzero.design.azGroupItem
 import app.adzero.design.Space
@@ -90,13 +95,19 @@ fun ProfilesScreen(
     /** M5: opens the schedules; null hides the link. */
     onOpenSchedules: (() -> Unit)? = null,
     onOpenAutomation: (() -> Unit)? = null,
+    /** How many installed apps a template's starter rules block. */
+    templateApps: (ProfileTemplate) -> Int = { 0 },
 ) {
     val snackbar = remember { SnackbarHostState() }
     val switch = switchWithNotice(snackbar, onSwitch)
     var creating by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         LazyColumn(Modifier.fillMaxSize().selectableGroup()) {
-            item { ScreenHeader(stringResource(R.string.profiles_title), onBack) }
+            item {
+                ScreenHeader(stringResource(R.string.profiles_title), onBack) {
+                    AzTips(listOf(stringResource(R.string.profiles_holds), stringResource(R.string.profiles_global)))
+                }
+            }
             if (profiles == null) {
                 item {
                     AzLoading()
@@ -122,14 +133,13 @@ fun ProfilesScreen(
                             }
                         }
                     }
-                    Body(stringResource(R.string.profiles_holds), Modifier.padding(top = Space.m))
-                    Body(stringResource(R.string.profiles_global), Modifier.padding(top = Space.s, bottom = Space.l))
+                    Spacer(Modifier.height(Space.l))
                 }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
-    if (creating) NewProfileDialog(onCreate = { name, template -> creating = false; onCreate(name, template) }, onDismiss = { creating = false })
+    if (creating) NewProfileDialog(templateApps, onCreate = { name, template -> creating = false; onCreate(name, template) }, onDismiss = { creating = false })
 }
 
 /** One profile: name, state and counts in one selectable node, so TalkBack reads the numbers with the name. */
@@ -191,9 +201,9 @@ private val ProfileTemplate.label
         ProfileTemplate.CUSTOM -> R.string.profile_template_custom
     }
 
-/** Template only sets the icon and the suggested name; every new profile behaves the same (decision D4). */
+/** The template sets the icon, the suggested name and starter app rules by kind of app ([TemplateRules]). */
 @Composable
-private fun NewProfileDialog(onCreate: (String, ProfileTemplate) -> Unit, onDismiss: () -> Unit) {
+private fun NewProfileDialog(templateApps: (ProfileTemplate) -> Int, onCreate: (String, ProfileTemplate) -> Unit, onDismiss: () -> Unit) {
     val res = LocalResources.current
     var template by rememberSaveable { mutableStateOf(ProfileTemplate.HOME) }
     var name by rememberSaveable { mutableStateOf(res.getString(R.string.profile_template_home)) }
@@ -219,19 +229,38 @@ private fun NewProfileDialog(onCreate: (String, ProfileTemplate) -> Unit, onDism
                             template = t
                         },
                         icon = painterResource(t.icon),
+                        detail = kindsText(t),
                         inset = 0.dp,
                     )
                 }
             }
             NameField(name) { name = it }
+            val apps = templateApps(template)
             Text(
-                stringResource(R.string.profile_new_body),
+                if (TemplateRules.kinds(template).isEmpty()) stringResource(R.string.profile_new_empty)
+                else pluralStringResource(R.plurals.profile_new_blocks, apps, apps),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Space.s),
             )
         }
     }
+}
+
+/** "Blocks games, social, video", or null for a template without starter rules. */
+@Composable
+private fun kindsText(t: ProfileTemplate): String? {
+    val kinds = TemplateRules.kinds(t).map {
+        stringResource(
+            when (it) {
+                AppKind.GAMES -> R.string.kind_games
+                AppKind.SOCIAL -> R.string.kind_social
+                AppKind.VIDEO -> R.string.kind_video
+                AppKind.NEWS -> R.string.kind_news
+            },
+        )
+    }
+    return if (kinds.isEmpty()) null else stringResource(R.string.profile_blocks_kinds, kinds.joinToString(", "))
 }
 
 @Composable
