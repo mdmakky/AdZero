@@ -16,7 +16,6 @@
         <item quantity="one">At least %1$s tracker lookup</item>
         <item quantity="other">At least %1$s tracker lookups</item>
     </plurals>
-    <string name="privacy_hero">%1$s · %2$s blocked</string>
     <string name="privacy_footnote">Counts are at least these numbers: Android answers repeated lookups from its own cache.</string>
 
     <string name="privacy_cat_trackers">Trackers</string>
@@ -41,12 +40,6 @@
     <string name="privacy_app_unknown">Unknown app (UID %1$d)</string>
 
     <string name="privacy_firewall_now">Firewall now</string>
-    <plurals name="privacy_open_flows">
-        <item quantity="one">%1$s open connection</item>
-        <item quantity="other">%1$s open connections</item>
-    </plurals>
-    <string name="privacy_flows_allowed">%1$s allowed</string>
-    <string name="privacy_flows_refused">%1$s refused</string>
     <string name="privacy_flows_unattributed">%1$s not attributed</string>
 
     <string name="privacy_checklist">Privacy checklist</string>
@@ -115,5 +108,13 @@
     <plurals name="privacy_checks_waiting">
         <item quantity="one">%1$d check could not run · %2$s</item>
         <item quantity="other">%1$d checks could not run · %2$s</item>
+    </plurals>
+    <string name="privacy_hero_blocked">blocked</string>
+    <string name="privacy_flows_open_label">open now</string>
+    <string name="privacy_flows_allowed_label">allowed</string>
+    <string name="privacy_flows_refused_label">refused</string>
+    <plurals name="privacy_checks_waiting_mixed">
+        <item quantity="one">%1$d check could not run. See all checks for why.</item>
+        <item quantity="other">%1$d checks could not run. See all checks for why.</item>
     </plurals>
 </resources>
