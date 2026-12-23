@@ -1,5 +1,19 @@
 package app.adzero.feature.filters
 
+import android.text.format.DateUtils
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import app.adzero.design.AzSegmented
+import app.adzero.design.AzSheetHeader
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -117,83 +131,81 @@ fun FiltersScreen(
     onUpdateInterval: (hours: Long) -> Unit = {},
     onUnmeteredOnly: (Boolean) -> Unit = {},
     onAcceptSmaller: (id: Long) -> Unit = {},
-    onOpenThreats: (() -> Unit)? = null,
     ruleNotes: Map<String, RuleNote> = emptyMap(),
     overlap: Map<Long, Int>? = null,
     onCheckOverlap: (() -> Unit)? = null,
+    onUpdateAll: (ids: List<Long>) -> Unit = { ids -> ids.forEach(onUpdateList) },
 ) {
     var askUrl by rememberSaveable { mutableStateOf(false) }
     var acceptSmaller by rememberSaveable { mutableStateOf<Long?>(null) }
     var category by rememberSaveable { mutableStateOf(Category.GENERAL) }
+    var segment by rememberSaveable { mutableIntStateOf(0) }
+    var about by rememberSaveable { mutableStateOf(false) }
+    var details by rememberSaveable { mutableStateOf<Long?>(null) }
     val offered = presets.filter { p -> blocklists.none { it.url == p.url } }
 
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
-        item { ScreenHeader(stringResource(R.string.filters_title), onBack) }
-        onOpenThreats?.let { open ->
-            item {
-                AzGroup {
-                    row {
-                        AzRow(
-                            stringResource(R.string.threats_link),
-                            lead = { AzLeadIcon(painterResource(DesignR.drawable.ic_alert), AdZero.colors.accentText) },
-                            chevron = true,
-                            onClick = open,
-                        )
-                    }
+        item {
+            ScreenHeader(stringResource(R.string.filters_title), onBack) {
+                IconButton({ about = true }) { Icon(painterResource(DesignR.drawable.ic_info), stringResource(R.string.filters_about)) }
+            }
+            Note(stringResource(R.string.filters_lede))
+            AzSegmented(
+                listOf(stringResource(R.string.filters_tab_lists), stringResource(R.string.filters_tab_rules)),
+                segment,
+                { segment = it },
+                Modifier.padding(start = Space.m, end = Space.m, top = Space.sm, bottom = Space.s),
+            )
+        }
+        if (segment == 0) {
+            if (blocklists.isNotEmpty()) item { Summary(blocklists, working, onUpdateAll) }
+            itemsIndexed(blocklists, key = { _, it -> "list-${it.id}" }) { i, list ->
+                BlocklistRow(list, working, overlap?.get(list.id), Modifier.azGroupItem(i, blocklists.size), { onToggleList(list.id, it) }, { details = list.id }) {
+                    acceptSmaller = list.id
                 }
             }
-        }
-        item {
-            SectionTitle(stringResource(R.string.filters_lists))
-            Note(stringResource(R.string.filters_coverage))
-        }
-        itemsIndexed(blocklists, key = { _, it -> "list-${it.id}" }) { i, list ->
-            BlocklistRow(list, working, overlap?.get(list.id), Modifier.azGroupItem(i, blocklists.size), { onToggleList(list.id, it) }, { onUpdateList(list.id) }, { onRemoveList(list.id) }) {
-                acceptSmaller = list.id
+            if (onCheckOverlap != null && blocklists.count { it.enabled } > 1) {
+                item {
+                    AzPillButton(stringResource(R.string.filters_overlap_check), onCheckOverlap, Modifier.padding(start = Space.l, top = Space.sm), enabled = !working)
+                }
             }
-        }
-        if (onCheckOverlap != null && blocklists.count { it.enabled } > 1) {
             item {
-                AzPillButton(stringResource(R.string.filters_overlap_check), onCheckOverlap, Modifier.padding(start = Space.l, top = Space.sm), enabled = !working)
+                SectionTitle(stringResource(R.string.filters_add_title))
+                CategoryPicker(category) { category = it }
+                FlowRow(Modifier.padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    AzPillButton(stringResource(R.string.filters_add_url), { askUrl = true }, enabled = !working)
+                    AzPillButton(stringResource(R.string.filters_add_file), { onAddFileAs(category) }, enabled = !working)
+                }
+                val message = if (working) R.string.filters_working else error?.message
+                if (message != null) {
+                    Text(
+                        stringResource(message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (working) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = Space.l).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
-        }
-        item {
-            CategoryPicker(category) { category = it }
-            FlowRow(Modifier.padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                AzPillButton(stringResource(R.string.filters_add_url), { askUrl = true }, enabled = !working)
-                AzPillButton(stringResource(R.string.filters_add_file), { onAddFileAs(category) }, enabled = !working)
+            if (offered.isNotEmpty()) {
+                item {
+                    SectionTitle(stringResource(R.string.filters_presets))
+                    Text(
+                        stringResource(R.string.filters_presets_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = Space.l, end = Space.l, bottom = Space.s),
+                    )
+                }
+                itemsIndexed(offered, key = { _, it -> "preset-${it.url}" }) { i, p -> PresetRow(p, working, Modifier.azGroupItem(i, offered.size)) { onAddPreset(p) } }
             }
-            val message = if (working) R.string.filters_working else error?.message
-            if (message != null) {
-                Text(
-                    stringResource(message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (working) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = Space.l).semantics { liveRegion = LiveRegionMode.Polite },
-                )
+            item { AutoUpdate(settings, onAutoUpdate, onUpdateInterval, onUnmeteredOnly) }
+        } else {
+            item { RuleEditor(onSetRule) }
+            if (rules.isNotEmpty()) item { Note(stringResource(R.string.filters_rules_separate)) }
+            itemsIndexed(rules, key = { _, it -> "rule-${it.domain}" }) { i, rule ->
+                RuleRow(rule, ruleNotes[rule.domain], Modifier.azGroupItem(i, rules.size)) { onDeleteRule(rule.domain) }
             }
-        }
-        // Rules come before the presets, so the rule field stays on the first screen as in M1.
-        item {
-            SectionTitle(stringResource(R.string.filters_rules))
-            RuleEditor(onSetRule)
-        }
-        if (rules.isNotEmpty()) item { Note(stringResource(R.string.filters_rules_separate)) }
-        itemsIndexed(rules, key = { _, it -> "rule-${it.domain}" }) { i, rule ->
-            RuleRow(rule, ruleNotes[rule.domain], Modifier.azGroupItem(i, rules.size)) { onDeleteRule(rule.domain) }
-        }
-        item { AutoUpdate(settings, onAutoUpdate, onUpdateInterval, onUnmeteredOnly) }
-        if (offered.isNotEmpty()) {
-            item {
-                SectionTitle(stringResource(R.string.filters_presets))
-                Text(
-                    stringResource(R.string.filters_presets_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = Space.l, end = Space.l, bottom = Space.s),
-                )
-            }
-            itemsIndexed(offered, key = { _, it -> "preset-${it.url}" }) { i, p -> PresetRow(p, working, Modifier.azGroupItem(i, offered.size)) { onAddPreset(p) } }
+            item { Spacer(Modifier.height(Space.l)) }
         }
     }
 
@@ -209,6 +221,82 @@ fun FiltersScreen(
             tone = Tone.Warn,
             dismissLabel = stringResource(R.string.filters_cancel),
         )
+    }
+    if (about) {
+        AzDialog(
+            title = stringResource(R.string.filters_about),
+            confirmLabel = stringResource(R.string.filters_ok),
+            onConfirm = { about = false },
+            onDismiss = { about = false },
+            text = stringResource(R.string.filters_coverage),
+            icon = painterResource(DesignR.drawable.ic_info),
+        )
+    }
+    blocklists.find { it.id == details }?.let { list ->
+        ListSheet(
+            list,
+            working,
+            onUpdate = { onUpdateList(list.id) },
+            onRemove = { details = null; onRemoveList(list.id) },
+            onDismiss = { details = null },
+        )
+    }
+}
+
+/** Lists on, names blocked and the newest copy, with one "Update all" for every URL list. */
+@Composable
+private fun Summary(lists: List<Blocklist>, working: Boolean, onUpdateAll: (List<Long>) -> Unit) {
+    val on = lists.filter { it.enabled }
+    val newest = on.maxOfOrNull { it.updatedAt } ?: 0L
+    val urls = lists.filter { it.url != null }.map { it.id }
+    AzGroup(Modifier.padding(bottom = Space.sm)) {
+        row {
+            AzRow(
+                pluralStringResource(R.plurals.filters_summary, on.size, on.size),
+                detail = listOfNotNull(
+                    pluralStringResource(R.plurals.filters_summary_domains, on.sumOf { it.domains }, NumberFormat.getIntegerInstance().format(on.sumOf { it.domains })),
+                    if (newest > 0) stringResource(R.string.filters_summary_updated, ago(newest).replaceFirstChar { it.lowercase() }) else null,
+                ).joinToString(" · "),
+                trailing = if (urls.isNotEmpty()) {
+                    { AzPillButton(stringResource(R.string.filters_update_all), { onUpdateAll(urls) }, enabled = !working) }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+}
+
+/** "5 days ago", "Today": the list rows' age, short enough for one line. */
+private fun ago(time: Long): String =
+    DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
+
+/** A list's details and its rarer actions: the source, the last check, Update and Remove. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ListSheet(list: Blocklist, working: Boolean, onUpdate: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Space.l)) {
+            AzSheetHeader(list.name, Modifier.semantics { heading() }, subtitle = stringResource(list.category.label), icon = painterResource(DesignR.drawable.ic_list))
+            val checked = checkStatus(list)
+            val errorColor = MaterialTheme.colorScheme.error
+            AzGroup(dividerInset = Space.m) {
+                list.url?.let { url -> row { AzRow(stringResource(R.string.filters_source), detail = url) } }
+                checked?.let { status ->
+                    row {
+                        AzRow(
+                            stringResource(R.string.filters_last_check),
+                            detail = status,
+                            detailColor = if (list.lastError == null) Color.Unspecified else errorColor,
+                        )
+                    }
+                }
+            }
+            Row(Modifier.padding(horizontal = Space.l, vertical = Space.m), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                if (list.url != null) AzButton(stringResource(R.string.filters_update), { onUpdate() }, Modifier.weight(1f), kind = AzButtonKind.Tonal, enabled = !working)
+                AzButton(stringResource(R.string.filters_remove), onRemove, Modifier.weight(1f), kind = AzButtonKind.Danger, enabled = !working)
+            }
+        }
     }
 }
 
@@ -283,15 +371,14 @@ private fun BlocklistRow(
     overlap: Int?,
     modifier: Modifier,
     onToggle: (Boolean) -> Unit,
-    onUpdate: () -> Unit,
-    onRemove: () -> Unit,
+    onOpen: () -> Unit,
     onAcceptSmaller: () -> Unit,
 ) {
-    val status = checkStatus(list)
+    val failed = list.lastError != null
     Column(modifier) {
         Row(
             Modifier.fillMaxWidth()
-                .toggleable(list.enabled, role = Role.Switch, onValueChange = onToggle)
+                .clickable(onClickLabel = stringResource(R.string.filters_details), onClick = onOpen)
                 .heightIn(min = 60.dp)
                 .padding(horizontal = Space.m, vertical = Space.s),
             horizontalArrangement = Arrangement.spacedBy(Space.m),
@@ -303,12 +390,7 @@ private fun BlocklistRow(
                     stringResource(list.category.label) + " · " + if (list.updatedAt == 0L) {
                         stringResource(R.string.filters_not_downloaded)
                     } else {
-                        pluralStringResource(
-                            R.plurals.filters_domains,
-                            list.domains,
-                            NumberFormat.getIntegerInstance().format(list.domains),
-                            DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(list.updatedAt)),
-                        )
+                        pluralStringResource(R.plurals.filters_domains, list.domains, NumberFormat.getIntegerInstance().format(list.domains), ago(list.updatedAt))
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -321,24 +403,13 @@ private fun BlocklistRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (status != null) {
-                    Text(
-                        status,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (list.lastError == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                    )
-                }
+                // Only a problem shows on the row; "Up to date" lives in the details sheet.
+                if (failed) checkStatus(list)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             }
-            AzSwitch(list.enabled, null)
+            AzSwitch(list.enabled, onToggle, Modifier.semantics { contentDescription = list.name })
         }
-        FlowRow(Modifier.padding(start = Space.m, end = Space.m, bottom = Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-            if (list.url != null) AzPillButton(stringResource(R.string.filters_update), onUpdate, enabled = !working)
-            if (list.url != null && list.lastError == ImportError.SHRANK.name) {
-                AzPillButton(stringResource(R.string.filters_smaller_action), onAcceptSmaller, enabled = !working)
-            }
-            TextButton(onRemove, enabled = !working, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                Text(stringResource(R.string.filters_remove))
-            }
+        if (list.url != null && list.lastError == ImportError.SHRANK.name) {
+            AzPillButton(stringResource(R.string.filters_smaller_action), onAcceptSmaller, Modifier.padding(start = Space.m, bottom = Space.sm), enabled = !working)
         }
     }
 }

@@ -64,6 +64,13 @@ class FiltersViewModel @Inject constructor(
     fun removeList(id: Long) = run { overlap.value = null; filters.delete(id) }
 
     fun updateList(id: Long) = import { filters.update(id) }
+
+    /** Updates every list in turn; one failure doesn't stop the rest, and the first one is reported. */
+    fun updateAll(ids: List<Long>) = import {
+        var first: ImportException? = null
+        ids.forEach { id -> try { filters.update(id) } catch (e: ImportException) { first = first ?: e } }
+        first?.let { throw it }
+    }
     fun acceptSmaller(id: Long) = import { filters.update(id, acceptSmaller = true) }
 
     fun setAutoUpdate(on: Boolean) = schedule { settings.setAutoUpdate(on) }

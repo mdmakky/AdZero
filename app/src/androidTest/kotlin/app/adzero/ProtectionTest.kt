@@ -111,8 +111,7 @@ class ProtectionTest {
         tap("Blocking")
         tap("Blocklists and rules")
         waitFor("StevenBlack hosts")
-        // The nav bar leaves less room, so the rule field starts below the fold.
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasSetTextAction())
+        tap("My rules")
         compose.onNode(hasSetTextAction()).performTextInput("iana.org")
         compose.onNodeWithText("Block").performSemanticsAction(SemanticsActions.OnClick) // the keyboard is still moving
         compose.waitUntil(5_000) {
