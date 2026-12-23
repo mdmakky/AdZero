@@ -1,5 +1,13 @@
 package app.adzero.feature.filters
 
+import app.adzero.design.AzSnackbar
+import app.adzero.data.Download
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
@@ -134,6 +142,7 @@ fun FiltersScreen(
     overlap: Map<Long, Int>? = null,
     onCheckOverlap: (() -> Unit)? = null,
     onUpdateAll: (ids: List<Long>) -> Unit = { ids -> ids.forEach(onUpdateList) },
+    progress: Download? = null,
 ) {
     var askUrl by rememberSaveable { mutableStateOf(false) }
     var acceptSmaller by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -144,7 +153,11 @@ fun FiltersScreen(
     var adding by rememberSaveable { mutableStateOf(false) }
     var askFile by rememberSaveable { mutableStateOf(false) }
 
-    val message = if (working) R.string.filters_working else error?.message
+    // A failed add or update is news, not a state: a snackbar, while the row keeps the short status.
+    val snackbar = remember { SnackbarHostState() }
+    val res = LocalResources.current
+    LaunchedEffect(error) { error?.let { snackbar.showSnackbar(res.getString(it.message)) } }
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
             ScreenHeader(stringResource(R.string.filters_title), onBack) {
@@ -178,7 +191,7 @@ fun FiltersScreen(
                     kind = AzButtonKind.Tonal,
                     enabled = !working,
                 )
-                message?.let { StatusLine(it, working) }
+                if (working) DownloadProgress(progress)
             }
             item { AutoUpdate(settings, onAutoUpdate, onUpdateInterval, onUnmeteredOnly) }
         } else {
@@ -189,6 +202,8 @@ fun FiltersScreen(
             }
             item { Spacer(Modifier.height(Space.l)) }
         }
+    }
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = Space.l)) { AzSnackbar(it) }
     }
 
     if (adding) {
@@ -243,6 +258,28 @@ fun FiltersScreen(
     }
 }
 
+/** "Downloading HaGeZi Light · 45%" with a bar; "Checking the list…" once the download is in. */
+@Composable
+private fun DownloadProgress(progress: Download?) {
+    val total = progress?.total ?: -1
+    val done = progress != null && total > 0 && progress.read >= total
+    val text = when {
+        progress == null -> stringResource(R.string.filters_working)
+        done -> stringResource(R.string.filters_checking, progress.name)
+        total > 0 -> stringResource(R.string.filters_downloading_percent, progress.name, (progress.read * 100 / total).toInt())
+        else -> stringResource(R.string.filters_downloading_size, progress.name, "%.1f".format(progress.read / 1_048_576.0))
+    }
+    Column(Modifier.padding(horizontal = Space.l, vertical = Space.s).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val bar = Modifier.fillMaxWidth().padding(top = Space.s)
+        if (total > 0 && !done) {
+            LinearProgressIndicator({ progress!!.read.toFloat() / total }, bar, color = AdZero.colors.accentFill)
+        } else {
+            LinearProgressIndicator(bar, color = AdZero.colors.accentFill)
+        }
+    }
+}
+
 @Composable
 private fun StatusLine(@StringRes message: Int, working: Boolean) = Text(
     stringResource(message),
@@ -288,18 +325,19 @@ fun CatalogScreen(
     error: ImportError?,
     onAdd: (ListPreset) -> Unit,
     onBack: () -> Unit,
+    progress: Download? = null,
 ) {
     var type by rememberSaveable { mutableStateOf<Category?>(null) } // null: all types
     val offered = presets.filter { p -> blocklists.none { it.url == p.url } }
     val shown = offered.filter { type == null || it.category == type }
-    val message = if (working) R.string.filters_working else error?.message
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
             ScreenHeader(stringResource(R.string.filters_presets), onBack)
             Note(stringResource(R.string.filters_presets_body))
             // Only the types on offer; "All" first.
-            FlowRow(
-                Modifier.padding(horizontal = Space.l, vertical = Space.s).testTag(PRESET_TYPES_TAG),
+            // One line that scrolls sideways: with a large font, wrapped chips pushed the lists down.
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.l, vertical = Space.s).testTag(PRESET_TYPES_TAG),
                 horizontalArrangement = Arrangement.spacedBy(Space.s),
             ) {
                 (listOf(null) + Category.entries.filter { c -> offered.any { it.category == c } }).forEach { c ->
@@ -311,7 +349,7 @@ fun CatalogScreen(
                     )
                 }
             }
-            message?.let { StatusLine(it, working) }
+            if (working) DownloadProgress(progress) else error?.let { StatusLine(it.message, false) }
         }
         if (offered.isEmpty()) item { Note(stringResource(R.string.filters_presets_none)) }
         itemsIndexed(shown, key = { _, it -> "preset-${it.url}" }) { i, p -> PresetRow(p, working, Modifier.azGroupItem(i, shown.size)) { onAdd(p) } }
@@ -431,6 +469,7 @@ private val ImportError.reason: Int
         ImportError.NO_DOMAINS -> R.string.filters_reason_empty
         ImportError.SHRANK -> R.string.filters_reason_other // has its own sentence in checkStatus
         ImportError.DUPLICATE -> R.string.filters_reason_other // only refuses an add; never stored on a list
+        ImportError.REFUSED -> R.string.filters_reason_refused
     }
 
 @Composable
@@ -483,7 +522,17 @@ private fun BlocklistRow(
                     )
                 }
                 // Only a problem shows on the row; "Up to date" lives in the details sheet.
-                if (failed) checkStatus(list)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                if (failed) {
+                    Text(
+                        when {
+                            list.updatedAt == 0L -> stringResource(R.string.filters_row_not_downloaded)
+                            list.lastError == ImportError.SHRANK.name -> stringResource(R.string.filters_row_shrank)
+                            else -> stringResource(R.string.filters_row_failed)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AdZero.colors.warn,
+                    )
+                }
             }
             AzSwitch(list.enabled, onToggle, Modifier.semantics { contentDescription = list.name })
         }
@@ -522,8 +571,12 @@ private fun PresetRow(preset: ListPreset, working: Boolean, modifier: Modifier, 
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(preset.name, style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(R.string.filters_preset_detail, stringResource(preset.category.label), preset.source.removePrefix("https://").removePrefix("github.com/"), preset.licence) +
-                    if (preset.size.isNotEmpty()) " · " + stringResource(R.string.filters_preset_size, preset.size) else "",
+                stringResource(preset.category.label) + if (preset.size.isNotEmpty()) " · " + stringResource(R.string.filters_preset_size, preset.size) else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                stringResource(R.string.filters_preset_detail, preset.source.removePrefix("https://").removePrefix("github.com/"), preset.licence.substringBefore(",")),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -659,4 +712,5 @@ private val ImportError.message: Int
         ImportError.NO_DOMAINS -> R.string.filters_error_empty
         ImportError.SHRANK -> R.string.filters_error_shrank
         ImportError.DUPLICATE -> R.string.filters_error_duplicate
+        ImportError.REFUSED -> R.string.filters_error_refused
     }
