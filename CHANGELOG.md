@@ -1,10 +1,27 @@
 # Changelog
 
-AdZero is distributed as a direct APK (and on F-Droid if the reproducibility check allows it; see `docs/m5/lane-lr.md`). Versions follow `0.MINOR.PATCH`; the version code is `MINOR * 1000 + PATCH` (`docs/m5/README.md`, D18).
+AdZero is distributed as a direct APK (and on F-Droid if the reproducibility check allows it; see `docs/m5/lane-lr.md`). The version code is `MAJOR * 10000 + MINOR * 1000 + PATCH`, computed from the version name (`docs/m8/release.md`; D18 keeps 0.x until the owner calls 1.0).
 
-## 0.5.0 (version code 5000), unreleased
+## 0.8.0 (version code 8000), unreleased
 
-The first public release. It contains everything built in milestones M1 to M4, plus the M5 work that is merged before the release is tagged.
+The first public release, replacing the untagged 0.5.0 (version code 5000). It contains everything built in milestones M1 to M8.
+
+### M8: privacy ecosystem and release
+- Encrypted backups: export can protect the file with a password (PBKDF2-HMAC-SHA256, 600,000 rounds, then AES-256-GCM). Restore asks for the password, then shows the usual preview, including automation rules. It says the file has not been changed since it was saved. A wrong password or a changed file is refused, and nothing is restored. Unencrypted backups from earlier versions still restore. AdZero never stores the password and never uploads a backup.
+- Community filters:
+  - Three more vetted HaGeZi lists (Multi Normal, Multi Pro, Pop-Up Ads), with licence and size shown.
+  - Basic adblock lines (`||name^`) are read.
+  - A list already added, by address or by identical content, is refused.
+  - Your own rules get notes: already blocked by a list, allowing a name a threat list blocks, or overriding a rule for a parent name.
+  - "Check overlap" shows how much of each list your other lists already cover.
+  - A coverage note explains false positives and what DNS filtering cannot block.
+- Release:
+  - Gradle dependency verification (SHA-256 of every downloaded artifact).
+  - The version code is computed from the version name.
+  - `scripts/release.sh` builds, checks and checksums the release.
+  - `scripts/apkcompare.py` compares a published APK with a local build apart from its signature.
+  - Install and upgrade guide, F-Droid metadata draft (`docs/m8/release.md`).
+- Polish: an onboarding page on what AdZero asks for (VPN connection, optional Usage access and tiles). Settings can add the Quick Settings tiles through Android's own prompt on Android 13 and later, and explains how below that. The store description now covers M6 to M8.
 
 ### M7: advanced protection
 - Encrypted DNS: DNS over TLS alongside DNS over HTTPS, for Cloudflare and Quad9 or a custom resolver. A custom resolver is checked with a real lookup before it is saved, and every failure has a plain explanation. An optional encrypted fallback takes over when the main resolver stops answering. The live health of both resolvers is shown. Lookups are never sent unencrypted.
