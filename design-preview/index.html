@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>AdZero · design prototype</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!--
+THESIS: The filter at work, in plain sight. Home answers "am I protected?" in one glance and shows the decisions being made, instead of a dashboard of cards and a menu of links.
+OWN-WORLD: Charcoal ground, three slate surface steps, 1px hairlines, one violet (#7658F6) used only where AdZero acts (on, blocked, primary action). Hanken Grotesk with tabular numerals. Grouped inset lists, drawn 1.75px icons, Material 3 structure (navigation bar, large top app bar, sheets, switches).
+STORY: Glance at the state, see the live tape of decisions, fix a false positive in two taps, go one level deeper for every detail.
+FIRST VIEWPORT: Top bar (wordmark, profile, settings). State block: mark, "Protected" at display size, one context line, wide power switch. Ledger line of today's counts. Live tape. Navigation bar: Home, Protection, Apps, Insights.
+FORM: brief-pinned direction (owner, 2026-12-23); no concept roll.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 5 6.2v5.6c0 4.2 2.9 7.4 7 8.7 4.1-1.3 7-4.5 7-8.7V6.2z"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></symbol>
+    <symbol id="i-insights" viewBox="0 0 24 24"><path d="M4 19.5h16M7 16V11M12 16V6.5M17 16v-3.5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.2 13.4a7.4 7.4 0 0 0 0-2.8l1.9-1.4-1.9-3.3-2.2.9a7.3 7.3 0 0 0-2.4-1.4L14.3 3h-3.8l-.3 2.4a7.3 7.3 0 0 0-2.4 1.4l-2.2-.9-1.9 3.3 1.9 1.4a7.4 7.4 0 0 0 0 2.8l-1.9 1.4 1.9 3.3 2.2-.9a7.3 7.3 0 0 0 2.4 1.4l.3 2.4h3.8l.3-2.4a7.3 7.3 0 0 0 2.4-1.4l2.2.9 1.9-3.3z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3 19.5h18z"/><path d="M12 10v4.2M12 16.8v.2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r=".6"/><circle cx="4.8" cy="12" r=".6"/><circle cx="4.8" cy="17.5" r=".6"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.5 8.5 4.5 8.5-4.5"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3.5 5.5 13.5H12l-1 7 7.5-10H12z"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.5 9.5a12 12 0 0 1 17 0M6.5 12.8a7.7 7.7 0 0 1 11 0M9.5 16a3.5 3.5 0 0 1 5 0"/><circle cx="12" cy="18.8" r=".7"/></symbol>
+    <symbol id="i-cell" viewBox="0 0 24 24"><path d="M5 19.5v-3M9.7 19.5v-6M14.3 19.5v-9M19 19.5v-12"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.5 5.4 3.5 8.5s-1.1 5.9-3.5 8.5c-2.4-2.6-3.5-5.4-3.5-8.5S9.6 6.1 12 3.5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3.5 12.5H8l2-5 4 10 2-5h4.5"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="4.5" rx="1.2"/><path d="M5.5 9v9.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9M10 13h4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l.8 12a1 1 0 0 0 1 .9h6.4a1 1 0 0 0 1-.9L17 7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/></symbol>
+    <symbol id="i-tile" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7.5h11l-3-3M17 16.5H6l3 3"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+  </defs>
+</svg>
+
+<div class="stage">
+  <aside class="rail" aria-label="Prototype screens">
+    <div class="rail-head">
+      <div class="rail-brand"><span class="mark-mini" aria-hidden="true"></span>AdZero</div>
+      <p class="rail-sub">Design prototype · not the app</p>
+    </div>
+    <nav class="rail-nav" id="railNav"></nav>
+    <div class="rail-foot">
+      <p><strong>Prototype data.</strong> Every number, domain and app here is invented for review. The app shows only what its engine confirms.</p>
+      <div class="rail-controls">
+        <label class="rail-check"><input type="checkbox" id="optOff"> Start with protection off</label>
+        <label class="rail-check"><input type="checkbox" id="optLight"> Light theme</label>
+        <label class="rail-select">Dark palette
+          <select id="optPalette">
+            <option value="graphite">A · Neutral graphite (current)</option>
+            <option value="ink">B · Violet ink (recommended)</option>
+            <option value="oled">C · OLED black</option>
+            <option value="warm">D · Warm graphite</option>
+          </select>
+        </label>
+        <label class="rail-select">Accent colour
+          <select id="optAccent">
+            <option value="violet">Violet #7658F6 (current)</option>
+            <option value="teal">Signal teal</option>
+            <option value="lime">Acid lime</option>
+            <option value="ember">Ember orange</option>
+            <option value="blue">Clear blue</option>
+            <option value="mangrove">Mangrove green</option>
+            <option value="mono">Mono white</option>
+          </select>
+        </label>
+        <label class="rail-check"><input type="checkbox" id="optGlow"> Glow behind the mark</label>
+      </div>
+    </div>
+  </aside>
+
+  <main class="device-wrap">
+    <div class="device" id="device">
+      <div class="statusbar" aria-hidden="true">
+        <span class="sb-time">9:41</span>
+        <span class="sb-right"><span class="sb-tag">Prototype data</span>
+          <svg class="sb-ic"><use href="#i-wifi"/></svg><svg class="sb-ic"><use href="#i-cell"/></svg><span class="sb-batt"></span></span>
+      </div>
+      <div class="viewport" id="viewport"></div>
+      <nav class="navbar" id="navbar" aria-label="Main"></nav>
+      <div class="scrim" id="scrim" hidden></div>
+      <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
+      <section class="dialog" id="dialog" role="alertdialog" aria-modal="true" hidden></section>
+      <div class="snackbar" id="snackbar" role="status" aria-live="polite" hidden></div>
+    </div>
+  </main>
+</div>
+
+<button class="screens-fab" id="screensFab" aria-label="Choose a screen">Screens</button>
+<script src="app.js"></script>
+</body>
+</html>
