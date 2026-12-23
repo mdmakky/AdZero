@@ -187,9 +187,14 @@ internal fun Hero(totals: List<DayTotal>) {
 private fun ChecklistSummary(result: ScoreResult, onOpenChecks: () -> Unit, onFix: (CheckId) -> Unit) {
     Column(Modifier.testTag(PrivacyTags.CHECKLIST)) {
         SectionTitle(stringResource(R.string.privacy_checklist_summary))
-        ScoreLine(result)
-        val open = result.checks.filter { it is CheckResult.Failed || it is CheckResult.CouldNotCheck }
-        if (open.isEmpty()) Body(stringResource(R.string.privacy_all_passed))
+        // Several checks that could not run for one reason (usually: protection is off) read as one line, not a row
+        // each; that line also says why there is no number. The full list is on the checks screen.
+        val waiting = result.checks.filterIsInstance<CheckResult.CouldNotCheck>()
+        val reason = waiting.map { it.reason }.distinct().singleOrNull()?.takeIf { waiting.size > 1 }
+        if (reason == null) ScoreLine(result)
+        else Body(pluralStringResource(R.plurals.privacy_checks_waiting, waiting.size, waiting.size, reason), Modifier.testTag(PrivacyTags.SCORE))
+        val open = result.checks.filter { it is CheckResult.Failed || (it is CheckResult.CouldNotCheck && reason == null) }
+        if (open.isEmpty() && waiting.isEmpty()) Body(stringResource(R.string.privacy_all_passed))
         if (open.isNotEmpty()) {
             AzGroup(Modifier.padding(top = Space.sm), dividerInset = CHECK_INSET) { open.forEach { row { CheckRow(it, onFix) } } }
         }

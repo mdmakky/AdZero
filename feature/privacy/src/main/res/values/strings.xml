@@ -112,4 +112,8 @@
     <string name="checks_points">%1$d points</string>
     <string name="privacy_listed_in">Listed in: %1$s</string>
     <string name="privacy_threat_note">These lists name sites reported as malicious or phishing by their publishers. A listing is not proof that this site, or the app that looked it up, is harmful, and lists can be wrong.</string>
+    <plurals name="privacy_checks_waiting">
+        <item quantity="one">%1$d check could not run · %2$s</item>
+        <item quantity="other">%1$d checks could not run · %2$s</item>
+    </plurals>
 </resources>

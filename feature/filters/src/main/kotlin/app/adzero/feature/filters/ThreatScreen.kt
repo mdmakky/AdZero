@@ -1,5 +1,12 @@
 package app.adzero.feature.filters
 
+import app.adzero.design.R as DesignR
+import app.adzero.design.AzDialog
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -29,7 +36,6 @@ import java.util.concurrent.TimeUnit
 object ThreatTags {
     const val LIST = "threat_list"
     const val ADD = "threat_add"
-    const val NONE = "threat_none"
 }
 
 /** Days after which a threat list counts as out of date (health and this screen agree). */
@@ -57,16 +63,19 @@ fun ThreatScreen(
     val threats = lists.filter { it.category == Category.MALWARE }
     val available = presets.filter { p -> p.category == Category.MALWARE && threats.none { it.url == p.url } }
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
+    var about by rememberSaveable { mutableStateOf(false) }
+    val recommended = presets.firstOrNull { it.category == Category.MALWARE } // the lightest, listed first
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
-            ScreenHeader(stringResource(R.string.threats_title), onBack)
+            ScreenHeader(stringResource(R.string.threats_title), onBack) {
+                IconButton({ about = true }) { Icon(painterResource(DesignR.drawable.ic_info), stringResource(R.string.threats_about)) }
+            }
             Note(stringResource(R.string.threats_body))
             // Only the problem case: threat lists change daily, so say so when updates are off.
             if (!autoUpdate) Note(stringResource(R.string.threats_auto_off))
             if (working) DownloadProgress(progress)
         }
-        if (threats.isEmpty()) item { Note(stringResource(R.string.threats_none), Modifier.testTag(ThreatTags.NONE)) }
-        else item { SectionTitle(stringResource(R.string.threats_installed)) }
+        if (threats.isNotEmpty()) item { SectionTitle(stringResource(R.string.threats_installed)) }
         itemsIndexed(threats, key = { _, l -> l.id }) { i, l ->
             val stale = l.enabled && l.updatedAt > 0 && now - l.updatedAt > TimeUnit.DAYS.toMillis(THREAT_STALE_DAYS)
             BlocklistRow(l, working, null, Modifier.azGroupItem(i, threats.size).testTag(ThreatTags.LIST), { onToggle(l.id, it) }, { details = l.id }, stale)
@@ -74,16 +83,28 @@ fun ThreatScreen(
         if (available.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.threats_available)) }
             itemsIndexed(available, key = { _, p -> p.url }) { i, p ->
+                // Size first: it stands in for the old "bigger lists take more memory" note. Source and licence stay visible before adding.
+                val size = if (p.size.isNotEmpty()) stringResource(R.string.filters_preset_size, p.size) + " · " else ""
                 AzRow(
                     p.name,
                     Modifier.azGroupItem(i, available.size),
-                    detail = "${p.source.removePrefix("https://").removePrefix("github.com/")} · ${p.licence.substringBefore(",")}",
+                    detail = size + "${p.source.removePrefix("https://").removePrefix("github.com/").substringBefore("/")} · ${p.licence.substringBefore(",")}",
+                    value = if (p == recommended) stringResource(R.string.threats_recommended) else null,
                     trailing = { AzPillButton(stringResource(R.string.threats_add), { onAdd(p) }, Modifier.testTag(ThreatTags.ADD), enabled = !working) },
                 )
             }
-            item { Note(stringResource(R.string.threats_memory), Modifier.padding(top = Space.s)) }
         }
-        item { Note(stringResource(R.string.threats_not_proof), Modifier.padding(vertical = Space.m)) }
+        item { Spacer(Modifier.height(Space.l)) }
+    }
+    if (about) {
+        AzDialog(
+            title = stringResource(R.string.threats_about),
+            confirmLabel = stringResource(R.string.filters_ok),
+            onConfirm = { about = false },
+            onDismiss = { about = false },
+            text = listOf(R.string.threats_source, R.string.threats_memory, R.string.threats_not_proof).map { stringResource(it) }.joinToString("\n\n"),
+            icon = painterResource(DesignR.drawable.ic_info),
+        )
     }
     details?.let { id -> threats.find { it.id == id } }?.let { l ->
         ListSheet(

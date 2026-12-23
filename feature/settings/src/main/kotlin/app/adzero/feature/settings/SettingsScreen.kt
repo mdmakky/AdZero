@@ -133,8 +133,8 @@ fun DnsSection(settings: Settings, onDnsProviderChange: (DnsProvider) -> Unit, o
         row {
             AzRow(
                 stringResource(R.string.settings_dns_advanced),
-                detail = stringResource(R.string.settings_dns_current, settings.primary.protocol.label, settings.primary.label) +
-                    (settings.fallback?.let { " · " + stringResource(R.string.settings_dns_with_fallback, it.label) } ?: ""),
+                // The fallback is on the Encrypted DNS screen; the row names only the server in use.
+                detail = stringResource(R.string.settings_dns_current, settings.primary.protocol.label, settings.primary.label),
                 lead = { Tile(DesignR.drawable.ic_lock) },
                 chevron = true,
                 onClick = onOpenEncryptedDns,

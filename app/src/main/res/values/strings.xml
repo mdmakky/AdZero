@@ -27,14 +27,14 @@
     <string name="tab_activity">Activity</string>
     <string name="tab_advanced">Advanced</string>
     <!-- Protection tab -->
-    <string name="hub_protection_lede">What AdZero blocks, and how your lookups leave the phone.</string>
+    <string name="hub_protection_lede">What gets blocked, and where lookups go.</string>
     <string name="hub_filters">Blocklists and rules</string>
     <string name="hub_filters_detail">Lists, and rules of your own</string>
     <string name="hub_threats">Threat protection</string>
     <string name="hub_threats_detail">Malware and phishing lists</string>
     <string name="hub_switch">Switch automatically</string>
     <string name="hub_blocked">What’s blocked</string>
-    <string name="hub_advanced_lede">Extra control for people who want it. Everything here is optional.</string>
+    <string name="hub_advanced_lede">Optional extra controls.</string>
     <string name="hub_per_app">Per-app control</string>
     <string name="hub_firewall">App firewall</string>
     <string name="hub_on">On</string>
