@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdZero documentation: install and use</title>
+<meta name="description" content="How to install AdZero on Android, what it asks for, and how blocking, the app firewall, profiles and backups work.">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script src="main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg hidden>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="mark" viewBox="0 0 74 100"><rect x="5.5" y="5.5" width="63" height="89" rx="31.5"/><path d="M26.6 64 47.4 36"/></symbol>
+</svg>
+<header class="bar">
+  <div class="wrap bar-in">
+    <a class="brand" href="index.html" aria-label="AdZero home"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>AdZero</a>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html#features">Features</a>
+      <a href="index.html#how">How it works</a>
+      <a href="index.html#privacy">Privacy</a>
+      <a href="index.html#faq">Questions</a>
+      <a href="docs.html" aria-current="page">Docs</a>
+    </nav>
+    <a class="btn btn-s" href="docs.html#install">Get AdZero</a>
+    <details class="menu">
+      <summary aria-label="Menu"><span></span></summary>
+      <nav aria-label="Mobile">
+        <a href="index.html#features">Features</a>
+        <a href="index.html#how">How it works</a>
+        <a href="index.html#privacy">Privacy</a>
+        <a href="index.html#faq">Questions</a>
+        <a href="docs.html" aria-current="page">Docs</a>
+      </nav>
+    </details>
+  </div>
+</header>
+<main id="main" class="wrap doc">
+<nav class="doc-nav" aria-label="On this page"><a href="#install">Install</a><a href="#first">First run</a><a href="#fix">Fix a broken app or site</a><a href="#lists">Blocklists</a><a href="#dns">Encrypted DNS</a><a href="#firewall">App firewall</a><a href="#profiles">Profiles and automation</a><a href="#backup">Backup and upgrade</a><a href="#limits">Limits</a></nav>
+<article>
+<h1>Documentation</h1>
+<p class="lede">How to install AdZero, set it up, and fix things when a block gets in the way.</p>
+<h2 id="install">Install</h2>
+<div class="status"><h3 style="margin:0">Release status</h3><p>AdZero 0.8.0 has not been published yet. There is no official download, so treat any APK offered elsewhere as unofficial. The signed APK, its checksum and the signing certificate fingerprint will be linked here.</p></div>
+<h3>What you need</h3>
+<ul><li>Android 10 or later.</li><li>A 64-bit phone for the app firewall. A 32-bit phone gets DNS blocking only.</li><li>Permission to install apps from your browser or file manager. AdZero is not on Google Play, whose policies don’t allow apps that block ads in other apps.</li></ul>
+<h3>Once the release is out</h3>
+<ol><li>Download <code>AdZero-0.8.0.apk</code> and its <code>.sha256</code> file.</li><li>On a computer, run <code>shasum -a 256 AdZero-0.8.0.apk</code> and check that the result matches the published checksum.</li><li>Open the APK on your phone and allow “install unknown apps” when Android asks.</li></ol>
+<h2 id="first">First run</h2>
+<p>Turn on Protection. Android asks you to allow a VPN connection. It ends on your phone and there is no AdZero server behind it. Android runs one VPN at a time, so another VPN app has to be off.</p>
+<p>Two things are optional. Usage access lets AdZero show data use per app. Quick Settings tiles let you switch protection, the firewall or a profile from the notification shade.</p>
+<p>If you set a Private DNS hostname in Android settings, change it to Automatic. Otherwise sites stop loading while AdZero is on.</p>
+<h2 id="fix">Fix a broken app or site</h2>
+<ol><li>Open Activity, then Log, then Blocked.</li><li>Find the name that was blocked when the problem happened.</li><li>Tap it and choose Always allow. It can take about a minute to apply.</li></ol>
+<p>Your rule covers subdomains and beats every blocklist.</p>
+<h2 id="lists">Blocklists</h2>
+<p>The StevenBlack hosts list is included. Under Blocking, Blocklists and rules you can add HaGeZi and Phishing.Database lists, a URL, or a file. Each list has a category: ads, trackers, malware or general. A bigger list blocks more and is more likely to block something you need.</p>
+<p>Automatic updates are off by default. A failed update keeps the old list.</p>
+<h2 id="dns">Encrypted DNS</h2>
+<p>Choose Cloudflare, Quad9 or your own resolver, over HTTPS or TLS. You can add an encrypted fallback for when the main one stops answering. If none answers, lookups fail. They are never sent unencrypted.</p>
+<h2 id="firewall">App firewall</h2>
+<p>The firewall is experimental and off by default. Find it under Advanced. Each app can be allowed or blocked on Wi-Fi, on mobile data, while roaming, and when the screen is off. Turning it on or off restarts protection, so open connections reconnect. Android system components are never blocked.</p>
+<h2 id="profiles">Profiles and automation</h2>
+<p>A profile holds app rules, the default for other apps, and domain rules. Lists, DNS provider and logging apply to every profile. Switch profiles by hand, on a schedule, or when the screen turns off or the network changes. A profile you choose by hand stays until the next change.</p>
+<h2 id="backup">Backup and upgrade</h2>
+<p>Settings can export your rules, profiles and settings to a file, with an optional password. AdZero never stores the password, so a forgotten one can’t be recovered. Logs and statistics are not included.</p>
+<p>To upgrade, install the new APK over the old one. Android accepts it only if both were signed with the same key.</p>
+<h2 id="limits">Limits</h2>
+<ul><li>Ads served from the same address as the content, as on YouTube and many social feeds, can’t be separated.</li><li>Apps with their own encrypted DNS or fixed server addresses can skip the check.</li><li>Names that exist only on your home or work network don’t resolve while AdZero is on.</li><li>If Android stops AdZero, lookups go unfiltered until it restarts, which can take about 15 minutes.</li><li>A threat list names sites its publisher reported. A listing is not proof, and lists can be wrong.</li></ul>
+</article>
+</main>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <a class="brand" href="index.html"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>AdZero</a>
+      <p>Your Phone. Your Rules.</p>
+    </div>
+    <nav aria-label="Product"><h2>Product</h2><a href="index.html#features">Features</a><a href="index.html#how">How it works</a><a href="index.html#faq">Questions</a></nav>
+    <nav aria-label="Resources"><h2>Resources</h2><a href="docs.html">Documentation</a><a href="docs.html#install">Install</a><a href="privacy.html">Privacy Policy</a></nav>
+    <p class="foot-end">AdZero 0.8.0 for Android 10 or later. Copyright 2026 The AdZero authors. GPL-3.0-or-later. This site sets no cookies and loads nothing from third parties.</p>
+  </div>
+</footer>
+</body>
+</html>
