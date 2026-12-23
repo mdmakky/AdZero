@@ -6,6 +6,26 @@ AdZero is distributed as a direct APK (and on F-Droid if the reproducibility che
 
 The first public release, replacing the untagged 0.5.0 (version code 5000). It contains everything built in milestones M1 to M8.
 
+### Known limitations
+- Memory: in the background AdZero uses about 65 MB on a Samsung S20 (Android 13) with the default list, measured as PSS. That is above the 60 MB goal. Larger lists add a little:
+
+  | Lists | Names | PSS |
+  |---|---|---|
+  | StevenBlack (default) | 92k | 64.7 MB |
+  | StevenBlack + HaGeZi Multi Pro | 332k | 67.1 MB |
+  | StevenBlack + Multi Pro + HaGeZi TIF medium | 616k | 69.0 MB |
+
+  This is accepted for 0.8.0. It is not optimized in this release.
+- Battery use has not been measured.
+- The app firewall is experimental and needs a 64-bit phone. A 32-bit phone gets DNS filtering only.
+- Apps that use their own encrypted DNS skip the blocklists.
+- Live connections are listed only while the firewall is on.
+
+### Fixes from release-candidate testing (RC1)
+- Home keeps the counts and the profile chip on screen on phones with less height.
+- The backup password fields stay above the keyboard and use Next and Done.
+- The Automation screen no longer says protection is off when no condition is set.
+
 ### M8: privacy ecosystem and release
 - Encrypted backups: export can protect the file with a password (PBKDF2-HMAC-SHA256, 600,000 rounds, then AES-256-GCM). Restore asks for the password, then shows the usual preview, including automation rules. It says the file has not been changed since it was saved. A wrong password or a changed file is refused, and nothing is restored. Unencrypted backups from earlier versions still restore. AdZero never stores the password and never uploads a backup.
 - Community filters:

@@ -31,7 +31,7 @@ Done = checked in RC1. Owner = only the owner can do it.
 
 ## Owner steps
 - [ ] Create the release key, store it and record its fingerprint: [signing-checklist.md](signing-checklist.md) steps 1–3.
-- [ ] Build the signed APK from the tag and check its fingerprint: steps 4–6.
+- [ ] Build the signed APK from a normal clone of the release commit, then check signature, fingerprint and checksum: steps 4–7.
 - [ ] Linux reproducibility check: [fdroid-verification.md](fdroid-verification.md) part 1.
 - [ ] Publish the repository, the tag, and the APK with its `.sha256` and certificate SHA-256.
 - [ ] F-Droid metadata and `fdroid build`: [fdroid-verification.md](fdroid-verification.md) part 2, then the merge request.

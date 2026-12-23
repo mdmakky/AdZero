@@ -34,14 +34,15 @@ Background PSS on the S20:
 | Lists | PSS |
 |---|---|
 | Default list (92k names) | 64.7 MB |
-| 616k names (+ HaGeZi Multi Pro and TIF medium) | 69.0 MB |
+| + HaGeZi Multi Pro (332k names) | 67.1 MB |
+| 616k names (+ Multi Pro and TIF medium) | 69.0 MB |
 
-The 60 MB goal was already missed in M5. The large lists add about 4 MB.
+The original 60 MB goal is missed even with the default list; it was already missed in M5. The large lists add about 4 MB. **This is accepted for 0.8.0 as a known limitation** (also listed in `CHANGELOG.md`). No memory optimization is part of this release. The 0.5.0 figure from before the upgrade (53.2 MB) is not comparable: 13.9 MB of it was swapped out after a long idle.
 
 ## Readiness
 RC1 is ready for the owner's release steps, with known limits:
-- the memory goal is not met;
-- the pending device checks above are not done;
+- the memory goal is not met (accepted, above);
+- the device checks in [device-verification.md](device-verification.md#not-verified-on-the-s20) are not done on the S20;
 - reproducibility is unverified on Linux and F-Droid.
 
 Blockers that only the owner can clear:
