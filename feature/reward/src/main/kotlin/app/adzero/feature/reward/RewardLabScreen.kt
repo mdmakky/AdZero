@@ -61,7 +61,7 @@ fun RewardLabScreen(
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(bottom = Space.l)) {
         item {
             ScreenHeader(stringResource(R.string.reward_lab_title), onBack) {
-                AzTips(listOf(stringResource(R.string.reward_lab_how), stringResource(R.string.reward_lab_limits)))
+                AzTips(listOf(R.string.reward_lab_how, R.string.reward_lab_how_app, R.string.reward_lab_limits).map { stringResource(it) })
             }
             Body(stringResource(R.string.reward_lab_lede))
             AppPicker(apps, selected, appName, onSelectApp)

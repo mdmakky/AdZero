@@ -23,11 +23,11 @@ class AutomationScreenTest {
 
     @Test fun noRuleSaysNothingIsSet() {
         show(emptyList())
-        compose.onNodeWithTag(AutomationTags.NOW).assertTextEquals("No condition is set, so none is being watched.")
+        compose.onNodeWithTag(AutomationTags.NOW).assertTextEquals("Nothing set yet. Tap a row to pick a profile.")
     }
 
     @Test fun ruleWithoutSignalsSaysProtectionIsOff() {
         show(listOf(AutomationRule(1, Trigger.SCREEN_OFF, 1)))
-        compose.onNodeWithTag(AutomationTags.NOW).assertTextEquals("Protection is off, so no condition is being watched.")
+        compose.onNodeWithTag(AutomationTags.NOW).assertTextEquals("Paused: protection is off.")
     }
 }
