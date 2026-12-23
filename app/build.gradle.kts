@@ -17,8 +17,14 @@ android {
         applicationId = "app.adzero"
         minSdk = AndroidVersions.MIN
         targetSdk = AndroidVersions.TARGET
-        versionCode = 5000
-        versionName = "0.5.0"
+        // M8 versioning (docs/m8/release.md): versionName is the only source; versionCode =
+        // major*10000 + minor*1000 + patch, so 0.5.0 stays 5000 and every release sorts above the last.
+        // Minor 0-9, patch 0-999. D18: 0.x until the owner calls 1.0.
+        versionName = "0.8.0"
+        versionCode = versionName!!.split('.').map(String::toInt).let { (major, minor, patch) ->
+            require(minor in 0..9 && patch in 0..999) { "versionName $versionName is outside the versionCode scheme" }
+            major * 10000 + minor * 1000 + patch
+        }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // ponytail: no app-wide abiFilters (owner decision pending, docs/m5/README.md). libadzfwd (:firewall) is
         // built for arm64-v8a and x86_64 only, so a 32-bit phone runs the DNS-only tunnel (M1-M4 behaviour) but

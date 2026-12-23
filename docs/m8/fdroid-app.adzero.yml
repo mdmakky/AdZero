@@ -1,0 +1,30 @@
+# Draft for fdroiddata (metadata/app.adzero.yml). Placeholders in <>. See docs/m8/release.md.
+Categories:
+  - Security
+  - Connectivity
+License: GPL-3.0-or-later
+SourceCode: https://<host>/<owner>/AdZero
+IssueTracker: https://<host>/<owner>/AdZero/issues
+Changelog: https://<host>/<owner>/AdZero/blob/HEAD/CHANGELOG.md
+
+AutoName: AdZero
+
+RepoType: git
+Repo: https://<host>/<owner>/AdZero.git
+# Route A only (remove both lines for route B):
+Binaries: https://<host>/<owner>/AdZero/releases/download/v%v/AdZero-%v.apk
+AllowedAPKSigningKeys: <certificate SHA-256, lower case, no colons>
+
+Builds:
+  - versionName: 0.8.0
+    versionCode: 8000
+    commit: <full commit hash of v0.8.0>
+    subdir: app
+    gradle:
+      - yes
+    ndk: 28.2.13676358
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.8.0
+CurrentVersionCode: 8000

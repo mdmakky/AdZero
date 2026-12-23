@@ -9,3 +9,6 @@ local.properties
 *.keystore
 keystore.properties
 *.p12
+
+# M8: release outputs (scripts/release.sh)
+/release/
