@@ -34,13 +34,13 @@ import app.adzero.data.PrivacyStats
 import app.adzero.data.RewardAppSettings
 import app.adzero.data.SettingsRepository
 import app.adzero.engine.DnsEngine
+import app.adzero.engine.DomainHints
 import app.adzero.engine.FallbackUpstream
+import app.adzero.engine.Filter
+import app.adzero.engine.FirewallPolicy
 import app.adzero.engine.Resolver
 import app.adzero.engine.ResolverHealth
 import app.adzero.engine.ResolverStatus
-import app.adzero.engine.DomainHints
-import app.adzero.engine.Filter
-import app.adzero.engine.FirewallPolicy
 import app.adzero.engine.TunnelProcessor
 import app.adzero.firewall.FirewallSession
 import app.adzero.firewall.FirewallSupport
@@ -61,8 +61,11 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
@@ -73,6 +76,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 
 /**
@@ -104,7 +108,7 @@ class AdZeroVpnService : VpnService() {
     private var stopping: Job? = null
     private var lastStartId = 0
     /** Lockdown as last read from a running tunnel: Android answers false until one is established. */
-    @Volatile private var lockdownSeen = false
+    private val lockdownSeen = MutableStateFlow(false)
 
     /** The same for Banking Mode, which also needs an answer before the first tunnel. */
     @Volatile private var lockdownKnown = false
@@ -244,11 +248,6 @@ class AdZeroVpnService : VpnService() {
                 if (!runTunnel()) return ProtectionState.OFF_REVOKED
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: ModeChanged) {
-                failures = 0
-                // Not ON until the new tunnel is up: between the two, traffic briefly goes around AdZero.
-                protection.set(ProtectionState.STARTING)
-                continue // rebuild the tunnel with the other routes at once
             } catch (e: Exception) {
                 Log.e(TAG, "Tunnel failed", e)
             }
@@ -259,70 +258,127 @@ class AdZeroVpnService : VpnService() {
         }
     }
 
-    /** Runs until cancelled or broken. Returns false if Android refuses the tunnel for lack of consent. */
+    /**
+     * Runs until cancelled or broken. Returns false if Android refuses the tunnel for lack of consent. A mode change
+     * replaces the tunnel without a gap ([TunnelHandover]).
+     */
     private suspend fun runTunnel(): Boolean = coroutineScope {
-        // One collection of the filter per tunnel: its first value builds the engine, later ones replace it.
-        // Before M5 the engine took `first()` and a second collector compiled every list again (spike S-F).
-        val filterUpdates = filters.filter.conflate().produceIn(this)
+        // A 32-bit-only phone has no native forwarder: DNS-only whatever the setting (a restore can turn it on).
+        // ponytail: there lockdown gets the DNS-only tunnel, which cuts other traffic off; the privacy check tells the
+        // user to turn lockdown off. A Kotlin forwarder would be the fix if such phones matter.
+        val wanted = combine(settings.settings.map { it.firewallEnabled }.distinctUntilChanged(), lockdownSeen) { firewallOn, lockdown ->
+            when {
+                !FirewallSupport.available -> TunnelMode.DNS_ONLY
+                firewallOn -> TunnelMode.FIREWALL
+                lockdown -> TunnelMode.OPEN
+                else -> TunnelMode.DNS_ONLY
+            }
+        }.stateIn(this)
         try {
-            runTunnel(filterUpdates)
+            // A supervisor: a replacement that cannot load its filter must not take the running tunnel down with it.
+            supervisorScope {
+                try {
+                    TunnelHandover(wanted) { prepare(it, this) }.run()
+                } finally {
+                    coroutineContext.cancelChildren()
+                }
+            }
         } finally {
-            filterUpdates.cancel()
+            coroutineContext.cancelChildren()
         }
     }
 
-    private suspend fun runTunnel(filterUpdates: ReceiveChannel<Filter>): Boolean {
-        // A 32-bit-only phone has no native forwarder: DNS-only whatever the setting (a restore can turn it on).
-        val firewallOn = FirewallSupport.available && settings.settings.first().firewallEnabled
-        // Lockdown blocks whatever the tunnel does not carry, so M1's DNS-only routes would cut every app
-        // off. Under lockdown the full tunnel runs, and with the firewall off it allows every app.
-        // The first tunnel after lockdown is turned on is DNS-only and gets rebuilt within moments.
-        // ponytail: on a 32-bit-only phone lockdown gets the DNS-only tunnel, which cuts other traffic off; the
-        // privacy check tells the user to turn lockdown off. A Kotlin forwarder would be the fix if such phones matter.
-        val lockdown = FirewallSupport.available && lockdownSeen
-        // The firewall's rules are loaded before the tunnel opens, so no flow is decided without them.
-        val firstPolicy = when {
-            firewallOn -> firewall.policy.first()
-            lockdown -> FirewallPolicy.OPEN
-            else -> null
-        }
-        val provider = settings.settings.map { it.primary to it.fallback }.distinctUntilChanged()
-        val sockets = ProtectedSocketFactory(this)
-        // Primary, then an encrypted fallback; never plaintext (M7).
-        fun build(r: Pair<Resolver, Resolver?>): FallbackUpstream {
-            val (p, f) = r
-            protection.resolvers.value = ResolverStatus(ResolverHealth(p.label, null, null), f?.let { ResolverHealth(it.label, null, null) }, false)
-            return FallbackUpstream(p.label, p.upstream(sockets), f?.label, f?.upstream(sockets), SystemClock::elapsedRealtime) {
-                protection.resolvers.value = it
+    /** Loads everything a tunnel needs before it opens, so no lookup slips through unfiltered and no flow undecided. */
+    private suspend fun prepare(mode: TunnelMode, scope: CoroutineScope): Tunnel {
+        // One collection of the filter per tunnel: its first value builds the engine, later ones replace it.
+        // Before M5 the engine took `first()` and a second collector compiled every list again (spike S-F).
+        val filterUpdates = filters.filter.conflate().produceIn(scope)
+        try {
+            val filter = filterUpdates.receive()
+            val firstPolicy = when (mode) {
+                TunnelMode.FIREWALL -> firewall.policy.first()
+                TunnelMode.OPEN -> FirewallPolicy.OPEN
+                TunnelMode.DNS_ONLY -> null
             }
+            return ServiceTunnel(mode, firstPolicy, filter, filterUpdates, resolvers.first())
+        } catch (e: Throwable) {
+            filterUpdates.cancel()
+            throw e
         }
-        // Everything is loaded before the tunnel opens, so no lookup slips through unfiltered.
-        val upstream = AtomicReference(build(provider.first()))
-        val engine = DnsEngine(upstream.get(), filterUpdates.receive(), SystemClock::elapsedRealtime) {
+    }
+
+    private val resolvers get() = settings.settings.map { it.primary to it.fallback }.distinctUntilChanged()
+
+    /**
+     * One VPN interface and what serves it. Until [serve] runs it changes nothing outside itself, because the tunnel it
+     * replaces is still in use.
+     */
+    private inner class ServiceTunnel(
+        private val mode: TunnelMode,
+        private val firstPolicy: FirewallPolicy?,
+        filter: Filter,
+        private val filterUpdates: ReceiveChannel<Filter>,
+        private val firstResolvers: Pair<Resolver, Resolver?>,
+    ) : Tunnel {
+        private val sockets = ProtectedSocketFactory(this@AdZeroVpnService)
+        private val upstream = AtomicReference(build(firstResolvers))
+        private val engine = DnsEngine(upstream.get(), filter, SystemClock::elapsedRealtime) {
             protection.count(it)
             hints.record(it)
             events.record(it)
             stats.record(it)
             adActivity.record(it)
         }
-        engine.onSelfTest = { protection.selfTests.tryEmit(it) }
-        val connectivity = getSystemService(ConnectivityManager::class.java)
-        val askers = Askers(connectivity)
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = changed()
-            override fun onLost(network: Network) = changed()
-            private fun changed() {
-                upstream.get().reset()
-                protection.networkChanges++
-                protection.lastNetworkChange = System.currentTimeMillis()
+        private var tun: ParcelFileDescriptor? = null
+
+        // Primary, then an encrypted fallback; never plaintext (M7).
+        private fun build(r: Pair<Resolver, Resolver?>): FallbackUpstream {
+            val (p, f) = r
+            return FallbackUpstream(p.label, p.upstream(sockets), f?.label, f?.upstream(sockets), SystemClock::elapsedRealtime) {
+                protection.resolvers.value = it
             }
-            override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) =
-                protection.setPrivateDns(link.privateDnsServerName)
         }
-        val tun = establish(full = firstPolicy != null) ?: return false
-        protection.engine = engine
-        try {
-            tun.use {
+
+        private fun publish(r: Pair<Resolver, Resolver?>) {
+            val (p, f) = r
+            protection.resolvers.value = ResolverStatus(ResolverHealth(p.label, null, null), f?.let { ResolverHealth(it.label, null, null) }, false)
+        }
+
+        override fun establish(): Boolean {
+            tun = establish(mode)
+            return tun != null
+        }
+
+        override fun close() {
+            filterUpdates.cancel()
+            try {
+                upstream.get().close()
+            } finally {
+                tun?.close()
+            }
+        }
+
+        override suspend fun serve() {
+            val tun = checkNotNull(tun)
+            engine.onSelfTest = { protection.selfTests.tryEmit(it) }
+            val connectivity = getSystemService(ConnectivityManager::class.java)
+            val askers = Askers(connectivity)
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = changed()
+                override fun onLost(network: Network) = changed()
+                private fun changed() {
+                    upstream.get().reset()
+                    protection.networkChanges++
+                    protection.lastNetworkChange = System.currentTimeMillis()
+                }
+                override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) =
+                    protection.setPrivateDns(link.privateDnsServerName)
+            }
+            publish(firstResolvers)
+            protection.engine = engine
+            // The firewall tunnel this one replaces may have pinned its network; DNS-only follows Android's default.
+            if (mode == TunnelMode.DNS_ONLY) setUnderlyingNetworks(null)
+            try {
                 coroutineScope {
                     // After each compile, once the tunnel is up: off the lookup path and out of tunnel start (C-3).
                     launch {
@@ -361,10 +417,11 @@ class AdZeroVpnService : VpnService() {
                         }
                     }
                     launch {
-                        var current = provider.first()
-                        provider.collect {
+                        var current = firstResolvers
+                        resolvers.collect {
                             if (it == current) return@collect
                             current = it
+                            publish(it)
                             val new = build(it)
                             engine.upstream = new
                             engine.clearCache()
@@ -372,18 +429,13 @@ class AdZeroVpnService : VpnService() {
                         }
                     }
                     connectivity.registerNetworkCallback(UNDERLYING, callback)
-                    // Routes are fixed at establish(), so switching mode means a new tunnel. Compared with the
-                    // value this tunnel was built for, so a switch made while it was starting is not missed.
-                    launch {
-                        settings.settings.first { (FirewallSupport.available && it.firewallEnabled) != firewallOn }
-                        throw ModeChanged()
-                    }
                     // ponytail: polled, as Android gives no callback or start command when lockdown changes
                     // (seen on Android 15). Use a VPN-network callback if the 5 s delay ever matters.
-                    if (!firewallOn && FirewallSupport.available) launch {
-                        while (isLockdownEnabled == lockdown) delay(5_000)
-                        lockdownSeen = !lockdown
-                        throw ModeChanged()
+                    if (mode != TunnelMode.FIREWALL && FirewallSupport.available) launch {
+                        while (true) {
+                            delay(5_000)
+                            lockdownSeen.value = isLockdownEnabled
+                        }
                     }
                     val write: (ByteArray) -> Unit = { packet ->
                         try {
@@ -394,24 +446,24 @@ class AdZeroVpnService : VpnService() {
                     }
                     // Queries are children of this scope, so all of them finish before the descriptor closes.
                     val processor = TunnelProcessor(this, engine, SystemClock::elapsedRealtime, askers::find, write)
+                    ensureActive() // stopped or paused while it was being opened: never report ON
                     protection.set(ProtectionState.ON)
-                    lockdownSeen = isLockdownEnabled
-                    protection.setAlwaysOn(isAlwaysOn, lockdownSeen)
-                    if (lockdownSeen != lockdownKnown) rememberLockdown(lockdownSeen)
-                    when {
-                        firewallOn -> runFirewall(tun, processor, write, firewall.policy, firstPolicy!!)
-                        lockdown -> runFirewall(tun, processor, write, emptyFlow(), firstPolicy!!)
-                        else -> pumpPackets(tun, processor)
+                    val lockdown = isLockdownEnabled
+                    protection.setAlwaysOn(isAlwaysOn, lockdown)
+                    if (lockdown != lockdownKnown) rememberLockdown(lockdown)
+                    lockdownSeen.value = lockdown // last: it can ask for another mode
+                    when (mode) {
+                        TunnelMode.FIREWALL -> runFirewall(tun, processor, write, firewall.policy, firstPolicy!!)
+                        TunnelMode.OPEN -> runFirewall(tun, processor, write, emptyFlow(), firstPolicy!!)
+                        TunnelMode.DNS_ONLY -> pumpPackets(tun, processor)
                     }
                 }
+            } finally {
+                protection.engine = null
+                protection.resolvers.value = null
+                runCatching { connectivity.unregisterNetworkCallback(callback) }
             }
-        } finally {
-            protection.engine = null
-            protection.resolvers.value = null
-            runCatching { connectivity.unregisterNetworkCallback(callback) }
-            upstream.get().close()
         }
-        return true
     }
 
     /** Runs firewall mode until cancelled. Throws if the engine's tunnel breaks, which the recovery loop handles. */
@@ -457,21 +509,28 @@ class AdZeroVpnService : VpnService() {
         }
     }
 
-    private fun establish(full: Boolean): ParcelFileDescriptor? = Builder()
+    /**
+     * Every mode must allow the same apps: Android then swaps the interface under the same VPN network, without a gap.
+     * With another app list it connects a new network, and Android 15 has no VPN for some 30 ms in between (measured).
+     */
+    private fun establish(mode: TunnelMode): ParcelFileDescriptor? = Builder()
         .setSession(getString(R.string.vpn_session))
         .setBlocking(true)
-        .addAddress(CLIENT_V4, 32)
-        .addAddress(CLIENT_V6, 128)
+        // Follow the network underneath (setUnderlyingNetworks), so apps still see mobile data as metered and Wi-Fi as
+        // not. The same in every mode, because a handover keeps what the first tunnel said.
+        .setMetered(false)
         .apply {
-            if (full) {
+            // An app's connection through the firewall's tunnel is lost when DNS_ONLY replaces it. As the address goes
+            // away too, Android resets the connection; with the same address it would hang until the app gives up.
+            addAddress(if (mode == TunnelMode.DNS_ONLY) DNS_ONLY_CLIENT_V4 else CLIENT_V4, 32)
+            addAddress(if (mode == TunnelMode.DNS_ONLY) DNS_ONLY_CLIENT_V6 else CLIENT_V6, 128)
+            if (mode != TunnelMode.DNS_ONLY) {
                 // Everything comes in, IPv6 included even on IPv4-only networks, so nothing goes around the firewall.
-                // Metered is left to follow the network underneath (setUnderlyingNetworks), so apps still see mobile data as metered.
                 setMtu(FirewallSession.MTU)
                 addRoute("0.0.0.0", 0)
                 addRoute("::", 0)
             } else {
                 setMtu(MTU)
-                setMetered(false)
                 addRoute(DNS_V4, 32)
                 addRoute(DNS_V6, 128)
             }
@@ -542,8 +601,20 @@ class AdZeroVpnService : VpnService() {
             .build(),
     )
 
-    /** Firewall mode was switched while the tunnel ran. */
-    private class ModeChanged : Exception()
+    /** What the tunnel carries. Routes are fixed at establish(), so another mode means another tunnel. */
+    private enum class TunnelMode {
+        /** Lookups only; everything else stays on the normal network (M1). */
+        DNS_ONLY,
+
+        /**
+         * Everything, and every app is allowed. Lockdown blocks whatever the tunnel does not carry, so DNS_ONLY would
+         * cut every app off there.
+         */
+        OPEN,
+
+        /** Everything, forwarded or refused per app. */
+        FIREWALL,
+    }
 
     internal companion object {
         private const val TAG = "AdZeroVpn"
@@ -558,6 +629,8 @@ class AdZeroVpnService : VpnService() {
         private const val CLIENT_V4 = "10.215.173.1"
         private const val DNS_V4 = "10.215.173.2"
         private const val CLIENT_V6 = "fd4a:6f3c:91d2::1"
+        private const val DNS_ONLY_CLIENT_V4 = "10.215.173.3"
+        private const val DNS_ONLY_CLIENT_V6 = "fd4a:6f3c:91d2::3"
         private const val DNS_V6 = "fd4a:6f3c:91d2::2"
 
         private val OFF_STATES = setOf(ProtectionState.OFF, ProtectionState.OFF_REVOKED, ProtectionState.OFF_FAILED)

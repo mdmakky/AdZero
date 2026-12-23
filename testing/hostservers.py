@@ -4,9 +4,10 @@
 The Android emulator reaches this machine at 10.0.2.2 (IPv4) and fec0::2 (IPv6).
   HTTP  [::]:8099  serves 64m.bin (64 MiB of random bytes) and creative.bin (1 MiB, deterministic) from a temp directory
   UDP   [::]:8098  echoes every datagram back
-Run: python3 testing/hostservers.py   (Ctrl-C stops both)
+  HTTP  [::]:8096  answers any path with one connection that trickles for 10 s
+Run: python3 testing/hostservers.py   (Ctrl-C stops all)
 """
-import http.server, os, socket, tempfile, threading
+import http.server, os, socket, tempfile, threading, time
 
 root = os.path.join(tempfile.gettempdir(), "adzero-testing")
 os.makedirs(root, exist_ok=True)
@@ -46,6 +47,23 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Trickle(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Length", "100000")
+        self.end_headers()
+        try:
+            for _ in range(100):
+                self.wfile.write(bytes(1000))
+                time.sleep(0.1)
+        except OSError:
+            pass  # the phone closed or reset the connection
+
+    def log_message(self, *a):
+        pass
+
+
 threading.Thread(target=udp_echo, daemon=True).start()
-print("HTTP :8099 and UDP echo :8098 on all addresses; serving", root, flush=True)
+threading.Thread(target=Server(("::", 8096), Trickle).serve_forever, daemon=True).start()
+print("HTTP :8099 and :8096 and UDP echo :8098 on all addresses; serving", root, flush=True)
 Server(("::", 8099), Quiet).serve_forever()

@@ -88,6 +88,14 @@ class Probe : BroadcastReceiver() {
                 out.append(" bytes=${totals.sum()}")
                 errors.filterNotNull().firstOrNull()?.let { throw it }
             }
+            // One connection that keeps sending a byte, for up to 8 s: it notices at once when it is reset.
+            "chat" -> Socket().use { s ->
+                s.connect(InetSocketAddress(host, port), 5_000)
+                repeat(80) {
+                    s.getOutputStream().write('x'.code)
+                    Thread.sleep(100)
+                }
+            }
             "connects" -> {
                 val n = i.getIntExtra("count", 50)
                 val times = (1..n).map {
