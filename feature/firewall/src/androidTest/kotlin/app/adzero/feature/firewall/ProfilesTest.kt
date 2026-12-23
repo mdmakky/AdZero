@@ -108,12 +108,14 @@ class ProfilesTest {
         compose.onNodeWithText("A new profile starts with no rules. The template only sets its name and icon.").assertExists()
         val name = compose.onNode(hasSetTextAction())
         name.assertTextContains("Home")
-        template("Work").performClick() // suggestion follows the template
+        template("Work").performScrollTo().performClick() // suggestion follows the template
         name.assertTextContains("Work")
-        template("Custom").performClick()
+        template("Gaming").performScrollTo().performClick()
+        name.assertTextContains("Gaming")
+        template("Custom").performScrollTo().performClick()
         compose.onNodeWithText("Create").assertIsNotEnabled()
         name.performTextInput("Gym")
-        template("Home").performClick() // a typed name is kept
+        template("Home").performScrollTo().performClick() // a typed name is kept
         name.assertTextContains("Gym")
         compose.onNodeWithText("Create").assertIsEnabled().performClick()
         assertEquals(listOf("create=Gym,HOME"), calls)

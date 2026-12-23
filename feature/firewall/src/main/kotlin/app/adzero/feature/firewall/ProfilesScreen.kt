@@ -175,6 +175,9 @@ internal val ProfileTemplate.icon
     get() = when (this) {
         ProfileTemplate.HOME -> R.drawable.ic_profile_home
         ProfileTemplate.WORK -> R.drawable.ic_profile_work
+        ProfileTemplate.STUDY -> R.drawable.ic_profile_study
+        ProfileTemplate.SLEEP -> DesignR.drawable.ic_moon
+        ProfileTemplate.GAMING -> R.drawable.ic_profile_gaming
         ProfileTemplate.CUSTOM -> R.drawable.ic_profile_custom
     }
 
@@ -182,6 +185,9 @@ private val ProfileTemplate.label
     get() = when (this) {
         ProfileTemplate.HOME -> R.string.profile_template_home
         ProfileTemplate.WORK -> R.string.profile_template_work
+        ProfileTemplate.STUDY -> R.string.profile_template_study
+        ProfileTemplate.SLEEP -> R.string.profile_template_sleep
+        ProfileTemplate.GAMING -> R.string.profile_template_gaming
         ProfileTemplate.CUSTOM -> R.string.profile_template_custom
     }
 

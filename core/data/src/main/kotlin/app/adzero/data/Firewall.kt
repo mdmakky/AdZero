@@ -33,7 +33,7 @@ data class FirewallProfile(
     }
 }
 
-enum class ProfileTemplate { HOME, WORK, CUSTOM }
+enum class ProfileTemplate { HOME, WORK, STUDY, SLEEP, GAMING, CUSTOM }
 
 /** A domain rule that applies only while its profile is active. Beats the global [Rule] for the same name. */
 @Entity(
