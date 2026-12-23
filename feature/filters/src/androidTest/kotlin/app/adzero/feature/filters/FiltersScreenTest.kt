@@ -77,7 +77,7 @@ class FiltersScreenTest {
     @Test fun aRestoredListThatNeverDownloadedSaysSo() {
         val restored = url(ImportError.DOWNLOAD_FAILED.name).copy(enabled = false, domains = 0, updatedAt = 0)
         compose.setContent { Screen(lists = listOf(restored)) }
-        compose.onNodeWithText("Download failed · blocks nothing yet").assertExists() // the row: one short line
+        compose.onNodeWithText("Not downloaded yet").assertExists() // the row: one short line
         compose.onNodeWithText("not downloaded", substring = true).assertExists()
         assertEquals(0, compose.onAllNodesWithText("updated", substring = true).fetchSemanticsNodes().size)
         compose.onNodeWithText("HaGeZi Light").performClick() // the details sheet has the whole story
@@ -89,7 +89,7 @@ class FiltersScreenTest {
     /** U5. */
     @Test fun aFailedCheckSaysSoAndNamesTheListInUse() {
         compose.setContent { Screen(lists = listOf(url(ImportError.DOWNLOAD_FAILED.name))) }
-        compose.onNodeWithText("Update failed · still using the last copy").assertExists()
+        compose.onNodeWithText("Update failed · using last copy").assertExists()
         assertEquals(0, compose.onAllNodesWithText("Use the smaller list").fetchSemanticsNodes().size)
         compose.onNodeWithText("HaGeZi Light").performClick()
         compose.onNodeWithText("Last check failed on", substring = true)
@@ -106,7 +106,7 @@ class FiltersScreenTest {
     @Test fun threatRowIsShortAndItsSheetHasTheDetails() {
         val l = Blocklist(5, malware.name, malware.url, true, 1_000, inUse, Category.MALWARE, checkedAt = checked, lastError = ImportError.REFUSED.name)
         compose.setContent { AdZeroTheme { ThreatScreen(listOf(l), listOf(malware), false, true, { _, _ -> }, {}, {}, {}, now = inUse) } }
-        compose.onNodeWithText("Update failed · still using the last copy").assertExists()
+        compose.onNodeWithText("Update failed · using last copy").assertExists()
         assertEquals(0, compose.onAllNodesWithText("GPL-3.0").fetchSemanticsNodes().size) // licence is in the sheet only
         compose.onNodeWithText(malware.name).performClick()
         compose.onNodeWithText("the site refused the download", substring = true).assertExists()
@@ -129,7 +129,7 @@ class FiltersScreenTest {
     @Test fun aShrunkenListOffersTheSmallerListOnlyAfterConfirming() {
         var accepted: Long? = null
         compose.setContent { Screen(lists = listOf(url(ImportError.SHRANK.name)), onAcceptSmaller = { accepted = it }) }
-        compose.onNodeWithText("New copy is much smaller · not used").assertExists()
+        compose.onNodeWithText("New copy too small · not used").assertExists()
         compose.onNodeWithText("Use the smaller list").performClick()
         assertEquals(null, accepted)
         compose.onNode(hasText("Use it") and hasAnyAncestor(isDialog())).performClick()
