@@ -57,12 +57,14 @@ class BankingMonitor @Inject constructor(
             while (true) {
                 val wanted = c.enabled && c.packages.isNotEmpty()
                 val access = wanted && usage.hasAccess()
+                // Asked every time, not only with a banking app open: this is also what keeps the screen's warning current.
+                val locked = lockdown()
                 val app = if (access && screen) front.read() else null
                 val now = SystemClock.elapsedRealtime()
-                emit(policy.decide(BankingInput(wanted, c.packages, access, app in c.packages && lockdown(), app, c.graceMs, now)))
+                emit(policy.decide(BankingInput(wanted, c.packages, access, locked, app, c.graceMs, now)))
                 policy.takeCapped()?.let(onCapped)
                 // Nothing can change until the settings or the screen do, and both restart this block.
-                if (policy.paused == null && (!wanted || !screen)) break
+                if (policy.paused == null && (!c.enabled || !screen)) break
                 delay(if (access) POLL_MS else NO_ACCESS_POLL_MS)
             }
         }

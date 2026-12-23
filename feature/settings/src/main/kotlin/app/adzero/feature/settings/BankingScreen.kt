@@ -130,7 +130,8 @@ fun BankingScreen(
                 )
             }
         }
-        if (settings.lockdownSeen) {
+        // Only a running tunnel can read this setting, so without one the last answer may be out of date.
+        if (settings.lockdownSeen && settings.bankingEnabled && settings.protectionWanted) {
             item {
                 AzBanner(
                     stringResource(R.string.banking_lockdown_title),
@@ -177,8 +178,8 @@ private fun status(settings: Settings, usageAccess: Boolean, pausedFor: String?)
     pausedFor != null -> stringResource(R.string.banking_paused, pausedFor)
     settings.bankingPackages.isEmpty() -> stringResource(R.string.banking_no_apps)
     !usageAccess -> stringResource(R.string.banking_waiting_access)
-    settings.lockdownSeen -> stringResource(R.string.banking_waiting_lockdown)
     !settings.protectionWanted -> stringResource(R.string.banking_protection_off)
+    settings.lockdownSeen -> stringResource(R.string.banking_waiting_lockdown)
     else -> pluralStringResource(R.plurals.banking_ready, settings.bankingPackages.size, settings.bankingPackages.size)
 }
 

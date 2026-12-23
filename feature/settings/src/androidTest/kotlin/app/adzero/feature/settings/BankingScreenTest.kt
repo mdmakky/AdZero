@@ -90,7 +90,13 @@ class BankingScreenTest {
         compose.onNodeWithText("Open VPN settings").performClick()
         assertEquals("vpn", opened)
 
-        settings = settings.copy(lockdownSeen = false, protectionWanted = false)
+        settings = settings.copy(lockdownSeen = false)
+        compose.onNodeWithText("Open VPN settings").assertDoesNotExist()
+        switchSays("On · 1 app")
+
+        // With protection off the last answer may be old, so it is not shown.
+        settings = settings.copy(lockdownSeen = true, protectionWanted = false)
+        compose.onNodeWithText("Open VPN settings").assertDoesNotExist()
         switchSays("Ready, but protection is off")
     }
 
