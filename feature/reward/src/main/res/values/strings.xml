@@ -1,7 +1,7 @@
 <resources>
     <string name="reward_title">Ads &amp; rewards</string>
     <string name="reward_more">More options</string>
-    <string name="reward_lab_title">Ad network lab</string>
+    <string name="reward_lab_title">Ad check</string>
     <string name="reward_ok">OK</string>
     <string name="reward_cancel">Cancel</string>
 
@@ -95,12 +95,8 @@
     <string name="reward_rule_medium">Medium: Android named the app, and some of the network\'s lookups were blocked and some allowed, or only its configuration or tracking hosts were blocked.</string>
     <string name="reward_rule_low">Low: a single blocked lookup, only unlisted ad hosts, or an app Android did not name.</string>
 
-    <string name="reward_lab_app">App: %1$s</string>
     <string name="reward_lab_any_app">Any app</string>
-    <string name="reward_lab_profile">Active profile</string>
-    <string name="reward_lab_switch">Switch</string>
-    <string name="reward_lab_hosts">Known ad hosts</string>
-    <string name="reward_lab_line">%1$s · %2$s · %3$s</string>
+    <string name="reward_lab_profile">Profile</string>
     <string name="reward_lab_limits">This shows what AdZero would answer, worked out on this phone with no network request. Apps that use their own encrypted DNS or fixed addresses go around AdZero.</string>
     <string name="reward_role_config">Config</string>
     <string name="reward_role_ad_request">Ad request</string>
@@ -116,4 +112,14 @@
     <string name="reward_verdict_trackers">Blocked by a tracker list</string>
     <string name="reward_verdict_malware">Blocked by a malware list</string>
     <string name="reward_verdict_failed">Could not check</string>
+    <string name="reward_lab_lede">Which ad servers AdZero blocks right now.</string>
+    <string name="reward_lab_how">Pick an app to see what AdZero answers for it, including any time-limited allowance you gave it. Switch profile to compare.</string>
+    <string name="reward_lab_app_label">App</string>
+    <string name="reward_lab_count">%1$d of %2$d blocked</string>
+    <string name="reward_lab_all_blocked">Ads from these networks won’t load.</string>
+    <string name="reward_lab_none_blocked">Ads from these networks can load.</string>
+    <string name="reward_lab_some_allowed">Some ad servers are allowed, so some ads may load.</string>
+    <string name="reward_lab_blocked">Blocked</string>
+    <string name="reward_lab_allowed">Allowed</string>
+    <string name="reward_lab_unknown">Unknown</string>
 </resources>

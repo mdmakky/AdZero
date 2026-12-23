@@ -75,6 +75,7 @@ object RewardTags {
     const val INFERENCE = "reward_inference"
     const val CONFIDENCE = "reward_confidence"
     const val APP_PICKER = "reward_lab_app"
+    const val LAB_SUMMARY = "reward_lab_summary"
     fun allow(packageName: String) = "reward_allow_$packageName"
     fun allowance(packageName: String) = "reward_allowance_$packageName"
     fun app(uid: Int) = "reward_app_$uid"

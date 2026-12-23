@@ -1,5 +1,6 @@
 package app.adzero.feature.reward
 
+import app.adzero.design.TIPS_TAG
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,19 +43,22 @@ class RewardLabScreenTest {
         }
     }
 
-    @Test fun eachHostShowsFamilyRoleAndVerdict() {
+    @Test fun eachHostShowsRoleVerdictAndBadgeUnderItsNetwork() {
         show()
-        row("ms.applovin.com").assertTextContains("AppLovin · Ad request · Blocked by an ads list")
-        row("assets.applovin.com").assertTextContains("AppLovin · Media · Allowed for this app: 11 min left")
-        row("config.unityads.unity3d.com").assertTextContains("Unity Ads · Config · Allowed: your rule")
-        row("events.unityads.unity3d.com").assertTextContains("Unity Ads · Tracking · Blocked by a tracker list")
-        row("googleads.g.doubleclick.net").assertTextContains("Google AdMob · Ad request · Blocked: your rule")
-        row("tpc.googlesyndication.com").assertTextContains("Google AdMob · Media · Not listed")
+        compose.onNodeWithTag(RewardTags.LAB_SUMMARY).assertTextContains("3 of 6 blocked", substring = true)
+            .assertTextContains("Some ad servers are allowed", substring = true)
+        compose.onNodeWithText("AppLovin").assertExists() // network headings
+        row("ms.applovin.com").assertTextContains("Ad request · Blocked by an ads list", substring = true).assertTextContains("Blocked")
+        row("assets.applovin.com").assertTextContains("Media · Allowed for this app: 11 min left", substring = true).assertTextContains("Allowed")
+        row("config.unityads.unity3d.com").assertTextContains("Config · Allowed: your rule", substring = true)
+        row("events.unityads.unity3d.com").assertTextContains("Tracking · Blocked by a tracker list", substring = true)
+        row("googleads.g.doubleclick.net").assertTextContains("Ad request · Blocked: your rule", substring = true)
+        row("tpc.googlesyndication.com").assertTextContains("Media · Not listed", substring = true).assertTextContains("Allowed")
     }
 
     @Test fun pickerOffersAnyAppAndInstalledApps() {
         show()
-        compose.onNodeWithTag(RewardTags.APP_PICKER).assertTextContains("App: Tower Defense Legends").performClick()
+        compose.onNodeWithTag(RewardTags.APP_PICKER).assertTextContains("Tower Defense Legends").performClick()
         compose.onNodeWithText("Puzzle Garden").performClick()
         compose.onNodeWithTag(RewardTags.APP_PICKER).performClick()
         compose.onNodeWithText("Any app").performClick()
@@ -63,9 +67,9 @@ class RewardLabScreenTest {
 
     @Test fun profileIsReadOnlyWithASwitchLink() {
         show(selected = null)
-        compose.onNodeWithTag(RewardTags.APP_PICKER).assertTextContains("App: Any app")
-        compose.onNodeWithText("Home").assertIsDisplayed()
-        compose.onNodeWithText("Switch").performClick()
+        compose.onNodeWithTag(RewardTags.APP_PICKER).assertTextContains("Any app")
+        compose.onNodeWithText("Home").assertIsDisplayed().performClick() // the profile row opens the switcher
+        compose.onNodeWithTag(TIPS_TAG).performClick()
         compose.onNodeWithText("go around AdZero", substring = true).assertIsDisplayed()
         assertEquals(listOf("switch"), log)
     }
