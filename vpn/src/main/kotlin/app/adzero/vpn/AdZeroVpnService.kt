@@ -227,7 +227,14 @@ class AdZeroVpnService : VpnService() {
         try {
             tun.use {
                 coroutineScope {
-                    launch { for (f in filterUpdates) engine.filter = f }
+                    // After each compile, once the tunnel is up: off the lookup path and out of tunnel start (C-3).
+                    launch {
+                        FirewallSupport.purgeNativeHeap()
+                        for (f in filterUpdates) {
+                            engine.filter = f
+                            FirewallSupport.purgeNativeHeap()
+                        }
+                    }
                     launch { events.writeQueued() }
                     launch { stats.writeQueued() }
                     launch { adActivity.writeQueued() }
