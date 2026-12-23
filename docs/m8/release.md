@@ -5,7 +5,7 @@ For the owner. This builds on `docs/m5/release-guide.md`, which still covers cre
 ## Requirements (users)
 - Android 10 (API 29) or later.
 - Firewall and per-app features: a 64-bit phone (`arm64-v8a`), or `x86_64` for emulators. A 32-bit phone runs DNS filtering only; the app says so.
-- The APK is about 5 MB (0.5.0 release: 4.9 MB). Each downloaded list adds roughly 1 to 11 MB.
+- The APK is about 5.5 MB (0.8.0 release, unsigned: 5,488,734 bytes). Each downloaded list adds roughly 1 to 11 MB.
 - No Google Play services, no account and no network service of ours. Network use: the encrypted DNS resolver you pick (Cloudflare, Quad9 or your own) and the list publishers, when you add or update a list.
 
 ## Versioning

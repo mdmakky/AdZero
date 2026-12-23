@@ -7,5 +7,8 @@
     <string name="onboarding_how_action">Continue</string>
     <string name="onboarding_limits_title">What it can’t block</string>
     <string name="onboarding_limits_body">Some apps serve ads from the same address as their content, as YouTube does. Blocking lookups can’t separate the two.\n\nApps that use their own encrypted DNS can also skip the check. Android runs one VPN at a time, so AdZero can’t run alongside another.</string>
-    <string name="onboarding_limits_action">Get started</string>
+    <string name="onboarding_limits_action">Continue</string>
+    <string name="onboarding_asks_title">What AdZero asks for</string>
+    <string name="onboarding_asks_body">When you turn protection on, Android asks you to allow AdZero\'s VPN connection. It runs on this phone only: your apps\' traffic still goes where it was going, and only DNS lookups go to the encrypted resolver you choose.\n\nUsage access is optional. It lets AdZero show how much data each app uses, and only you can turn it on, in Android\'s settings.\n\nQuick Settings tiles are optional too. Add them later from AdZero\'s settings.</string>
+    <string name="onboarding_asks_action">Get started</string>
 </resources>

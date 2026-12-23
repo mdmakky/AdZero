@@ -36,6 +36,7 @@ private val pages = listOf(
     Page(R.string.onboarding_rules_title, R.string.onboarding_rules_body, R.string.onboarding_rules_action),
     Page(R.string.onboarding_how_title, R.string.onboarding_how_body, R.string.onboarding_how_action),
     Page(R.string.onboarding_limits_title, R.string.onboarding_limits_body, R.string.onboarding_limits_action),
+    Page(R.string.onboarding_asks_title, R.string.onboarding_asks_body, R.string.onboarding_asks_action),
 )
 
 @Composable

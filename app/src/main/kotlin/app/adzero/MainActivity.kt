@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.VpnService
 import android.os.Build
+import androidx.annotation.RequiresApi
 import android.os.Bundle
 import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
@@ -780,7 +781,25 @@ class MainActivity : ComponentActivity() {
             onConfirmRestore = backup::restore,
             onDismissBackup = backup::dismiss,
             onOpenEncryptedDns = { onOpen(ENCRYPTED_DNS) },
+            onAddTile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ::requestTile else null,
         )
+    }
+
+    /** M8: the system "add tile" dialog (API 33). Says so when the tile is already there; the dialog covers the rest. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun requestTile(firewall: Boolean) {
+        val (service, label) = if (firewall) FirewallTileService::class.java to R.string.firewall_tile
+        else ProtectionTileService::class.java to R.string.protection_tile
+        getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
+            android.content.ComponentName(this, service),
+            getString(label),
+            android.graphics.drawable.Icon.createWithResource(this, app.adzero.vpn.R.drawable.ic_protection),
+            mainExecutor,
+        ) { result ->
+            if (result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) {
+                android.widget.Toast.makeText(this, R.string.tile_already_added, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     @Composable

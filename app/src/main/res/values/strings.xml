@@ -10,6 +10,7 @@
     <string name="reward_source_malware">A malware list</string>
     <string name="protection_tile">AdZero protection</string>
     <string name="firewall_tile">AdZero firewall</string>
+    <string name="tile_already_added">That tile is already in Quick Settings.</string>
     <string name="tile_on">On · %1$s</string>
     <string name="tile_starting">Starting…</string>
     <string name="tile_recovering">Reconnecting…</string>

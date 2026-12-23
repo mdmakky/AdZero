@@ -9,6 +9,11 @@
     <string name="settings_privacy">Privacy</string>
     <string name="settings_log">Keep activity history</string>
     <string name="settings_log_body">Domains, verdicts and times stay on this phone: the last %1$d lookups, for up to %2$d days.</string>
+    <string name="settings_tiles">Quick Settings</string>
+    <string name="settings_tiles_body">Tiles turn protection or the firewall on and off without opening AdZero, and show what they are doing now. Android asks before adding one.</string>
+    <string name="settings_tiles_manual">Tiles turn protection or the firewall on and off without opening AdZero. To add one, pull down Quick Settings, tap the pencil (edit) button, and drag \"AdZero protection\" or \"AdZero firewall\" into place.</string>
+    <string name="settings_tiles_protection">Add protection tile</string>
+    <string name="settings_tiles_firewall">Add firewall tile</string>
     <string name="settings_backup">Backup</string>
     <string name="settings_backup_body">Save your settings, rules, list choices, profiles, reward choices, schedules and automation to a file, or restore them from one. The file stays where you save it; AdZero never uploads it. Activity history and statistics are never included.</string>
     <string name="settings_backup_export">Export settings</string>
