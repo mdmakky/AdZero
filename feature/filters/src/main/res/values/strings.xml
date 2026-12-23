@@ -108,4 +108,14 @@
         <item quantity="other">%1$s domains</item>
     </plurals>
     <string name="filters_all_types">All</string>
+    <string name="filters_add_list">Add a list</string>
+    <string name="filters_browse">Browse lists</string>
+    <string name="filters_browse_detail">Ready-made lists, downloaded from their source</string>
+    <string name="filters_from_url">From a URL</string>
+    <string name="filters_from_url_detail">A hosts or domain list online</string>
+    <string name="filters_from_file">From a file</string>
+    <string name="filters_from_file_detail">A list saved on this phone</string>
+    <string name="filters_file_title">What kind of list is it?</string>
+    <string name="filters_choose_file">Choose file</string>
+    <string name="filters_presets_none">You have added every list here.</string>
 </resources>

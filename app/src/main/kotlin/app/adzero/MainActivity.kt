@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.navigation.NavBackStackEntry
 import app.adzero.design.Motion
 import app.adzero.feature.activity.ActivityScreen
+import app.adzero.feature.filters.CatalogScreen
 import app.adzero.feature.filters.FiltersScreen
 import app.adzero.feature.filters.ListPreset
 import app.adzero.feature.firewall.AppDetailScreen
@@ -207,6 +208,13 @@ class MainActivity : ComponentActivity() {
             // Sub-screens go back one step, not home.
             val pop: () -> Unit = { nav.popBackStack() }
             composable(THREATS) { Threats(settings, onBack = pop) }
+            composable(FILTERS_CATALOG) {
+                val model: FiltersViewModel = hiltViewModel()
+                val blocklists by model.blocklists.collectAsStateWithLifecycle()
+                val working by model.working.collectAsStateWithLifecycle()
+                val error by model.error.collectAsStateWithLifecycle()
+                CatalogScreen(blocklists, PRESETS, working, error, onAdd = { model.addPreset(it.url) }, onBack = pop)
+            }
             composable(HEALTH) { HealthOverview(onOpen = ::open, back = back, onBack = pop) }
             val uid = navArgument("uid") { type = NavType.IntType }
             val id = navArgument(FirewallViewModel.PROFILE_ARG) { type = NavType.LongType }
@@ -488,8 +496,7 @@ class MainActivity : ComponentActivity() {
             onSetRule = model::setRule,
             onDeleteRule = model::deleteRule,
             onBack = onBack,
-            presets = PRESETS,
-            onAddPreset = { model.addPreset(it.url) },
+            onBrowse = { onOpen(FILTERS_CATALOG) },
             settings = settings,
             onAutoUpdate = model::setAutoUpdate,
             onUpdateInterval = model::setUpdateInterval,
@@ -952,6 +959,7 @@ class MainActivity : ComponentActivity() {
         const val INSIGHTS = "insights"
         const val ACTIVITY = "activity"
         const val FILTERS = "filters"
+        const val FILTERS_CATALOG = "filters/catalog"
         const val SETTINGS = "settings"
         const val FIREWALL = "firewall"
         const val FIREWALL_APP = "firewall/app/{uid}"

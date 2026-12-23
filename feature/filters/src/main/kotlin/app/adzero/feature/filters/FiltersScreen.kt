@@ -124,8 +124,7 @@ fun FiltersScreen(
     onSetRule: (domain: String, allow: Boolean) -> Unit,
     onDeleteRule: (domain: String) -> Unit,
     onBack: () -> Unit,
-    presets: List<ListPreset> = emptyList(),
-    onAddPreset: (ListPreset) -> Unit = {},
+    onBrowse: () -> Unit = {},
     settings: Settings = Settings(),
     onAutoUpdate: (Boolean) -> Unit = {},
     onUpdateInterval: (hours: Long) -> Unit = {},
@@ -142,10 +141,10 @@ fun FiltersScreen(
     var segment by rememberSaveable { mutableIntStateOf(0) }
     var about by rememberSaveable { mutableStateOf(false) }
     var details by rememberSaveable { mutableStateOf<Long?>(null) }
-    var presetType by rememberSaveable { mutableStateOf<Category?>(null) } // null: all types
-    val offered = presets.filter { p -> blocklists.none { it.url == p.url } }
-    val shown = offered.filter { presetType == null || it.category == presetType }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var askFile by rememberSaveable { mutableStateOf(false) }
 
+    val message = if (working) R.string.filters_working else error?.message
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
             ScreenHeader(stringResource(R.string.filters_title), onBack) {
@@ -172,47 +171,14 @@ fun FiltersScreen(
                 }
             }
             item {
-                SectionTitle(stringResource(R.string.filters_add_title))
-                CategoryPicker(category) { category = it }
-                FlowRow(Modifier.padding(horizontal = Space.l, vertical = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                    AzPillButton(stringResource(R.string.filters_add_url), { askUrl = true }, enabled = !working)
-                    AzPillButton(stringResource(R.string.filters_add_file), { onAddFileAs(category) }, enabled = !working)
-                }
-                val message = if (working) R.string.filters_working else error?.message
-                if (message != null) {
-                    Text(
-                        stringResource(message),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (working) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = Space.l).semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-            }
-            if (offered.isNotEmpty()) {
-                item {
-                    SectionTitle(stringResource(R.string.filters_presets))
-                    Text(
-                        stringResource(R.string.filters_presets_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = Space.l, end = Space.l, bottom = Space.s),
-                    )
-                    // Only the types on offer; "All" first.
-                    FlowRow(
-                        Modifier.padding(horizontal = Space.l).padding(bottom = Space.s).testTag(PRESET_TYPES_TAG),
-                        horizontalArrangement = Arrangement.spacedBy(Space.s),
-                    ) {
-                        (listOf(null) + Category.entries.filter { c -> offered.any { it.category == c } }).forEach { c ->
-                            FilterChip(
-                                selected = presetType == c,
-                                onClick = { presetType = c },
-                                label = { Text(stringResource(c?.label ?: R.string.filters_all_types)) },
-                                colors = azFilterChipColors(),
-                            )
-                        }
-                    }
-                }
-                itemsIndexed(shown, key = { _, it -> "preset-${it.url}" }) { i, p -> PresetRow(p, working, Modifier.azGroupItem(i, shown.size)) { onAddPreset(p) } }
+                AzButton(
+                    stringResource(R.string.filters_add_list),
+                    { adding = true },
+                    Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.sm),
+                    kind = AzButtonKind.Tonal,
+                    enabled = !working,
+                )
+                message?.let { StatusLine(it, working) }
             }
             item { AutoUpdate(settings, onAutoUpdate, onUpdateInterval, onUnmeteredOnly) }
         } else {
@@ -225,7 +191,25 @@ fun FiltersScreen(
         }
     }
 
-    if (askUrl) UrlDialog(onAdd = { askUrl = false; onAddUrlAs(it, category) }, onDismiss = { askUrl = false })
+    if (adding) {
+        AddSheet(
+            onBrowse = { adding = false; onBrowse() },
+            onUrl = { adding = false; askUrl = true },
+            onFile = { adding = false; askFile = true },
+            onDismiss = { adding = false },
+        )
+    }
+    if (askUrl) UrlDialog(category, { category = it }, onAdd = { askUrl = false; onAddUrlAs(it, category) }, onDismiss = { askUrl = false })
+    if (askFile) {
+        AzDialog(
+            title = stringResource(R.string.filters_file_title),
+            confirmLabel = stringResource(R.string.filters_choose_file),
+            onConfirm = { askFile = false; onAddFileAs(category) },
+            onDismiss = { askFile = false },
+            icon = painterResource(DesignR.drawable.ic_archive),
+            dismissLabel = stringResource(R.string.filters_cancel),
+        ) { CategoryPicker(category) { category = it } }
+    }
     acceptSmaller?.let { id ->
         AzDialog(
             title = stringResource(R.string.filters_smaller_title),
@@ -256,6 +240,82 @@ fun FiltersScreen(
             onRemove = { details = null; onRemoveList(list.id) },
             onDismiss = { details = null },
         )
+    }
+}
+
+@Composable
+private fun StatusLine(@StringRes message: Int, working: Boolean) = Text(
+    stringResource(message),
+    style = MaterialTheme.typography.bodyMedium,
+    color = if (working) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+    modifier = Modifier.padding(horizontal = Space.l).semantics { liveRegion = LiveRegionMode.Polite },
+)
+
+/** The three ways to add a list. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddSheet(onBrowse: () -> Unit, onUrl: () -> Unit, onFile: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(bottom = Space.l)) {
+            AzSheetHeader(stringResource(R.string.filters_add_list), Modifier.semantics { heading() }, icon = painterResource(DesignR.drawable.ic_plus))
+            AzGroup(dividerInset = 66.dp) {
+                listOf(
+                    Triple(R.string.filters_browse, R.string.filters_browse_detail, DesignR.drawable.ic_list) to onBrowse,
+                    Triple(R.string.filters_from_url, R.string.filters_from_url_detail, DesignR.drawable.ic_globe) to onUrl,
+                    Triple(R.string.filters_from_file, R.string.filters_from_file_detail, DesignR.drawable.ic_archive) to onFile,
+                ).forEach { (text, open) ->
+                    row {
+                        AzRow(
+                            stringResource(text.first),
+                            detail = stringResource(text.second),
+                            lead = { AzLeadIcon(painterResource(text.third), AdZero.colors.accentText) },
+                            chevron = true,
+                            onClick = open,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Lists you can download, filtered by type; each shows its source and licence before Add. */
+@Composable
+fun CatalogScreen(
+    blocklists: List<Blocklist>,
+    presets: List<ListPreset>,
+    working: Boolean,
+    error: ImportError?,
+    onAdd: (ListPreset) -> Unit,
+    onBack: () -> Unit,
+) {
+    var type by rememberSaveable { mutableStateOf<Category?>(null) } // null: all types
+    val offered = presets.filter { p -> blocklists.none { it.url == p.url } }
+    val shown = offered.filter { type == null || it.category == type }
+    val message = if (working) R.string.filters_working else error?.message
+    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
+        item {
+            ScreenHeader(stringResource(R.string.filters_presets), onBack)
+            Note(stringResource(R.string.filters_presets_body))
+            // Only the types on offer; "All" first.
+            FlowRow(
+                Modifier.padding(horizontal = Space.l, vertical = Space.s).testTag(PRESET_TYPES_TAG),
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+            ) {
+                (listOf(null) + Category.entries.filter { c -> offered.any { it.category == c } }).forEach { c ->
+                    FilterChip(
+                        selected = type == c,
+                        onClick = { type = c },
+                        label = { Text(stringResource(c?.label ?: R.string.filters_all_types)) },
+                        colors = azFilterChipColors(),
+                    )
+                }
+            }
+            message?.let { StatusLine(it, working) }
+        }
+        if (offered.isEmpty()) item { Note(stringResource(R.string.filters_presets_none)) }
+        itemsIndexed(shown, key = { _, it -> "preset-${it.url}" }) { i, p -> PresetRow(p, working, Modifier.azGroupItem(i, shown.size)) { onAdd(p) } }
+        item { Spacer(Modifier.height(Space.l)) }
     }
 }
 
@@ -436,7 +496,7 @@ private fun BlocklistRow(
 /** The category a new list gets, from a URL or a file. It decides what the privacy screens call its matches. */
 @Composable
 private fun CategoryPicker(category: Category, onChange: (Category) -> Unit) {
-    Column(Modifier.padding(horizontal = Space.l).testTag("filters_category")) {
+    Column(Modifier.testTag("filters_category")) {
         Text(
             stringResource(R.string.filters_category_label),
             style = MaterialTheme.typography.bodyMedium,
@@ -462,7 +522,7 @@ private fun PresetRow(preset: ListPreset, working: Boolean, modifier: Modifier, 
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(preset.name, style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(R.string.filters_preset_detail, stringResource(preset.category.label), preset.source, preset.licence) +
+                stringResource(R.string.filters_preset_detail, stringResource(preset.category.label), preset.source.removePrefix("https://").removePrefix("github.com/"), preset.licence) +
                     if (preset.size.isNotEmpty()) " · " + stringResource(R.string.filters_preset_size, preset.size) else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -560,7 +620,7 @@ private fun RuleRow(rule: Rule, note: RuleNote?, modifier: Modifier, onDelete: (
 }
 
 @Composable
-private fun UrlDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
+private fun UrlDialog(category: Category, onCategory: (Category) -> Unit, onAdd: (String) -> Unit, onDismiss: () -> Unit) {
     var url by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     AzDialog(
@@ -585,6 +645,7 @@ private fun UrlDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth().focusRequester(focus),
         )
+        CategoryPicker(category, onCategory)
         LaunchedEffect(Unit) { focus.requestFocus() }
     }
 }
