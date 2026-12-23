@@ -53,6 +53,7 @@
     <string name="settings_restore_settings_failed">Your rules and profiles were restored, but the other settings could not be saved and stay as they were.</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="settings_brand" translatable="false">AdZero</string>
     <string name="settings_dns_advanced">Encrypted DNS</string>
     <string name="settings_dns_current">%1$s to %2$s</string>
     <string name="settings_dns_with_fallback">fallback %1$s</string>

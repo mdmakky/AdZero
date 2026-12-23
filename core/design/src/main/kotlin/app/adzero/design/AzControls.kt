@@ -126,6 +126,8 @@ fun AzDialog(
     dismissLabel: String? = null,
     destructive: Boolean = false,
     confirmEnabled: Boolean = true,
+    /** Extra modifier for the confirm button, e.g. a test tag. */
+    confirmModifier: Modifier = Modifier,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -150,7 +152,7 @@ fun AzDialog(
                 }
                 Spacer(Modifier.size(Space.l))
                 val confirm: @Composable (Modifier) -> Unit = {
-                    AzButton(confirmLabel, onConfirm, it, if (destructive) AzButtonKind.Danger else AzButtonKind.Primary, confirmEnabled)
+                    AzButton(confirmLabel, onConfirm, it.then(confirmModifier), if (destructive) AzButtonKind.Danger else AzButtonKind.Primary, confirmEnabled)
                 }
                 val dismiss: @Composable (Modifier) -> Unit = { AzButton(dismissLabel ?: "", onDismiss, it, AzButtonKind.Ghost) }
                 val stack = (dismissLabel?.length ?: 0) + confirmLabel.length > STACK_AT

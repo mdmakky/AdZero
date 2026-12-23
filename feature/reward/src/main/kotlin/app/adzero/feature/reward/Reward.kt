@@ -16,11 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +41,12 @@ import app.adzero.engine.AdFinding
 import app.adzero.engine.AdRole
 import app.adzero.engine.Confidence
 import app.adzero.engine.Verdict
+import app.adzero.design.AzDialog
+import app.adzero.design.R as DesignR
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.RadioButtonDefaults
 
 /** Loads an app icon off the main thread; the same shape as the privacy and firewall screens' loader. */
 typealias AppIconLoader = suspend (packageName: String) -> ImageBitmap?
@@ -186,11 +190,15 @@ internal fun InfoRow(
 @Composable
 internal fun AllowDialog(app: String, firewallOn: Boolean, onAllow: (minutes: Int) -> Unit, onDismiss: () -> Unit) {
     var minutes by rememberSaveable { mutableIntStateOf(DEFAULT_ALLOW_MINUTES) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.reward_allow_title, app)) },
-        text = {
-            Column {
+    AzDialog(
+        title = stringResource(R.string.reward_allow_title, app),
+        confirmLabel = stringResource(R.string.reward_allow_confirm, minutes),
+        onConfirm = { onAllow(minutes) },
+        onDismiss = onDismiss,
+        icon = painterResource(DesignR.drawable.ic_play),
+        dismissLabel = stringResource(R.string.reward_cancel),
+    ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (!firewallOn) {
                     Text(
                         stringResource(R.string.reward_allow_all_apps),
@@ -205,7 +213,7 @@ internal fun AllowDialog(app: String, firewallOn: Boolean, onAllow: (minutes: In
                             horizontalArrangement = Arrangement.spacedBy(Space.m),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = m == minutes, onClick = null)
+                            RadioButton(selected = m == minutes, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = AdZero.colors.accentText))
                             Text(stringResource(R.string.reward_minutes, m), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -217,10 +225,5 @@ internal fun AllowDialog(app: String, firewallOn: Boolean, onAllow: (minutes: In
                     modifier = Modifier.padding(top = Space.s),
                 )
             }
-        },
-        confirmButton = {
-            TextButton({ onAllow(minutes) }) { Text(stringResource(R.string.reward_allow_confirm, minutes)) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.reward_cancel)) } },
-    )
+    }
 }

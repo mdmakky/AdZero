@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,19 +20,18 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,7 +51,9 @@ import androidx.compose.ui.unit.dp
 import app.adzero.data.ProfileSchedule
 import app.adzero.data.ProfileSummary
 import app.adzero.design.AdZero
+import app.adzero.design.AzDialog
 import app.adzero.design.AzLeadIcon
+import app.adzero.design.AzPickCard
 import app.adzero.design.AzRow
 import app.adzero.design.AzPillButton
 import app.adzero.design.AzSwitch
@@ -189,74 +192,90 @@ private fun ScheduleDialog(
         start == end -> R.string.schedule_need_times
         else -> null
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (initial.id == 0L) R.string.schedule_add else R.string.schedule_edit_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Label(R.string.schedule_profile)
-                Column(Modifier.selectableGroup()) {
-                    profiles.forEach { p ->
-                        Row(
-                            Modifier.fillMaxWidth().selectable(p.id == profileId, role = Role.RadioButton) { profileId = p.id }.heightIn(min = 48.dp),
-                            horizontalArrangement = Arrangement.spacedBy(Space.m),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = p.id == profileId, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = AdZero.colors.accentText))
-                            Text(p.name, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
-                }
-                Label(R.string.schedule_days)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                    DayOfWeek.entries.forEach { d ->
-                        val bit = 1 shl d.ordinal
-                        FilterChip(
-                            selected = days and bit != 0,
-                            onClick = { days = days xor bit },
-                            label = { Text(d.getDisplayName(TextStyle.SHORT, Locale.current.platformLocale)) },
-                            modifier = Modifier.testTag(ScheduleTags.day(d)),
-                            colors = azFilterChipColors(),
-                        )
-                    }
-                }
-                TimeRow(R.string.schedule_start, start, ScheduleTags.START) { picking = true }
-                TimeRow(R.string.schedule_end, end, ScheduleTags.END, nextDay = end < start) { picking = false }
-                problem?.let {
-                    Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                onDelete?.let {
-                    TextButton(it, Modifier.testTag(ScheduleTags.DELETE)) {
-                        Text(stringResource(R.string.schedule_delete), color = MaterialTheme.colorScheme.error)
-                    }
+    AzDialog(
+        title = stringResource(if (initial.id == 0L) R.string.schedule_add else R.string.schedule_edit_title),
+        confirmLabel = stringResource(R.string.schedule_save),
+        onConfirm = { onSave(initial.copy(profileId = profileId, days = days, startMinute = start, endMinute = end)) },
+        onDismiss = onDismiss,
+        icon = painterResource(DesignR.drawable.ic_clock),
+        dismissLabel = stringResource(R.string.firewall_cancel),
+        confirmEnabled = problem == null,
+        confirmModifier = Modifier.testTag(ScheduleTags.SAVE),
+    ) {
+        Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+            Label(R.string.schedule_profile)
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                profiles.forEach { p ->
+                    AzPickCard(
+                        title = p.name,
+                        selected = p.id == profileId,
+                        onClick = { profileId = p.id },
+                        icon = painterResource(DesignR.drawable.ic_user),
+                        inset = 0.dp,
+                    )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                { onSave(initial.copy(profileId = profileId, days = days, startMinute = start, endMinute = end)) },
-                Modifier.testTag(ScheduleTags.SAVE),
-                enabled = problem == null,
-            ) { Text(stringResource(R.string.schedule_save)) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.firewall_cancel)) } },
-    )
+            Label(R.string.schedule_days)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                DayOfWeek.entries.forEach { d ->
+                    val bit = 1 shl d.ordinal
+                    FilterChip(
+                        selected = days and bit != 0,
+                        onClick = { days = days xor bit },
+                        label = { Text(d.getDisplayName(TextStyle.SHORT, Locale.current.platformLocale)) },
+                        modifier = Modifier.testTag(ScheduleTags.day(d)),
+                        colors = azFilterChipColors(),
+                    )
+                }
+            }
+            TimeRow(R.string.schedule_start, start, ScheduleTags.START) { picking = true }
+            TimeRow(R.string.schedule_end, end, ScheduleTags.END, nextDay = end < start) { picking = false }
+            problem?.let {
+                Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            onDelete?.let {
+                TextButton(
+                    it,
+                    Modifier.testTag(ScheduleTags.DELETE).padding(top = Space.s),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Icon(painterResource(DesignR.drawable.ic_trash), null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(Space.s))
+                    Text(stringResource(R.string.schedule_delete))
+                }
+            }
+        }
+    }
     picking?.let { isStart ->
         val minute = if (isStart) start else end
         val state = rememberTimePickerState(minute / 60, minute % 60)
-        AlertDialog(
-            onDismissRequest = { picking = null },
-            title = { Text(stringResource(if (isStart) R.string.schedule_start else R.string.schedule_end)) },
-            text = { TimePicker(state) },
-            confirmButton = {
-                TextButton({
-                    val m = state.hour * 60 + state.minute
-                    if (isStart) start = m else end = m
-                    picking = null
-                }) { Text(stringResource(R.string.schedule_ok)) }
+        AzDialog(
+            title = stringResource(if (isStart) R.string.schedule_start else R.string.schedule_end),
+            confirmLabel = stringResource(R.string.schedule_ok),
+            onConfirm = {
+                val m = state.hour * 60 + state.minute
+                if (isStart) start = m else end = m
+                picking = null
             },
-            dismissButton = { TextButton({ picking = null }) { Text(stringResource(R.string.firewall_cancel)) } },
-        )
+            onDismiss = { picking = null },
+            dismissLabel = stringResource(R.string.firewall_cancel),
+        ) {
+            val accent = AdZero.colors
+            TimePicker(
+                state,
+                Modifier.align(Alignment.CenterHorizontally),
+                colors = TimePickerDefaults.colors(
+                    clockDialColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    selectorColor = accent.accentFill,
+                    clockDialSelectedContentColor = accent.onAccentFill,
+                    periodSelectorBorderColor = accent.hairlineStrong,
+                    periodSelectorSelectedContainerColor = accent.accentSoft,
+                    periodSelectorSelectedContentColor = accent.accentText,
+                    timeSelectorSelectedContainerColor = accent.accentSoft,
+                    timeSelectorSelectedContentColor = accent.accentText,
+                ),
+            )
+        }
     }
 }
 

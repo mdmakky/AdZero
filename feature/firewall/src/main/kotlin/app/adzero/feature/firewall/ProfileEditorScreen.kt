@@ -15,13 +15,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +40,7 @@ import app.adzero.data.ProfileSummary
 import app.adzero.design.AdZero
 import app.adzero.design.AzButton
 import app.adzero.design.AzButtonKind
+import app.adzero.design.AzDialog
 import app.adzero.design.AzGroup
 import app.adzero.design.AzLeadIcon
 import app.adzero.design.AzPillButton
@@ -125,15 +124,16 @@ fun ProfileEditorScreen(
     if (profile == null) return
     if (renaming) RenameDialog(profile.name, onSave = { renaming = false; onRename(it) }, onDismiss = { renaming = false })
     if (deleting) {
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text(stringResource(R.string.profile_delete_title, profile.name)) },
-            text = {
-                val body = stringResource(R.string.profile_delete_body)
-                Text(if (profile.active) stringResource(R.string.profile_delete_active, profile.name) + " " + body else body)
-            },
-            confirmButton = { TextButton({ deleting = false; onDelete() }) { Text(stringResource(R.string.profile_delete_confirm)) } },
-            dismissButton = { TextButton({ deleting = false }) { Text(stringResource(R.string.firewall_cancel)) } },
+        val body = stringResource(R.string.profile_delete_body)
+        AzDialog(
+            title = stringResource(R.string.profile_delete_title, profile.name),
+            confirmLabel = stringResource(R.string.profile_delete_confirm),
+            onConfirm = { deleting = false; onDelete() },
+            onDismiss = { deleting = false },
+            text = if (profile.active) stringResource(R.string.profile_delete_active, profile.name) + " " + body else body,
+            icon = painterResource(DesignR.drawable.ic_trash),
+            dismissLabel = stringResource(R.string.firewall_cancel),
+            destructive = true,
         )
     }
 }
@@ -141,13 +141,17 @@ fun ProfileEditorScreen(
 @Composable
 private fun RenameDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(current) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.profile_rename)) },
-        text = { NameField(name) { name = it } },
-        confirmButton = { TextButton({ onSave(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.profile_save)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.firewall_cancel)) } },
-    )
+    AzDialog(
+        title = stringResource(R.string.profile_rename),
+        confirmLabel = stringResource(R.string.profile_save),
+        onConfirm = { onSave(name.trim()) },
+        onDismiss = onDismiss,
+        icon = painterResource(DesignR.drawable.ic_user),
+        dismissLabel = stringResource(R.string.firewall_cancel),
+        confirmEnabled = name.isNotBlank(),
+    ) {
+        NameField(name) { name = it }
+    }
 }
 
 /** The pattern of FiltersScreen.RuleEditor, for this profile's rules. */

@@ -7,6 +7,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.draw.clip
 import app.adzero.design.AdZero
 import app.adzero.design.AzBadge
+import app.adzero.design.AzDialog
 import app.adzero.design.AzPillButton
 import app.adzero.design.Radius
 import app.adzero.design.Tone
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -199,12 +199,15 @@ internal val ProtectionStatus.running
 /** Shown before any firewall on/off change while protection runs: the tunnel restarts and open connections reset. */
 @Composable
 internal fun ModeChangeDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.firewall_mode_title)) },
-        text = { Text(stringResource(R.string.firewall_mode_body)) },
-        confirmButton = { TextButton(onConfirm) { Text(stringResource(R.string.firewall_mode_confirm)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.firewall_cancel)) } },
+    AzDialog(
+        title = stringResource(R.string.firewall_mode_title),
+        confirmLabel = stringResource(R.string.firewall_mode_confirm),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        text = stringResource(R.string.firewall_mode_body),
+        icon = painterResource(DesignR.drawable.ic_swap),
+        tone = Tone.Warn,
+        dismissLabel = stringResource(R.string.firewall_cancel),
     )
 }
 

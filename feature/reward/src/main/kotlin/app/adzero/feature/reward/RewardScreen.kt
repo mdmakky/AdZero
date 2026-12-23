@@ -9,13 +9,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +40,9 @@ import app.adzero.design.SectionTitle
 import app.adzero.design.Space
 import app.adzero.engine.AdFinding
 import app.adzero.engine.Confidence
+import app.adzero.design.AzDialog
+import app.adzero.design.Tone
+import app.adzero.design.R as DesignR
 
 /**
  * "Ads & rewards": active allowances, then the last 24 hours of ad activity by app.
@@ -150,11 +151,14 @@ fun RewardScreen(
         AllowDialog(appName(pkg) ?: pkg, firewallOn, { allowing = null; onAllow(pkg, it) }, { allowing = null })
     }
     if (notRecorded) {
-        AlertDialog(
-            onDismissRequest = { notRecorded = false },
-            title = { Text(stringResource(R.string.reward_app_not_recorded)) },
-            text = { Text(stringResource(R.string.reward_not_recorded_why)) },
-            confirmButton = { TextButton({ notRecorded = false }) { Text(stringResource(R.string.reward_ok)) } },
+        AzDialog(
+            title = stringResource(R.string.reward_app_not_recorded),
+            confirmLabel = stringResource(R.string.reward_ok),
+            onConfirm = { notRecorded = false },
+            onDismiss = { notRecorded = false },
+            text = stringResource(R.string.reward_not_recorded_why),
+            icon = painterResource(DesignR.drawable.ic_info),
+            tone = Tone.Neutral,
         )
     }
 }

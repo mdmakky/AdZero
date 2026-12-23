@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -72,6 +71,9 @@ import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 import app.adzero.design.R as DesignR
+import app.adzero.design.AzDialog
+import app.adzero.design.Tone
+import androidx.compose.material3.OutlinedTextFieldDefaults
 
 /**
  * A list the user can download (decision D1). Never bundled: the app fetches [url] only when the user adds it,
@@ -197,14 +199,15 @@ fun FiltersScreen(
 
     if (askUrl) UrlDialog(onAdd = { askUrl = false; onAddUrlAs(it, category) }, onDismiss = { askUrl = false })
     acceptSmaller?.let { id ->
-        AlertDialog(
-            onDismissRequest = { acceptSmaller = null },
-            title = { Text(stringResource(R.string.filters_smaller_title)) },
-            text = { Text(stringResource(R.string.filters_smaller_body)) },
-            confirmButton = {
-                TextButton({ acceptSmaller = null; onAcceptSmaller(id) }) { Text(stringResource(R.string.filters_smaller_confirm)) }
-            },
-            dismissButton = { TextButton({ acceptSmaller = null }) { Text(stringResource(R.string.filters_cancel)) } },
+        AzDialog(
+            title = stringResource(R.string.filters_smaller_title),
+            confirmLabel = stringResource(R.string.filters_smaller_confirm),
+            onConfirm = { acceptSmaller = null; onAcceptSmaller(id) },
+            onDismiss = { acceptSmaller = null },
+            text = stringResource(R.string.filters_smaller_body),
+            icon = painterResource(DesignR.drawable.ic_alert),
+            tone = Tone.Warn,
+            dismissLabel = stringResource(R.string.filters_cancel),
         )
     }
 }
@@ -470,24 +473,30 @@ private fun RuleRow(rule: Rule, note: RuleNote?, modifier: Modifier, onDelete: (
 private fun UrlDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
     var url by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.filters_url_title)) },
-        text = {
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text(stringResource(R.string.filters_url_label)) },
-                singleLine = true,
-                shape = MaterialTheme.shapes.small,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                modifier = Modifier.focusRequester(focus),
-            )
-            LaunchedEffect(Unit) { focus.requestFocus() }
-        },
-        confirmButton = { TextButton({ onAdd(url) }) { Text(stringResource(R.string.filters_add)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.filters_cancel)) } },
-    )
+    AzDialog(
+        title = stringResource(R.string.filters_url_title),
+        confirmLabel = stringResource(R.string.filters_add),
+        onConfirm = { onAdd(url) },
+        onDismiss = onDismiss,
+        icon = painterResource(DesignR.drawable.ic_globe),
+        dismissLabel = stringResource(R.string.filters_cancel),
+    ) {
+        OutlinedTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = { Text(stringResource(R.string.filters_url_label)) },
+            singleLine = true,
+            shape = RoundedCornerShape(Radius.m),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = AdZero.colors.accentText,
+                focusedLabelColor = AdZero.colors.accentText,
+                cursorColor = AdZero.colors.accentText,
+            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        )
+        LaunchedEffect(Unit) { focus.requestFocus() }
+    }
 }
 
 private val ImportError.message: Int

@@ -10,10 +10,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import app.adzero.design.AzGroup
+import app.adzero.design.AzSheetHeader
 import app.adzero.design.Space
+import app.adzero.design.R as DesignR
 
 /** The firewall's limits, in the words of ui-plan.md "Honest limitation copy". */
 internal val limits = listOf(
@@ -30,20 +34,24 @@ internal val limits = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AboutFirewallSheet(onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.l).padding(bottom = Space.l)) {
-            Text(
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Space.l)) {
+            AzSheetHeader(
                 stringResource(R.string.firewall_about),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
+                Modifier.semantics { heading() },
+                icon = painterResource(DesignR.drawable.ic_info),
             )
-            limits.forEach {
-                Text(
-                    stringResource(it),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Space.m),
-                )
+            AzGroup(dividerInset = Space.m) {
+                limits.forEach {
+                    row {
+                        Text(
+                            stringResource(it),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = Space.m, vertical = Space.sm),
+                        )
+                    }
+                }
             }
         }
     }

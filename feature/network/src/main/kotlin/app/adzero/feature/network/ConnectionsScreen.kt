@@ -18,12 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -48,6 +46,11 @@ import app.adzero.engine.NetworkKind
 import app.adzero.firewall.LiveConnection
 import java.text.DateFormat
 import java.util.Date
+import app.adzero.design.AzDialog
+import app.adzero.design.Tone
+import app.adzero.design.R as DesignR
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.verticalScroll
 
 /** Why the list can be empty: only firewall mode routes app traffic through AdZero. */
 enum class ConnectionsMode { LIVE, FIREWALL_OFF, PROTECTION_OFF }
@@ -205,12 +208,15 @@ private fun status(c: LiveConnection): String {
 @Composable
 private fun ConnectionDetail(c: LiveConnection, name: String, pkg: String?, onDismiss: () -> Unit) {
     val time = { t: Long -> DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(t)) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.conn_close)) } },
-        title = { Text(name) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+    AzDialog(
+        title = name,
+        confirmLabel = stringResource(R.string.conn_close),
+        onConfirm = onDismiss,
+        onDismiss = onDismiss,
+        icon = painterResource(DesignR.drawable.ic_pulse),
+        tone = Tone.Neutral,
+    ) {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 pkg?.let { Detail(R.string.conn_d_package, it) }
                 Detail(R.string.conn_d_remote, endpoint(c))
                 Detail(R.string.conn_d_protocol, if (c.protocol == 6) "TCP" else "UDP")
@@ -223,8 +229,7 @@ private fun ConnectionDetail(c: LiveConnection, name: String, pkg: String?, onDi
                 Detail(R.string.conn_d_domain, c.domain ?: stringResource(R.string.conn_no_domain))
                 Small(stringResource(R.string.conn_domain_note))
             }
-        },
-    )
+    }
 }
 
 @Composable

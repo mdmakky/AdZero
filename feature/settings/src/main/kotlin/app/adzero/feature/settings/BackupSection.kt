@@ -1,17 +1,36 @@
 package app.adzero.feature.settings
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -19,29 +38,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import app.adzero.data.BackupCrypto
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog as WindowDialog
 import app.adzero.data.Backup
+import app.adzero.data.BackupCrypto
+import app.adzero.design.AdZero
+import app.adzero.design.AzDialog
+import app.adzero.design.AzGroup
+import app.adzero.design.AzIconTile
+import app.adzero.design.AzRow
+import app.adzero.design.Radius
 import app.adzero.design.Space
+import app.adzero.design.Tone
 import java.text.DateFormat
 import java.util.Date
+import app.adzero.design.R as DesignR
 
 /** What the backup part of the settings screen shows on top, set by the caller after a file was read or written. */
 sealed interface BackupPrompt {
@@ -78,18 +89,26 @@ internal fun BackupSection(
     onUnlock: (ByteArray, CharArray) -> Unit,
 ) {
     var exporting by rememberSaveable { mutableStateOf(false) }
-    Action(stringResource(R.string.settings_backup_export), onClick = { exporting = true })
-    Action(stringResource(R.string.settings_backup_restore), onClick = onRestore)
+    AzGroup(label = stringResource(R.string.settings_backup), note = stringResource(R.string.settings_backup_body), dividerInset = 66.dp) {
+        row { Action(stringResource(R.string.settings_backup_export), DesignR.drawable.ic_archive, onClick = { exporting = true }) }
+        row { Action(stringResource(R.string.settings_backup_restore), DesignR.drawable.ic_swap, onClick = onRestore) }
+    }
 
     if (exporting) ExportDialog(onExport = { exporting = false; onExport(it) }, onDismiss = { exporting = false })
     when (prompt) {
         null -> Unit
-        BackupPrompt.Working -> AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.settings_backup_working)) },
-            text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
-            confirmButton = {},
-        )
+        // No buttons while the key is derived, so a plain dialog surface in the AzDialog style.
+        BackupPrompt.Working -> WindowDialog(onDismissRequest = {}) {
+            Surface(shape = RoundedCornerShape(Radius.xl), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.padding(Space.l)) {
+                    AzIconTile(painterResource(DesignR.drawable.ic_lock))
+                    Spacer(Modifier.height(Space.m))
+                    Text(stringResource(R.string.settings_backup_working), style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.height(Space.m))
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = AdZero.colors.accentFill)
+                }
+            }
+        }
         is BackupPrompt.Locked -> UnlockDialog(prompt.wrong, onUnlock = { onUnlock(prompt.bytes, it) }, onDismiss = onDismiss)
         is BackupPrompt.Confirm -> with(prompt.backup) {
             val fileLists = lists.count { !it.isDefault && it.url == null }
@@ -108,12 +127,16 @@ internal fun BackupSection(
                 ).joinToString("\n\n"),
                 confirm = stringResource(R.string.settings_restore_confirm) to { onConfirmRestore(this) },
                 onDismiss = onDismiss,
+                icon = painterResource(DesignR.drawable.ic_swap),
+                destructive = true,
             )
         }
         is BackupPrompt.Rejected -> Dialog(
             title = stringResource(R.string.settings_restore_rejected_title),
             body = (listOf(stringResource(R.string.settings_restore_rejected_body)) + prompt.errors.map { "• $it" }).joinToString("\n"),
             onDismiss = onDismiss,
+            icon = painterResource(DesignR.drawable.ic_alert),
+            tone = Tone.Warn,
         )
         is BackupPrompt.Restored -> Dialog(
             title = stringResource(R.string.settings_restore_done_title),
@@ -124,11 +147,14 @@ internal fun BackupSection(
                 stringResource(R.string.settings_restore_settings_failed).takeIf { !prompt.settingsSaved },
             ).joinToString("\n\n"),
             onDismiss = onDismiss,
+            icon = painterResource(DesignR.drawable.ic_check),
         )
         is BackupPrompt.Exported -> Dialog(
             title = stringResource(if (prompt.ok) R.string.settings_backup_exported else R.string.settings_backup_export_failed),
             body = stringResource(R.string.settings_backup_exported_encrypted).takeIf { prompt.ok && prompt.encrypted },
             onDismiss = onDismiss,
+            icon = painterResource(if (prompt.ok) DesignR.drawable.ic_check else DesignR.drawable.ic_alert),
+            tone = if (prompt.ok) Tone.Accent else Tone.Bad,
         )
     }
 }
@@ -144,15 +170,22 @@ private fun ExportDialog(onExport: (CharArray?) -> Unit, onDismiss: () -> Unit) 
     var again by remember { mutableStateOf("") }
     val short = password.length < BackupCrypto.MIN_PASSWORD
     val mismatch = again.isNotEmpty() && again != password
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_backup_export_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+    AzDialog(
+        title = stringResource(R.string.settings_backup_export_title),
+        confirmLabel = stringResource(R.string.settings_backup_warning_confirm),
+        onConfirm = { onExport(if (encrypt) password.toCharArray() else null) },
+        onDismiss = onDismiss,
+        icon = painterResource(DesignR.drawable.ic_archive),
+        dismissLabel = stringResource(android.R.string.cancel),
+        confirmEnabled = !encrypt || (!short && again == password),
+        content = {
+            Column(scrollFill().selectableGroup()) {
                 Choice(encrypt, stringResource(R.string.settings_backup_encrypted), stringResource(R.string.settings_backup_encrypted_body)) { encrypt = true }
                 // RC1: the fields sit right under their option, so on a phone (S20) both stay above the keyboard.
                 if (encrypt) {
+                    Spacer(Modifier.height(Space.s))
                     PasswordField(password, stringResource(R.string.settings_backup_password), ImeAction.Next) { password = it }
+                    Spacer(Modifier.height(Space.s))
                     PasswordField(again, stringResource(R.string.settings_backup_password_again), ImeAction.Done) { again = it }
                     Text(
                         stringResource(
@@ -165,49 +198,41 @@ private fun ExportDialog(onExport: (CharArray?) -> Unit, onDismiss: () -> Unit) 
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Space.s),
                     )
                     Spacer(Modifier.height(Space.m))
                 }
                 Choice(!encrypt, stringResource(R.string.settings_backup_plain), stringResource(R.string.settings_backup_warning_body)) { encrypt = false }
             }
         },
-        confirmButton = {
-            TextButton(
-                onClick = { onExport(if (encrypt) password.toCharArray() else null) },
-                enabled = !encrypt || (!short && again == password),
-            ) { Text(stringResource(R.string.settings_backup_warning_confirm)) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
 
 @Composable
 private fun UnlockDialog(wrong: Boolean, onUnlock: (CharArray) -> Unit, onDismiss: () -> Unit) {
     var password by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_restore_locked_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.settings_restore_locked_body))
-                Spacer(Modifier.height(Space.m))
+    AzDialog(
+        title = stringResource(R.string.settings_restore_locked_title),
+        confirmLabel = stringResource(R.string.settings_restore_locked_open),
+        onConfirm = { onUnlock(password.toCharArray()) },
+        onDismiss = onDismiss,
+        text = stringResource(R.string.settings_restore_locked_body),
+        icon = painterResource(DesignR.drawable.ic_lock),
+        dismissLabel = stringResource(android.R.string.cancel),
+        confirmEnabled = password.isNotEmpty(),
+        content = {
+            Column(scrollFill()) {
                 PasswordField(password, stringResource(R.string.settings_backup_password), ImeAction.Done) { password = it }
                 if (wrong) {
                     Text(
                         stringResource(R.string.settings_restore_locked_wrong),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        modifier = Modifier.padding(top = Space.s).semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = { onUnlock(password.toCharArray()) }, enabled = password.isNotEmpty()) {
-                Text(stringResource(R.string.settings_restore_locked_open))
-            }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
 
@@ -229,38 +254,49 @@ private fun Choice(selected: Boolean, title: String, body: String, onSelect: () 
     Row(
         Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(vertical = Space.s),
     ) {
-        RadioButton(selected, onClick = null)
+        RadioButton(selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = AdZero.colors.accentText))
         Spacer(Modifier.width(Space.m))
         Column {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun Action(text: String, onClick: () -> Unit) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = Space.l, vertical = Space.l),
-    )
-}
+private fun Action(text: String, icon: Int, onClick: () -> Unit) =
+    AzRow(text, lead = { AzIconTile(painterResource(icon), size = 36.dp) }, chevron = true, onClick = onClick)
+
+/** Long dialog content: scrolls inside the dialog and leaves room for the buttons under it. */
+@Composable
+private fun ColumnScope.scrollFill(): Modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
 
 /** [confirm] null: an information dialog with only "OK". */
 @Composable
-private fun Dialog(title: String, body: String?, onDismiss: () -> Unit, confirm: Pair<String, () -> Unit>? = null) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = body?.let { { Column(Modifier.verticalScroll(rememberScrollState())) { Text(it) } } },
-        confirmButton = {
-            if (confirm != null) {
-                TextButton(confirm.second) { Text(confirm.first) }
-            } else {
-                TextButton(onDismiss) { Text(stringResource(android.R.string.ok)) }
+private fun Dialog(
+    title: String,
+    body: String?,
+    onDismiss: () -> Unit,
+    confirm: Pair<String, () -> Unit>? = null,
+    icon: Painter? = null,
+    tone: Tone = Tone.Accent,
+    destructive: Boolean = false,
+) {
+    AzDialog(
+        title = title,
+        confirmLabel = confirm?.first ?: stringResource(android.R.string.ok),
+        onConfirm = confirm?.second ?: onDismiss,
+        onDismiss = onDismiss,
+        icon = icon,
+        tone = tone,
+        dismissLabel = confirm?.let { stringResource(android.R.string.cancel) },
+        destructive = destructive,
+        content = if (body == null) null else {
+            {
+                Column(scrollFill()) {
+                    Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         },
-        dismissButton = confirm?.let { { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } } },
     )
 }

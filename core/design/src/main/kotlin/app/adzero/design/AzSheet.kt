@@ -105,6 +105,8 @@ fun AzPickCard(
     modifier: Modifier = Modifier,
     detail: String? = null,
     icon: Painter? = null,
+    /** Side margin; 0 inside a dialog, which already pads its content. */
+    inset: Dp = Space.m,
 ) {
     val c = AdZero.colors
     val s = MaterialTheme.colorScheme
@@ -117,7 +119,7 @@ fun AzPickCard(
     Surface(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = Space.m)
+            .padding(horizontal = inset)
             .selectable(selected, role = Role.RadioButton, onClick = onClick),
         shape = RoundedCornerShape(Radius.l),
         color = fill,

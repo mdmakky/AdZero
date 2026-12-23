@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,9 @@ import app.adzero.design.azGroupItem
 import app.adzero.engine.Outcome
 import java.text.DateFormat
 import java.util.Date
+import app.adzero.design.AzDialog
+import app.adzero.design.AzButton
+import app.adzero.design.AzButtonKind
 
 @Composable
 fun ActivityScreen(
@@ -90,17 +92,16 @@ fun ActivityScreen(
     }
 
     selected?.let { domain ->
-        AlertDialog(
-            onDismissRequest = { selected = null },
-            title = { Text(domain) },
-            text = { Text(stringResource(R.string.activity_rule_body)) },
-            confirmButton = {
-                TextButton({ onSetRule(domain, true); selected = null }) { Text(stringResource(R.string.activity_allow)) }
-            },
-            dismissButton = {
-                TextButton({ onSetRule(domain, false); selected = null }) { Text(stringResource(R.string.activity_block)) }
-            },
-        )
+        AzDialog(
+            title = domain,
+            confirmLabel = stringResource(R.string.activity_allow),
+            onConfirm = { onSetRule(domain, true); selected = null },
+            onDismiss = { selected = null },
+            text = stringResource(R.string.activity_rule_body),
+            icon = painterResource(DesignR.drawable.ic_shield),
+        ) {
+            AzButton(stringResource(R.string.activity_block), { onSetRule(domain, false); selected = null }, Modifier.fillMaxWidth(), kind = AzButtonKind.Tonal)
+        }
     }
 }
 
