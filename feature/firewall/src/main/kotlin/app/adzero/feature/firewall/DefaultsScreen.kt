@@ -1,7 +1,6 @@
 package app.adzero.feature.firewall
 
 import app.adzero.design.R as DesignR
-import app.adzero.design.AzPillButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import app.adzero.data.Settings
 import app.adzero.design.AzGroup
 import app.adzero.design.AzRadioRow
+import app.adzero.design.AzRow
 import app.adzero.design.ScreenHeader
 import app.adzero.design.SectionTitle
 import app.adzero.design.Space
@@ -74,9 +74,7 @@ fun FirewallDefaultsScreen(
                 }
             }
         }
-        Body(stringResource(if (supported) R.string.firewall_switch_body else R.string.firewall_unsupported), Modifier.padding(top = Space.s))
-        // Said before the change takes effect, not only in the dialog.
-        Body(stringResource(R.string.firewall_mode_body), Modifier.padding(top = Space.s))
+        if (!supported) Body(stringResource(R.string.firewall_unsupported), Modifier.padding(top = Space.s))
 
         SectionTitle(stringResource(R.string.firewall_section_unruled))
         Choices(unruledChoices, unruled, onUnruledChange)
@@ -91,26 +89,28 @@ fun FirewallDefaultsScreen(
         // ponytail: ui-plan wants "N this session" here; it waits for FirewallStatus.unknownUid (P8).
         Body(stringResource(R.string.firewall_unknown_body))
 
-        SectionTitle(stringResource(R.string.firewall_section_log))
-        Body(stringResource(R.string.firewall_log_body))
-        AzPillButton(stringResource(R.string.firewall_open_settings), onOpenSettings, Modifier.padding(start = Space.l, top = Space.s))
-
-        SectionTitle(stringResource(R.string.firewall_section_keep_on))
-        Body(stringResource(R.string.firewall_keep_on_body))
-        Body(stringResource(R.string.firewall_keep_on_steps), Modifier.padding(top = Space.s))
-        // Only the running service can read these, so the line is hidden rather than guessed while it is off.
-        if (status.alwaysOn != null && status.lockdown != null) {
-            val on = stringResource(R.string.firewall_setting_on)
-            val off = stringResource(R.string.firewall_setting_off)
-            Body(
-                stringResource(R.string.firewall_keep_on_status, if (status.alwaysOn == true) on else off, if (status.lockdown == true) on else off),
-                Modifier.padding(top = Space.s),
-            )
+        AzGroup(Modifier.padding(top = Space.l)) {
+            row {
+                AzRow(
+                    stringResource(R.string.firewall_section_log),
+                    detail = stringResource(R.string.firewall_log_body),
+                    chevron = true,
+                    onClick = onOpenSettings,
+                )
+            }
+            row {
+                // Only the running service can read these two, so their state is left out rather than guessed while it is off.
+                val state = if (status.alwaysOn != null && status.lockdown != null) {
+                    val on = stringResource(R.string.firewall_setting_on)
+                    val off = stringResource(R.string.firewall_setting_off)
+                    stringResource(R.string.firewall_keep_on_status, if (status.alwaysOn == true) on else off, if (status.lockdown == true) on else off)
+                } else {
+                    stringResource(R.string.firewall_keep_on_body)
+                }
+                AzRow(stringResource(R.string.firewall_section_keep_on), detail = state, chevron = true, onClick = onOpenVpnSettings)
+            }
+            row { AzRow(stringResource(R.string.firewall_about), chevron = true, onClick = { about = true }) }
         }
-        AzPillButton(stringResource(R.string.firewall_open_vpn_settings), onOpenVpnSettings, Modifier.padding(start = Space.l, top = Space.s, bottom = Space.s))
-        Body(stringResource(R.string.firewall_keep_on_note))
-
-        AzPillButton(stringResource(R.string.firewall_about), { about = true }, Modifier.padding(start = Space.l, top = Space.l))
         Spacer(Modifier.height(Space.l))
     }
 
