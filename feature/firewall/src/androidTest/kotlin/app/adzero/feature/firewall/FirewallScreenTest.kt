@@ -120,11 +120,11 @@ class FirewallScreenTest {
         assertEquals(10_002 to 0, writes.last())
     }
 
-    @Test fun firewallOffOffersTurnOnAndWarnsAboutTheRestart() {
+    @Test fun firewallOffOffersTurnOnAndWarnsAboutConnections() {
         var turnedOn = false
         show(listOf(chat), firewallEnabled = false, onFirewall = { turnedOn = it })
         compose.onNodeWithText("Turn on").performClick()
-        compose.onNodeWithText("Turning the firewall on or off restarts protection. Open connections will reconnect.").assertExists()
+        compose.onNodeWithText("Open connections will reconnect.").assertExists()
         assertEquals(false, turnedOn)
         compose.onNodeWithText("Continue").performClick()
         assertEquals(true, turnedOn)

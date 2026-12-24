@@ -136,6 +136,25 @@ class BankingTest {
         assertNull(vpnNetwork())
     }
 
+    /** The firewall is switched on and off while the pause arrives, so the pause meets a handover at some point of it. */
+    @Test fun aPauseDuringAHandoverStaysPausedAndResumesInTheNewestMode() {
+        turnOn(firewallOn = false)
+        open(A)
+        var on = false
+        eventually(describe = ::describe) {
+            repeat(5) { on = !on; firewall.setFirewallEnabled(on); SystemClock.sleep(20) }
+            state() == ProtectionState.PAUSED
+        }
+        firewall.setFirewallEnabled(true)
+        SystemClock.sleep(3_000)
+        assertEquals(ProtectionState.PAUSED, state())
+        assertNull(vpnNetwork())
+
+        shell("input keyevent KEYCODE_HOME")
+        eventually(describe = ::describe) { state() == ProtectionState.ON && app.protectionStatus.value.firewall != null }
+        eventually { InetAddress.getAllByName("ad.doubleclick.net").all(InetAddress::isAnyLocalAddress) }
+    }
+
     @Test fun losingUsageAccessOrTurningTheModeOffResumesAtOnce() {
         turnOn(firewallOn = false)
         open(A)

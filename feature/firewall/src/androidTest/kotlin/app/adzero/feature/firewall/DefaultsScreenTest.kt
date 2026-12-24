@@ -42,11 +42,11 @@ class DefaultsScreenTest {
             }
         }
 
-    @Test fun modeChangeWarnsInlineAndConfirmsWhileRunning() {
+    @Test fun modeChangeConfirmsWhileRunning() {
         show()
-        compose.onNodeWithText("Turning the firewall on or off restarts protection. Open connections will reconnect.").assertExists()
         compose.onNodeWithText("Block apps per network").performClick()
-        compose.onNodeWithText("Restart protection?").assertExists()
+        compose.onNodeWithText("Switch the firewall?").assertExists()
+        compose.onNodeWithText("Open connections will reconnect.").assertExists()
         assertEquals(emptyList<String>(), calls)
         compose.onNodeWithText("Continue").performClick()
         assertEquals(listOf("firewall=false"), calls)
@@ -72,14 +72,15 @@ class DefaultsScreenTest {
         compose.onNodeWithText("Blocked everywhere").performScrollTo().performClick()
         compose.onNodeWithText("Block").performScrollTo().performClick()
         assertEquals(listOf("unruled=${Mask.ALL_NETWORKS}", "unknown=true"), calls)
-        compose.onNodeWithText("Android couldn’t say which app", substring = true).assertExists()
+        compose.onNodeWithText("Blocking it may break", substring = true).assertExists()
     }
 
     @Test fun lockdownGuidanceOpensVpnSettings() {
         show()
-        compose.onNodeWithText("Open VPN settings").performScrollTo().performClick()
+        compose.onNodeWithText("Keep the firewall on").performScrollTo().performClick()
         assertEquals(listOf("vpn"), calls)
-        compose.onNodeWithText("Always-on VPN", substring = true).assertExists()
+        compose.onNodeWithText("Connection history").performScrollTo().performClick()
+        assertEquals(listOf("vpn", "settings"), calls)
     }
 
     /** Every limit from ui-plan.md "Honest limitation copy" is in the sheet, worded as approved. */
@@ -90,7 +91,7 @@ class DefaultsScreenTest {
         val expected = listOf(
             "Per-app blocking is still being tested on real phones. Check that an app you block is really offline.",
             "Android runs one VPN at a time. Starting another VPN turns AdZero, and the firewall, off.",
-            "If AdZero isn’t running, blocked apps can connect. Use “Block connections without VPN” to prevent this.",
+            "If AdZero isn’t running, blocked apps can connect. To prevent this, turn on “Always-on VPN” and “Block connections without VPN” in Android. Then nothing connects while AdZero is off, including AdZero’s own updates.",
             "Some apps share one network identity with others. AdZero can only allow or block them together.",
             "Ping and other non-TCP/UDP traffic is refused for every app while the firewall is on. It can’t be matched to an app.",
             "Android may also cut background apps off by itself. AdZero only shows blocks it made.",
