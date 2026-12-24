@@ -89,6 +89,11 @@ class Protection @Inject constructor(
     /** M7: the running tunnel's resolvers and their health; null while no tunnel runs. Changes only on a transition. */
     val resolvers = MutableStateFlow<ResolverStatus?>(null)
 
+    internal val mutableSpeed = MutableStateFlow<Speed?>(null)
+
+    /** The current speed; null unless it is turned on, a tunnel runs and the screen is on. */
+    val speed: StateFlow<Speed?> = mutableSpeed.asStateFlow()
+
     /** Network switches the running tunnel followed, and when the last one was (wall clock); reset on start. */
     @Volatile internal var networkChanges = 0
     @Volatile internal var lastNetworkChange = 0L

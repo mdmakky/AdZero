@@ -204,6 +204,7 @@ class MainActivity : ComponentActivity() {
                 val profiles: ProfilesViewModel = hiltViewModel()
                 val all by profiles.all.collectAsStateWithLifecycle()
                 val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
+                val speed by viewModel.speed.collectAsStateWithLifecycle()
                 AdvancedHub(
                     firewallOn = settings.firewallEnabled,
                     activeProfile = all?.firstOrNull { it.active }?.name,
@@ -211,6 +212,9 @@ class MainActivity : ComponentActivity() {
                     pausedFor = status.pausedFor,
                     killSwitchOn = settings.killSwitchEnabled,
                     blocked = status.state == ProtectionState.BLOCKED,
+                    speedOn = settings.liveSpeed,
+                    speed = speed?.text(this@MainActivity),
+                    onSpeedChange = viewModel::setLiveSpeed,
                     onOpen = ::open,
                 )
             }
@@ -368,7 +372,9 @@ class MainActivity : ComponentActivity() {
         val checks by model.checks.collectAsStateWithLifecycle()
         val running by model.running.collectAsStateWithLifecycle()
         val recent by model.recent.collectAsStateWithLifecycle()
+        val speed by viewModel.speed.collectAsStateWithLifecycle()
         NetworkScreen(
+            speed = speed?.text(this),
             usage = usage,
             mode = mode,
             active = live.count { it.open }.takeIf { mode == ConnectionsMode.LIVE },
