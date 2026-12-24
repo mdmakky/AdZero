@@ -2,7 +2,7 @@
 
 ## 1. Summary
 
-Version 0.8.0 was released on 2026-12-24 as a signed APK on GitHub. The signed build has not been verified on a device. The remaining work is verification.
+Version 0.8.1, a fix release after 0.8.0, was released on 2026-12-24 as a signed APK on GitHub. The signed build has not been verified on a device. The remaining work is verification.
 
 | Area | Status |
 |---|---|
@@ -10,7 +10,7 @@ Version 0.8.0 was released on 2026-12-24 as a signed APK on GitHub. The signed b
 | Automated tests | Unit tests passing; instrumented suites passing where run |
 | Device verification | Partly complete |
 | Performance | Memory above goal; battery not measured |
-| Release | 0.8.0 published |
+| Release | 0.8.1 published |
 
 ## 2. Timeline
 

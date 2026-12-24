@@ -50,3 +50,13 @@ APK and checksum: [GitHub release v0.8.0](https://github.com/mdmakky/AdZero/rele
 - [ ] Signed APK verified on a device
 - [ ] Battery measurement recorded
 - [ ] Everyday-use device check completed
+
+## 6. Release 0.8.1 (2026-12-24)
+
+APK and checksum: [GitHub release v0.8.1](https://github.com/mdmakky/AdZero/releases/tag/v0.8.1). It fixes screens that showed old information or dropped work when left (see the changelog).
+
+- [x] Unit tests passed
+- [x] APK signature, version and checksum verified
+- [ ] Instrumented tests run
+- [ ] Signed APK verified on a device
+

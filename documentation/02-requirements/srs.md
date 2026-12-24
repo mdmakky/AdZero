@@ -5,7 +5,7 @@ Structure follows ISO/IEC/IEEE 29148 in reduced form.
 ## 1. Introduction
 
 ### 1.1 Purpose
-This document states what AdZero 0.8.0 must do. It is the reference for design and verification.
+This document states what AdZero 0.8.1 must do. It is the reference for design and verification.
 
 ### 1.2 Scope
 An Android application for on-device filtering of DNS lookups, optional per-application network control, and reporting. Cloud services, accounts and a remote VPN are out of scope.
