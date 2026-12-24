@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
@@ -14,7 +13,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +24,7 @@ import app.adzero.data.AppCount
 import app.adzero.data.DayTotal
 import app.adzero.data.DomainCount
 import app.adzero.design.AdZeroTheme
+import app.adzero.design.TIPS_TAG
 import app.adzero.engine.Category
 import app.adzero.engine.CheckId
 import app.adzero.engine.CheckResult
@@ -57,7 +56,8 @@ class ChecksScreenTest {
 
     @Test fun oneRowPerCheckWithStateAndDetail() {
         compose.setContent { Screen() }
-        row(CheckId.UPSTREAM, "Encrypted DNS server answers").assertTextContains("Passed · Cloudflare answered in 38 ms")
+        row(CheckId.UPSTREAM, "Encrypted DNS server answers").assertTextContains("Passed")
+        compose.onNodeWithText("Cloudflare answered", substring = true).assertDoesNotExist()
         row(CheckId.IPV6, "IPv6").assertTextContains("Does not apply")
         list().performScrollToNode(hasTestTag(PrivacyTags.check(CheckId.OWN_DNS_APPS)))
         row(CheckId.OWN_DNS_APPS, "Apps with their own DNS").assertTextContains("Could not check · Firewall is off")
@@ -92,14 +92,17 @@ class ChecksScreenTest {
         compose.onNodeWithTag(PrivacyTags.SCORE).assertDoesNotExist()
     }
 
-    @Test fun weightsListEveryCheck() {
+    @Test fun scoringIsExplainedInTheTips() {
         compose.setContent { Screen() }
-        list().performScrollToNode(hasTestTag(PrivacyTags.WEIGHTS))
-        compose.onNode(isHeading() and hasText("How the checklist is scored")).assertExists()
-        compose.onAllNodes(hasText("points", substring = true) and !hasText("earns", substring = true) and hasAnyAncestor(hasTestTag(PrivacyTags.WEIGHTS)))
-            .assertCountEquals(PrivacyScore.WEIGHTS.size)
-        compose.onNode(hasText("Lookups go through AdZero") and hasAnyAncestor(hasTestTag(PrivacyTags.WEIGHTS)))
-            .assertTextContains("25 points")
+        compose.onNodeWithText("A passed check earns", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(TIPS_TAG).performClick()
+        compose.onNodeWithText("A passed check earns", substring = true).assertExists()
+    }
+
+    @Test fun appsWithTheirOwnDnsHaveNoButtonThatLeadsNowhere() {
+        compose.setContent { Screen(listOf(CheckResult.Failed(CheckId.OWN_DNS_APPS, "AirDroid used its own DNS.", "See the apps"))) }
+        compose.onNodeWithText("AirDroid used its own DNS.", substring = true).assertExists()
+        compose.onNodeWithText("See the apps").assertDoesNotExist()
     }
 
     /** Light and dark captures for review: `adb exec-out run-as app.adzero.feature.privacy.test cat files/<name>.png`. */

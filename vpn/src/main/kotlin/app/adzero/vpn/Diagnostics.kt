@@ -44,7 +44,7 @@ object Fix {
     const val DNS_PROVIDER = "Choose another DNS provider"
     const val UPDATE_LISTS = "Update lists"
     const val ADD_TRACKER_LIST = "Add a tracker list"
-    const val APP_SECURE_DNS = "Turn off secure DNS in these apps"
+    const val APP_SECURE_DNS = "See the apps"
 }
 
 /** Runs the privacy checklist (architecture.md, DiagnosticsRunner). */
@@ -56,6 +56,10 @@ class Diagnostics @Inject constructor(
     private val settings: SettingsRepository,
     private val flows: FlowLog,
 ) {
+    private fun label(pkg: String): String = runCatching {
+        context.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() }
+    }.getOrDefault(pkg)
+
     /** One result per [CheckId], in [CheckId] order. Never throws; a check that errs or hangs could not be checked. */
     suspend fun run(): List<CheckResult> = coroutineScope {
         CheckId.entries.map { id -> async { guarded(id) } }.awaitAll()
@@ -86,7 +90,8 @@ class Diagnostics @Inject constructor(
                 val s = settings.settings.first()
                 val since = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(24)
                 val rows = if (s.firewallEnabled && s.logActivity) flows.toResolvers(since, KNOWN_RESOLVERS.toList()) else emptyList()
-                DiagnosticChecks.ownDnsApps(s.firewallEnabled, s.logActivity, rows)
+                // Named as the launcher names them: a package name means little to most people.
+                DiagnosticChecks.ownDnsApps(s.firewallEnabled, s.logActivity, rows.map { it.copy(packageName = it.packageName?.let(::label)) })
             }
         }
     }
@@ -270,7 +275,7 @@ internal object DiagnosticChecks {
         return if (apps.isEmpty()) {
             Passed(CheckId.OWN_DNS_APPS, "No app reached known resolver addresses in the last 24 hours")
         } else {
-            Failed(CheckId.OWN_DNS_APPS, "Apps that reached known resolver addresses in the last 24 hours: ${apps.joinToString()}", Fix.APP_SECURE_DNS)
+            Failed(CheckId.OWN_DNS_APPS, "${apps.joinToString()} used its own DNS. If it has a “secure DNS” setting, turn that off.", Fix.APP_SECURE_DNS)
         }
     }
 }

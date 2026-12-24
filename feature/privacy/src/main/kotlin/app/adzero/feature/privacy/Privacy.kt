@@ -72,7 +72,6 @@ object PrivacyTags {
     const val FIREWALL_FIGURES = "privacy_firewall_figures"
     const val FOOTNOTE = "privacy_footnote"
     const val DAYS = "privacy_days"
-    const val WEIGHTS = "privacy_weights"
     fun check(id: app.adzero.engine.CheckId) = "check_${id.name}"
 }
 
