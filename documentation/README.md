@@ -4,8 +4,8 @@ AdZero is an Android application that blocks advertising, tracking and malicious
 
 | Attribute | Value |
 |---|---|
-| Documented version | 0.8.0 (version code 8000), unreleased |
-| Documented commit | `3f9ff63` |
+| Documented version | 0.8.0 (version code 8000), [released](https://github.com/mdmakky/AdZero/releases/tag/v0.8.0) 2026-12-24 |
+| Documented commit | tag `v0.8.0` (`e8b8c8e`) |
 | Date | 2026-12-24 |
 | Platform | Android 10 (API 29) and later |
 | Licence | GPL-3.0-or-later |

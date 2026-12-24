@@ -2,7 +2,7 @@
 
 ## 1. Summary
 
-The planned features of 0.8.0 are implemented and merged to the local `main` branch. The application is not yet released. The remaining work is verification and release preparation.
+Version 0.8.0 was released on 2026-12-24 as a signed APK on GitHub. The signed build has not been verified on a device. The remaining work is verification.
 
 | Area | Status |
 |---|---|
@@ -10,7 +10,7 @@ The planned features of 0.8.0 are implemented and merged to the local `main` bra
 | Automated tests | Unit tests passing; instrumented suites passing where run |
 | Device verification | Partly complete |
 | Performance | Memory above goal; battery not measured |
-| Release | Waiting for signing key and publication steps |
+| Release | 0.8.0 published |
 
 ## 2. Timeline
 
@@ -36,7 +36,7 @@ gantt
     Kill switch                         :done, 2026-12-24, 1d
     Live speed      :done, 2026-12-24, 1d
     section Next
-    Release prep            :active, 2026-12-25, 7d
+    Verification            :active, 2026-12-25, 7d
 ```
 
 Milestones: M1 DNS blocking, M2 firewall, M3 privacy and profiles, M4 reward intelligence, M5 automation and backup, M6 network intelligence, M7 advanced protection, M8 encrypted backup and release. Dates follow the repository history. The "Next" bar is a placeholder, not a commitment.
@@ -46,8 +46,8 @@ Milestones: M1 DNS blocking, M2 firewall, M3 privacy and profiles, M4 reward int
 | Risk | Likelihood | Impact | Response |
 |---|---|---|---|
 | Vendor battery management ends the process | Medium | High | Watchdog; document Always-on VPN |
-| Very recent features have little field use | High | Medium | Several days of daily use before release |
-| Battery cost unknown | Medium | High | Measure before release |
+| Very recent features have little field use | High | Medium | Several days of daily use of the released build |
+| Battery cost unknown | Medium | High | Measure over a discharge |
 | Loss of the signing key | Low | Critical | Owner keeps an offline copy |
 | Android policy change for sideloaded apps | Medium | High | Register for developer verification |
 
@@ -55,4 +55,4 @@ Milestones: M1 DNS blocking, M2 firewall, M3 privacy and profiles, M4 reward int
 
 1. Daily use for several days, recording faults.
 2. Battery measurement.
-3. Release checklist and publication of 0.8.0.
+3. Install the published APK on a device and verify it.

@@ -53,4 +53,4 @@ A debug build is slower and larger than a release build (it used 125 to 137 MB P
 
 ## 5. Battery
 
-**Not measured.** From CPU time alone the cost is expected to be small; this is an estimate. A measurement over several hours on battery is required before release.
+**Not measured.** From CPU time alone the cost is expected to be small; this is an estimate. A measurement over several hours on battery is still required.
