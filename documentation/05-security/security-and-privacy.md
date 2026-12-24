@@ -59,4 +59,4 @@ The release signing key is created and held by the release owner. It is never st
 
 ## 7. Reporting a vulnerability
 
-A public contact address must be added before the first release.
+Report privacy or security problems to makky.cse@gmail.com.

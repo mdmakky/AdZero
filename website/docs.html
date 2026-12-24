@@ -47,11 +47,13 @@
 <h1>Documentation</h1>
 <p class="lede">How to install AdZero, set it up, and fix things when a block gets in the way.</p>
 <h2 id="install">Install</h2>
-<div class="status"><h3 style="margin:0">Release status</h3><p>AdZero 0.8.0 has not been published yet. There is no official download, so treat any APK offered elsewhere as unofficial. The signed APK, its checksum and the signing certificate fingerprint will be linked here.</p></div>
+<div class="status"><h3 style="margin:0">AdZero 0.8.0</h3><p><a href="https://github.com/mdmakky/AdZero/releases/download/v0.8.0/AdZero-0.8.0.apk">Download the APK</a> · <a href="https://github.com/mdmakky/AdZero/releases/download/v0.8.0/AdZero-0.8.0.apk.sha256">checksum file</a> · <a href="https://github.com/mdmakky/AdZero">source code</a></p>
+<p>SHA-256 of the APK: <code style="overflow-wrap:anywhere">596d9af607e5823b6f8d98e1096ff1517d02612c285b05234ea4fac9e8939999</code></p>
+<p>Signing certificate SHA-256: <code style="overflow-wrap:anywhere">97f5ef98a1d087a075ece895dac02a6a3ad5328635656c989006553bfde0eda0</code></p></div>
 <h3>What you need</h3>
 <ul><li>Android 10 or later.</li><li>A 64-bit phone for the app firewall. A 32-bit phone gets DNS blocking only.</li><li>Permission to install apps from your browser or file manager. AdZero is not on Google Play, whose policies don’t allow apps that block ads in other apps.</li></ul>
-<h3>Once the release is out</h3>
-<ol><li>Download <code>AdZero-0.8.0.apk</code> and its <code>.sha256</code> file.</li><li>On a computer, run <code>shasum -a 256 AdZero-0.8.0.apk</code> and check that the result matches the published checksum.</li><li>Open the APK on your phone and allow “install unknown apps” when Android asks.</li></ol>
+<h3>Steps</h3>
+<ol><li>Download <code>AdZero-0.8.0.apk</code> and its <code>.sha256</code> file.</li><li>On a computer, run <code>shasum -a 256 AdZero-0.8.0.apk</code> and check that the result matches the checksum above.</li><li>Open the APK on your phone and allow “install unknown apps” when Android asks.</li></ol>
 <h2 id="first">First run</h2>
 <p>Turn on Protection. Android asks you to allow a VPN connection. It ends on your phone and there is no AdZero server behind it. Android runs one VPN at a time, so another VPN app has to be off.</p>
 <p>Two things are optional. Usage access lets AdZero show data use per app, and Banking mode needs it. Quick Settings tiles let you switch protection, the firewall or a profile from the notification shade.</p>
