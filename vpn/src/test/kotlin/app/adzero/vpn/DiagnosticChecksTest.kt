@@ -95,7 +95,7 @@ class DiagnosticChecksTest {
             flow("8.8.8.8", 443, "com.refused", FlowVerdict.BLOCKED_BY_RULE), // never got through
         )
         val failed = c.ownDnsApps(true, true, flows) as Failed
-        assertTrue(failed.detail, failed.detail.startsWith("UID 10100, org.mozilla.firefox used its own DNS."))
+        assertTrue(failed.detail, failed.detail.startsWith("Using their own DNS: UID 10100, org.mozilla.firefox."))
     }
 
     @Test fun probeQueryParses() {

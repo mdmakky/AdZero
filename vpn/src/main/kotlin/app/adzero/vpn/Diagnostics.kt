@@ -275,7 +275,7 @@ internal object DiagnosticChecks {
         return if (apps.isEmpty()) {
             Passed(CheckId.OWN_DNS_APPS, "No app reached known resolver addresses in the last 24 hours")
         } else {
-            Failed(CheckId.OWN_DNS_APPS, "${apps.joinToString()} used its own DNS. If it has a “secure DNS” setting, turn that off.", Fix.APP_SECURE_DNS)
+            Failed(CheckId.OWN_DNS_APPS, "Using their own DNS: ${apps.joinToString()}. Turn off “secure DNS” there, if offered.", Fix.APP_SECURE_DNS)
         }
     }
 }
