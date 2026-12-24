@@ -42,7 +42,7 @@
   </div>
 </header>
 <main id="main" class="wrap doc">
-<nav class="doc-nav" aria-label="On this page"><a href="#install">Install</a><a href="#first">First run</a><a href="#fix">Fix a broken app or site</a><a href="#lists">Blocklists</a><a href="#dns">Encrypted DNS</a><a href="#firewall">App firewall</a><a href="#banking">Banking mode</a><a href="#profiles">Profiles and automation</a><a href="#backup">Backup and upgrade</a><a href="#limits">Limits</a></nav>
+<nav class="doc-nav" aria-label="On this page"><a href="#install">Install</a><a href="#first">First run</a><a href="#fix">Fix a broken app or site</a><a href="#lists">Blocklists</a><a href="#dns">Encrypted DNS</a><a href="#firewall">App firewall</a><a href="#killswitch">Kill switch</a><a href="#banking">Banking mode</a><a href="#profiles">Profiles and automation</a><a href="#backup">Backup and upgrade</a><a href="#limits">Limits</a></nav>
 <article>
 <h1>Documentation</h1>
 <p class="lede">How to install AdZero, set it up, and fix things when a block gets in the way.</p>
@@ -65,7 +65,11 @@
 <h2 id="dns">Encrypted DNS</h2>
 <p>Choose Cloudflare, Quad9 or your own resolver, over HTTPS or TLS. You can add an encrypted fallback for when the main one stops answering. If none answers, lookups fail. They are never sent unencrypted.</p>
 <h2 id="firewall">App firewall</h2>
-<p>The firewall is experimental and off by default. Find it under Advanced. Each app can be allowed or blocked on Wi-Fi, on mobile data, while roaming, and when the screen is off. Turning it on or off restarts protection, so open connections reconnect. Android system components are never blocked.</p>
+<p>The firewall is experimental and off by default. Find it under Advanced. Each app can be allowed or blocked on Wi-Fi, on mobile data, while roaming, and when the screen is off. You can turn it on or off without a gap in protection, but open connections reconnect. Android system components are never blocked.</p>
+<h2 id="killswitch">Kill switch</h2>
+<p>If protection breaks while AdZero is running, the kill switch blocks the internet for every app until protection is back. It is off by default. Open Advanced, then Kill switch.</p>
+<p>AdZero keeps trying to reconnect. Tap Try now to try at once. Turning protection off yourself gives the internet back.</p>
+<ul><li>It works only while AdZero is running. If Android closes AdZero or the phone restarts, apps can connect until AdZero is back.</li><li>To cover that too, turn on “Block connections without VPN” in Android’s VPN settings. Then nothing connects while AdZero is off, and Banking mode can’t pause.</li><li>Some of Android’s own traffic, such as its connection checks, is not blocked.</li></ul>
 <h2 id="banking">Banking mode</h2>
 <p>Some banking and payment apps refuse to run while a VPN is on. Banking mode turns AdZero’s VPN off while one you picked is open.</p>
 <ol><li>Open Advanced, then Banking mode.</li><li>Allow Usage access when asked. It tells AdZero which app is open.</li><li>Add your apps and turn on Banking mode.</li></ol>
@@ -74,10 +78,10 @@
 <h2 id="profiles">Profiles and automation</h2>
 <p>A profile holds app rules, the default for other apps, and domain rules. Lists, DNS provider and logging apply to every profile. Switch profiles by hand, on a schedule, or when the screen turns off or the network changes. A profile you choose by hand stays until the next change.</p>
 <h2 id="backup">Backup and upgrade</h2>
-<p>Settings can export your rules, profiles and settings to a file, with an optional password. AdZero never stores the password, so a forgotten one can’t be recovered. Logs, statistics and Banking mode choices are not included.</p>
+<p>Settings can export your rules, profiles and settings to a file, with an optional password. AdZero never stores the password, so a forgotten one can’t be recovered. Logs, statistics, Banking mode choices and the kill switch are not included.</p>
 <p>To upgrade, install the new APK over the old one. Android accepts it only if both were signed with the same key.</p>
 <h2 id="limits">Limits</h2>
-<ul><li>Ads served from the same address as the content, as on YouTube and many social feeds, can’t be separated.</li><li>Apps with their own encrypted DNS or fixed server addresses can skip the check.</li><li>Names that exist only on your home or work network don’t resolve while AdZero is on.</li><li>If Android stops AdZero, lookups go unfiltered until it restarts, which can take about 15 minutes.</li><li>A threat list names sites its publisher reported. A listing is not proof, and lists can be wrong.</li></ul>
+<ul><li>Ads served from the same address as the content, as on YouTube and many social feeds, can’t be separated.</li><li>Apps with their own encrypted DNS or fixed server addresses can skip the check.</li><li>Names that exist only on your home or work network don’t resolve while AdZero is on.</li><li>If Android stops AdZero, lookups go unfiltered until it restarts, which can take up to half an hour.</li><li>A threat list names sites its publisher reported. A listing is not proof, and lists can be wrong.</li></ul>
 </article>
 </main>
 <footer class="foot">
