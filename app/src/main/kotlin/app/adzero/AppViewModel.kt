@@ -50,6 +50,12 @@ class AppViewModel @Inject constructor(
         viewModelScope.launch { repository.setKillSwitchEnabled(enabled) }
     }
 
+    fun setLiveSpeed(enabled: Boolean) {
+        viewModelScope.launch { repository.setLiveSpeed(enabled) }
+    }
+
+    val speed = protection.speed
+
     fun setLogActivity(enabled: Boolean) {
         viewModelScope.launch { repository.setLogActivity(enabled) }
     }

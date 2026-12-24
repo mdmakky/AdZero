@@ -54,6 +54,8 @@ data class Settings(
     val lockdownSeen: Boolean = false,
     /** Block the internet while protection is meant to be on but its tunnel is missing. Not in backups. */
     val killSwitchEnabled: Boolean = false,
+    /** Show the current download and upload speed in the notification. Not in backups. */
+    val liveSpeed: Boolean = false,
 ) {
     /** The resolver in use; an unreadable stored value falls back to the [dnsProvider] preset. */
     val primary: Resolver get() = Resolver.decode(primaryResolver) ?: Resolver.preset(dnsProvider)
@@ -91,6 +93,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             automationBase = prefs[AUTOMATION_BASE] ?: 0,
             bankingEnabled = prefs[BANKING_ENABLED] ?: false,
             killSwitchEnabled = prefs[KILL_SWITCH] ?: false,
+            liveSpeed = prefs[LIVE_SPEED] ?: false,
             bankingPackages = prefs[BANKING_PACKAGES] ?: emptySet(),
             bankingGraceSeconds = prefs[BANKING_GRACE_SECONDS] ?: Settings.DEFAULT_BANKING_GRACE_SECONDS,
             lockdownSeen = prefs[LOCKDOWN_SEEN] ?: false,
@@ -174,6 +177,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[KILL_SWITCH] = enabled }
     }
 
+    suspend fun setLiveSpeed(enabled: Boolean) {
+        store.edit { it[LIVE_SPEED] = enabled }
+    }
+
     suspend fun setBankingEnabled(enabled: Boolean) {
         store.edit { it[BANKING_ENABLED] = enabled }
     }
@@ -212,6 +219,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val MANUAL_AUTOMATION_RULE = longPreferencesKey("manual_automation_rule")
         val AUTOMATION_BASE = longPreferencesKey("automation_base")
         val KILL_SWITCH = booleanPreferencesKey("kill_switch_enabled")
+        val LIVE_SPEED = booleanPreferencesKey("live_speed")
         val BANKING_ENABLED = booleanPreferencesKey("banking_enabled")
         val BANKING_PACKAGES = stringSetPreferencesKey("banking_packages")
         val BANKING_GRACE_SECONDS = intPreferencesKey("banking_grace_seconds")

@@ -8,11 +8,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.TrafficStats
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -48,6 +50,7 @@ import app.adzero.firewall.FirewallSupport
 import app.adzero.vpn.banking.BankingMonitor
 import dagger.hilt.android.AndroidEntryPoint
 import java.net.InetAddress
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -480,16 +483,22 @@ class AdZeroVpnService : VpnService() {
             engine.onSelfTest = { protection.selfTests.tryEmit(it) }
             val connectivity = getSystemService(ConnectivityManager::class.java)
             val askers = Askers(connectivity)
+            val interfaces = ConcurrentHashMap<Network, String>()
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) = changed()
-                override fun onLost(network: Network) = changed()
+                override fun onLost(network: Network) {
+                    interfaces.remove(network)
+                    changed()
+                }
                 private fun changed() {
                     upstream.get().reset()
                     protection.networkChanges++
                     protection.lastNetworkChange = System.currentTimeMillis()
                 }
-                override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) =
+                override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
+                    link.interfaceName?.let { interfaces[network] = it }
                     protection.setPrivateDns(link.privateDnsServerName)
+                }
             }
             publish(firstResolvers)
             protection.engine = engine
@@ -574,6 +583,7 @@ class AdZeroVpnService : VpnService() {
                     val processor = TunnelProcessor(this, engine, SystemClock::elapsedRealtime, askers::find, write)
                     ensureActive() // stopped or paused while it was being opened: never report ON
                     protection.set(ProtectionState.ON)
+                    launch { showSpeed { byteCounts(interfaces.values.toSet(), mode) } }
                     val lockdown = isLockdownEnabled
                     protection.setAlwaysOn(isAlwaysOn, lockdown)
                     if (lockdown != lockdownKnown) rememberLockdown(lockdown)
@@ -587,10 +597,47 @@ class AdZeroVpnService : VpnService() {
             } finally {
                 protection.engine = null
                 protection.resolvers.value = null
+                protection.mutableSpeed.value = null
                 runCatching { connectivity.unregisterNetworkCallback(callback) }
             }
         }
     }
+
+    /** Keeps the speed in the notification while the user wants it. Nothing is counted while the screen is off. */
+    private suspend fun showSpeed(counts: () -> Map<String, ByteCounts>) {
+        combine(settings.settings.map { it.liveSpeed }.distinctUntilChanged(), screenOn(this)) { wanted, screen -> wanted to screen }
+            .distinctUntilChanged()
+            .collectLatest { (wanted, screen) ->
+                if (wanted && screen) {
+                    val meter = SpeedMeter()
+                    while (true) {
+                        meter.sample(SystemClock.elapsedRealtime(), counts())?.let(::publishSpeed)
+                        delay(SPEED_EVERY_MS)
+                    }
+                } else {
+                    publishSpeed(null)
+                }
+            }
+    }
+
+    private fun publishSpeed(speed: Speed?) {
+        if (protection.mutableSpeed.value == speed) return
+        protection.mutableSpeed.value = speed
+        showNotification(protection.status.value.activeProfile)
+    }
+
+    /**
+     * Only the real networks: with a full tunnel every byte crosses the tunnel's interface as well.
+     * ponytail: Android 10 and 11 cannot count one interface, so there it is the total, halved for a full tunnel.
+     */
+    private fun byteCounts(interfaces: Set<String>, mode: TunnelMode): Map<String, ByteCounts> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            interfaces.associateWith { ByteCounts(TrafficStats.getRxBytes(it), TrafficStats.getTxBytes(it)) }
+                .filterValues { it.rx >= 0 && it.tx >= 0 } // UNSUPPORTED is -1
+        } else {
+            val copies = if (mode == TunnelMode.DNS_ONLY) 1 else 2
+            mapOf("all" to ByteCounts(TrafficStats.getTotalRxBytes() / copies, TrafficStats.getTotalTxBytes() / copies))
+        }
 
     /** Runs firewall mode until cancelled. Throws if the engine's tunnel breaks, which the recovery loop handles. */
     private suspend fun CoroutineScope.runFirewall(
@@ -700,10 +747,11 @@ class AdZeroVpnService : VpnService() {
             on -> getString(R.string.vpn_notification_title) + (profile?.let { " · $it" } ?: "") to R.string.vpn_notification_text
             else -> getString(R.string.vpn_starting_title) to R.string.vpn_starting_text
         }
+        val speed = protection.speed.value.takeIf { on }
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_protection)
+            .setSmallIcon(speed?.let { speedIcon(this, it) } ?: Icon.createWithResource(this, R.drawable.ic_protection))
             .setContentTitle(title)
-            .setContentText(getString(text))
+            .setContentText(speed?.text(this) ?: getString(text))
             .setContentIntent(openApp())
             .setOngoing(true)
             .setShowWhen(false)
@@ -764,6 +812,7 @@ class AdZeroVpnService : VpnService() {
         private const val BLOCKED_CHANNEL = "kill_switch"
         private const val BLOCKED_ID = 4
         private const val ALERT_AFTER_MS = 10_000L
+        private const val SPEED_EVERY_MS = 2_000L
 
         private const val CLIENT_V4 = "10.215.173.1"
         private const val DNS_V4 = "10.215.173.2"

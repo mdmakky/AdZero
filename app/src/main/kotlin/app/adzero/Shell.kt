@@ -34,6 +34,7 @@ import app.adzero.design.Tone
 import app.adzero.design.AzGroup
 import app.adzero.design.AzLeadIcon
 import app.adzero.design.AzRow
+import app.adzero.design.AzSwitchRow
 import app.adzero.design.Space
 import app.adzero.design.azNavigationItemColors
 import app.adzero.design.R as D
@@ -162,6 +163,9 @@ fun AdvancedHub(
     pausedFor: String?,
     killSwitchOn: Boolean,
     blocked: Boolean,
+    speedOn: Boolean,
+    speed: String?,
+    onSpeedChange: (Boolean) -> Unit,
     onOpen: (String) -> Unit,
 ) =
     TabRoot(R.string.tab_advanced, D.drawable.ic_sliders, R.string.hub_advanced_lede) {
@@ -202,6 +206,15 @@ fun AdvancedHub(
                     else -> R.string.hub_kill_detail
                 }
                 HubRow(R.string.hub_kill, stringResource(detail), D.drawable.ic_shield) { onOpen(MainActivity.KILL_SWITCH) }
+            }
+            row {
+                AzSwitchRow(
+                    stringResource(R.string.hub_speed),
+                    speedOn,
+                    onSpeedChange,
+                    detail = speed ?: stringResource(R.string.hub_speed_detail),
+                    lead = { AzLeadIcon(painterResource(D.drawable.ic_swap), tint = AdZero.colors.accentText) },
+                )
             }
             row { HubRow(R.string.hub_network_usage, stringResource(R.string.hub_network_usage_detail), D.drawable.ic_pulse) { onOpen(MainActivity.NETWORK) } }
             row { HubRow(R.string.hub_health, stringResource(R.string.hub_health_detail), D.drawable.ic_check) { onOpen(MainActivity.HEALTH) } }

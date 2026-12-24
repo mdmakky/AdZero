@@ -63,6 +63,8 @@ fun NetworkScreen(
     top: (@Composable () -> Unit)? = null,
     /** Extra content after the screen's own. */
     bottom: (@Composable () -> Unit)? = null,
+    /** The current speed, ready to show; null while it is turned off. */
+    speed: String? = null,
 ) {
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item { top?.invoke() ?: ScreenHeader(stringResource(R.string.net_title), onBack) }
@@ -105,10 +107,12 @@ fun NetworkScreen(
             val activeValue = active?.let { count(it.toLong()) } ?: ""
             val blockedConnections = connectionsToday?.let { c -> count(c.filterKeys { it.blocked }.values.sum()) }
             val blockedLookups = blockedLookupsToday?.let { count(it) }
+            val speedLabel = stringResource(R.string.net_speed)
             val connectionsLabel = stringResource(R.string.conn_title)
             val blockedConnectionsLabel = stringResource(R.string.net_blocked_connections)
             val blockedLookupsLabel = stringResource(R.string.net_blocked_lookups)
             AzGroup(dividerInset = 16.dp) {
+                speed?.let { v -> row { ValueRow(speedLabel, null, v) } }
                 row { ValueRow(connectionsLabel, detail, activeValue, onOpenConnections, Modifier.testTag(NetworkTags.CONNECTIONS)) }
                 blockedConnections?.let { v -> row { ValueRow(blockedConnectionsLabel, null, v) } }
                 blockedLookups?.let { v -> row { ValueRow(blockedLookupsLabel, null, v) } }

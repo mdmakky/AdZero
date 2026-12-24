@@ -48,6 +48,8 @@
     <string name="hub_on">On</string>
     <string name="hub_off">Off</string>
     <string name="hub_experimental">Experimental</string>
+    <string name="hub_speed">Live speed</string>
+    <string name="hub_speed_detail">In the status bar, while protection is on</string>
     <string name="hub_network_usage">Network usage &amp; connections</string>
     <string name="hub_network_usage_detail">Data per app, live connections, diagnostics</string>
     <string name="hub_ads">Ads</string>

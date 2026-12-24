@@ -53,6 +53,13 @@ class SettingsRepositoryTest {
         assertEquals(Settings(killSwitchEnabled = true), repo.settings.first())
     }
 
+    @Test fun liveSpeedIsOffByDefaultThenRoundTrips() = runTest {
+        val repo = SettingsRepository(store())
+        assertEquals(false, repo.settings.first().liveSpeed)
+        repo.setLiveSpeed(true)
+        assertEquals(Settings(liveSpeed = true), repo.settings.first())
+    }
+
     @Test fun bankingIsOffByDefaultThenRoundTrips() = runTest {
         val repo = SettingsRepository(store())
         repo.settings.first().let {

@@ -136,6 +136,7 @@
     <string name="net_today">Today</string>
     <string name="net_usage_needs_access">Data usage needs Usage access, which only you can turn on.</string>
     <string name="net_all_usage">All apps and history</string>
+    <string name="net_speed">Speed now</string>
     <string name="net_traffic">Traffic</string>
     <string name="net_needs_firewall">Needs the firewall</string>
     <string name="net_blocked_connections">Blocked connections today</string>

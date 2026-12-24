@@ -8,6 +8,7 @@
     <string name="vpn_notification_title">Protection is on</string>
     <string name="vpn_notification_text">AdZero is checking DNS lookups on this phone.</string>
     <string name="vpn_notification_stop">Turn off</string>
+    <string name="vpn_speed">↓ %1$s/s   ↑ %2$s/s</string>
     <string name="vpn_starting_title">Protection is starting</string>
     <string name="vpn_starting_text">Nothing is filtered yet.</string>
     <string name="vpn_blocked_title">Internet blocked</string>
