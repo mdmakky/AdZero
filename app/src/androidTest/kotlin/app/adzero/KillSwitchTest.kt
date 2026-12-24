@@ -1,5 +1,6 @@
 package app.adzero
 
+import android.app.NotificationManager
 import android.system.Os
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -131,6 +132,30 @@ class KillSwitchTest {
         fix()
         awaitWake()
     }
+
+    /** Quiet at first; one alert after ten seconds, gone when protection is back. "Try now" does not wait its turn. */
+    @Test fun alertsOnceAfterTenSecondsAndTriesNow() {
+        turnOn(killSwitch = true, firewallOn = false)
+        breakTunnels()
+        awaitState(ProtectionState.BLOCKED)
+        eventually { actions(1) == listOf("Try now", "Turn off") }
+        Thread.sleep(5_000)
+        assertNull("too early", actions(4))
+        eventually { actions(4) == listOf("Try now", "Turn off") }
+        eventually(20_000) { TunnelFaults.failedTries.get() >= 4 } // 1 + 2 + 4 + 8 s: the next wait is 16 s
+        fix()
+        Thread.sleep(1_000)
+        app.retryProtection()
+        eventually(3_000, { "${status()}" }) { state() == ProtectionState.ON }
+        eventually { actions(4) == null && actions(1) == listOf("Turn off") }
+        eventually { status().lockdown == false }
+        app.stopProtection()
+        eventually { state() == ProtectionState.OFF && status().lockdown == null }
+    }
+
+    private fun actions(id: Int): List<String>? =
+        InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(NotificationManager::class.java)
+            .activeNotifications.firstOrNull { it.id == id }?.notification?.actions?.map { "${it.title}" }
 
     @Test fun withTheSwitchOffAFailureBlocksNothing() {
         turnOn(killSwitch = false, firewallOn = false)

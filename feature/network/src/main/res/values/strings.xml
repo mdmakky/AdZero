@@ -38,6 +38,7 @@
     <string name="conn_title">Live connections</string>
     <string name="conn_active">Open connections: %1$d</string>
     <string name="conn_live_note">Updates every 2 seconds while this screen is open. Recently closed and blocked connections are listed after the open ones; nothing here is saved.</string>
+    <string name="conn_kill_switch">Internet blocked by the kill switch.</string>
     <string name="conn_protection_off">Protection is off, so AdZero sees no connections.</string>
     <string name="conn_firewall_off">Live connections need the firewall. With DNS blocking only, app traffic goes straight to the network and AdZero does not see it.</string>
     <string name="conn_open_firewall">Open firewall settings</string>

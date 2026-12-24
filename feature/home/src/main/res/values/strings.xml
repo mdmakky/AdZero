@@ -19,6 +19,11 @@
     <string name="home_recovering_body">Lookups aren’t being filtered right now.</string>
     <string name="home_internet_blocked">Internet blocked</string>
     <string name="home_internet_blocked_body">Protection stopped unexpectedly. AdZero is trying again.</string>
+    <string name="home_try_now">Try now</string>
+    <string name="home_starting_blocked_body">The internet is blocked until it is ready.</string>
+    <string name="home_lockdown_title">Android may be blocking the internet</string>
+    <string name="home_lockdown_body">Turn AdZero on, or turn off “Block connections without VPN” in Android.</string>
+    <string name="home_lockdown_open">Open VPN settings</string>
     <string name="home_paused">Paused for %1$s</string>
     <string name="home_paused_body">Nothing is filtered right now. Protection comes back a few seconds after you leave the app.</string>
     <string name="home_power_paused">Paused by Banking mode</string>

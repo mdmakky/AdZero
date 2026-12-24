@@ -79,13 +79,11 @@
     <string name="firewall_unknown_allow">Allow</string>
     <string name="firewall_unknown_block">Block</string>
     <string name="firewall_unknown_body">Blocking it may break some apps.</string>
+    <string name="firewall_kill_switch">Kill switch</string>
+    <string name="firewall_kill_switch_on">On</string>
+    <string name="firewall_kill_switch_off">Off</string>
     <string name="firewall_section_log">Connection history</string>
     <string name="firewall_log_body">Needs the Activity log</string>
-    <string name="firewall_section_keep_on">Keep the firewall on</string>
-    <string name="firewall_keep_on_body">Uses two Android VPN settings</string>
-    <string name="firewall_keep_on_status">Always-on VPN: %1$s\nBlock connections without VPN: %2$s</string>
-    <string name="firewall_setting_on">on</string>
-    <string name="firewall_setting_off">off</string>
 
     <string name="firewall_limit_one_vpn">Android runs one VPN at a time. Starting another VPN turns AdZero, and the firewall, off.</string>
     <string name="firewall_limit_fail_open">If AdZero isn’t running, blocked apps can connect. To prevent this, turn on “Always-on VPN” and “Block connections without VPN” in Android. Then nothing connects while AdZero is off, including AdZero’s own updates.</string>

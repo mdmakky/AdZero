@@ -73,7 +73,7 @@ class HandoverTest {
     @Test fun switchingTheFirewallNeverLeavesThePhoneWithoutTheVpn() {
         switch(true) // whatever is created once is created now
         switch(false)
-        assertEquals(1, openTunnels())
+        assertOneTunnel()
 
         val states = CopyOnWriteArrayList<ProtectionState>()
         val scope = CoroutineScope(Dispatchers.Default)
@@ -84,9 +84,9 @@ class HandoverTest {
         val watcher = thread { while (watching) { polls++; if (vpnNetwork() == null) gaps++ } }
         repeat(5) {
             switch(true)
-            assertEquals(1, openTunnels())
+            assertOneTunnel()
             switch(false)
-            assertEquals(1, openTunnels())
+            assertOneTunnel()
         }
         watching = false
         watcher.join()
@@ -210,6 +210,9 @@ class HandoverTest {
     }
 
     private fun assertFilters() = eventually { InetAddress.getAllByName("ad.doubleclick.net").all(InetAddress::isAnyLocalAddress) }
+
+    /** The status changes a moment before the old descriptor is closed. */
+    private fun assertOneTunnel() = eventually(describe = { "${openTunnels()} tunnels" }) { openTunnels() == 1 }
 
     /** Tunnel descriptors open in this process, which is also the service's. */
     private fun openTunnels(): Int = File("/proc/self/fd").listFiles().orEmpty().count {

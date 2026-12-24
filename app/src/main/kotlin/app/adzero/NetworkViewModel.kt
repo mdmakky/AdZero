@@ -80,6 +80,7 @@ class NetworkViewModel @Inject constructor(
 
     private val shape = combine(protection.status, settings.settings) { s, set ->
         when {
+            s.state == ProtectionState.BLOCKED -> ConnectionsMode.BLOCKED
             s.state != ProtectionState.ON -> ConnectionsMode.PROTECTION_OFF
             !(FirewallSupport.available && set.firewallEnabled) -> ConnectionsMode.FIREWALL_OFF
             else -> ConnectionsMode.LIVE

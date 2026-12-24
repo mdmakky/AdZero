@@ -38,6 +38,10 @@ class AppViewModel @Inject constructor(
 
     fun stopProtection() = protection.stop()
 
+    fun retryProtection() = protection.retry()
+
+    fun rereadVpnSettings() = protection.rereadVpnSettings()
+
     fun setDnsProvider(provider: DnsProvider) {
         viewModelScope.launch { repository.setDnsProvider(provider) }
     }

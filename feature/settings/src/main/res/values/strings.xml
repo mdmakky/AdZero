@@ -76,6 +76,22 @@
     <string name="dns_use_main">Check and use</string>
     <string name="dns_use_fallback">Use as fallback</string>
     <!-- Banking Mode -->
+    <string name="kill_title">Kill switch</string>
+    <string name="kill_lede">No internet if protection stops by mistake.</string>
+    <string name="kill_on">On</string>
+    <string name="kill_off">Off</string>
+    <string name="kill_unknown">Unknown</string>
+    <string name="kill_ready">On · ready</string>
+    <string name="kill_protection_off">Ready, but protection is off</string>
+    <string name="kill_blocking">Blocking the internet now</string>
+    <string name="kill_android">If Android closes AdZero</string>
+    <string name="kill_lockdown">Block connections without VPN</string>
+    <string name="kill_lockdown_detail">An Android setting. Covers restarts too.</string>
+    <string name="kill_lockdown_banking">Stops Banking mode from working.</string>
+    <string name="kill_lockdown_unsupported">Not for this phone: it would cut every app off.</string>
+    <string name="kill_tip_limit">Works while AdZero is running. If Android closes AdZero, only the Android setting blocks.</string>
+    <string name="kill_tip_off">Turning protection off yourself gives the internet back, unless the Android setting is on.</string>
+    <string name="kill_tip_system">Some of Android’s own traffic, such as its connection checks, is not blocked.</string>
     <string name="banking_title">Banking mode</string>
     <string name="banking_lede">Pauses protection while a banking app is open.</string>
     <string name="banking_off">Off</string>

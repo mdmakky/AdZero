@@ -100,6 +100,7 @@ fun NetworkScreen(
                 ConnectionsMode.LIVE -> null
                 ConnectionsMode.FIREWALL_OFF -> stringResource(R.string.net_needs_firewall)
                 ConnectionsMode.PROTECTION_OFF -> stringResource(R.string.conn_protection_off)
+                ConnectionsMode.BLOCKED -> stringResource(R.string.conn_kill_switch)
             }
             val activeValue = active?.let { count(it.toLong()) } ?: ""
             val blockedConnections = connectionsToday?.let { c -> count(c.filterKeys { it.blocked }.values.sum()) }
