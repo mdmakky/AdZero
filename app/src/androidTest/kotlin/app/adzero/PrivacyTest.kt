@@ -81,13 +81,11 @@ class PrivacyTest {
         scenario.close()
     }
 
-    /** A fix opens Android or AdZero settings; coming back must show the new state, not the old run. */
-    @Test fun checksRunAgainAfterAFix() {
+    /** The user may have changed an Android setting while away; coming back must show the new state, not the old run. */
+    @Test fun checksRunAgainOnReturn() {
         privacy.ensureChecks()
         val first = runBlocking { withTimeout(30_000) { privacy.checklist.first { it != null } } }
-        privacy.onReturn() // no fix pending: keeps the run
-        assertTrue(privacy.checklist.value === first)
-        privacy.recheckOnReturn()
+        runBlocking { withTimeout(30_000) { privacy.running.first { !it } } }
         privacy.onReturn()
         runBlocking { withTimeout(30_000) { privacy.checklist.first { it != null && it !== first } } }
     }

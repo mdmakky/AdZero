@@ -14,10 +14,12 @@ import app.adzero.vpn.ScheduleAlarm
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Export and restore on the settings screen (M5 lane LB, M8 encryption). [prompt] drives the password, summary and
@@ -45,21 +47,23 @@ class BackupViewModel @Inject constructor(
     /** [uri] null: the picker was cancelled. */
     fun export(uri: Uri?) = viewModelScope.launch {
         if (uri == null) return@launch wipe()
-        val encrypted = password != null
+        // Taken over, so that onCleared cannot wipe it while the export is still encrypting with it.
+        val key = password.also { password = null }
+        val encrypted = key != null
         if (encrypted) _prompt.value = BackupPrompt.Working
-        _prompt.value = BackupPrompt.Exported(
+        val saved = withContext(NonCancellable) {
             try {
-                backups.export(uri, password)
+                backups.export(uri, key)
                 true
             } catch (e: IOException) {
                 false
             } catch (e: SecurityException) {
                 false
             } finally {
-                wipe()
-            },
-            encrypted,
-        )
+                key?.fill('\u0000')
+            }
+        }
+        _prompt.value = BackupPrompt.Exported(saved, encrypted)
     }
 
     private fun wipe() {
@@ -98,11 +102,14 @@ class BackupViewModel @Inject constructor(
     }
 
     fun restore(backup: Backup) = viewModelScope.launch {
-        val r = backups.restore(backup)
-        // A restore replaces the update settings and the schedules: follow them now, not at the next trigger.
-        ListUpdateJob.sync(getApplication(), settings.settings.first())
-        schedule.sync()
-        _prompt.value = BackupPrompt.Restored(r.fileLists, r.settingsSaved)
+        // Not cancellable: leaving the screen must not leave half a backup restored.
+        withContext(NonCancellable) {
+            val r = backups.restore(backup)
+            // A restore replaces the update settings and the schedules: follow them now, not at the next trigger.
+            ListUpdateJob.sync(getApplication(), settings.settings.first())
+            schedule.sync()
+            _prompt.value = BackupPrompt.Restored(r.fileLists, r.settingsSaved)
+        }
     }
 
     fun dismiss() {

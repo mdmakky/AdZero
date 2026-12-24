@@ -20,7 +20,7 @@ android {
         // M8 versioning (docs/m8/release.md): versionName is the only source; versionCode =
         // major*10000 + minor*1000 + patch, so 0.5.0 stays 5000 and every release sorts above the last.
         // Minor 0-9, patch 0-999. D18: 0.x until the owner calls 1.0.
-        versionName = "0.8.0"
+        versionName = "0.8.1"
         versionCode = versionName!!.split('.').map(String::toInt).let { (major, minor, patch) ->
             require(minor in 0..9 && patch in 0..999) { "versionName $versionName is outside the versionCode scheme" }
             major * 10000 + minor * 1000 + patch

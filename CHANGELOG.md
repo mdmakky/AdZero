@@ -2,6 +2,15 @@
 
 AdZero is distributed as a direct APK (and on F-Droid if the reproducibility check allows it; see `docs/m5/lane-lr.md`). The version code is `MAJOR * 10000 + MINOR * 1000 + PATCH`, computed from the version name (`docs/m8/release.md`; D18 keeps 0.x until the owner calls 1.0).
 
+## 0.8.1 (version code 8001), 2026-12-24
+
+Fixes for screens that showed old information or dropped work when you left them.
+
+- The privacy checklist, and anything that depends on Android's VPN settings, is read again when you come back to AdZero. Turning on Always-on VPN now shows.
+- Adding or updating a list goes on when you leave the screen.
+- The app list is read again when you come back, also while protection is off.
+- Backup export and restore, saving a custom DNS resolver, and network checks finish even if you leave the screen.
+
 ## 0.8.0 (version code 8000), 2026-12-24
 
 The first public release, replacing the untagged 0.5.0 (version code 5000). It contains everything built in milestones M1 to M8.

@@ -9,6 +9,7 @@ import app.adzero.data.InstalledApps
 import app.adzero.data.PrivacyStats
 import app.adzero.data.ProfileRepository
 import app.adzero.engine.Category
+import app.adzero.engine.CheckId
 import app.adzero.engine.PrivacyScore
 import app.adzero.engine.ScoreResult
 import app.adzero.feature.privacy.AppConnections
@@ -16,6 +17,7 @@ import app.adzero.feature.privacy.PrivacyApp
 import app.adzero.feature.privacy.PrivacyData
 import app.adzero.feature.privacy.PrivacyRange
 import app.adzero.vpn.Diagnostics
+import app.adzero.vpn.Protection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.ZoneId
@@ -24,6 +26,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -40,6 +44,7 @@ class PrivacyViewModel @Inject constructor(
     private val firewall: FirewallRepository,
     private val flows: FlowLog,
     private val diagnostics: Diagnostics,
+    private val protection: Protection,
     apps: InstalledApps,
 ) : ViewModel() {
     private val whileShown = SharingStarted.WhileSubscribed(5_000)
@@ -66,6 +71,18 @@ class PrivacyViewModel @Inject constructor(
     val checklist = MutableStateFlow<ScoreResult?>(null)
     val running = MutableStateFlow(false)
 
+    init {
+        // Android has no callback for its VPN settings, so the running service rereads them and may answer after a run
+        // has finished: redo the two checks that depend on them whenever the answer or the results change.
+        viewModelScope.launch {
+            combine(protection.status.map { it.alwaysOn to it.lockdown }.distinctUntilChanged(), checklist.filterNotNull()) { _, shown -> shown }
+                .collect { shown ->
+                    val fresh = listOf(CheckId.ALWAYS_ON, CheckId.LOCKDOWN).map { diagnostics.guarded(it) }
+                    checklist.value = PrivacyScore.score(shown.checks.map { old -> fresh.find { it.id == old.id } ?: old })
+                }
+        }
+    }
+
     /** Runs the checks unless a run is in progress. */
     fun runChecks() {
         if (running.value) return
@@ -84,19 +101,9 @@ class PrivacyViewModel @Inject constructor(
         if (checklist.value == null) runChecks()
     }
 
-    private var recheck = false
-
-    /** A fix opened another screen (Android settings or AdZero's own): run the checks again on return. */
-    fun recheckOnReturn() {
-        recheck = true
-    }
-
-    /** Called when a screen showing the checklist resumes. */
+    /** Called when a screen showing the checklist resumes: the user may have changed an Android setting meanwhile. */
     fun onReturn() {
-        if (recheck) {
-            recheck = false
-            runChecks()
-        }
+        if (checklist.value != null) runChecks()
     }
 
     /** What the filter decides for [domain] now, with the active profile's rules. */
