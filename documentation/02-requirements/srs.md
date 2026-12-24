@@ -123,4 +123,4 @@ Priority: **M** must, **S** should.
 | NFR-07 | Usability | Screens state limits in plain words; longer explanation is behind a tips button. | Met |
 | NFR-08 | Accessibility | Controls have semantic labels and remain usable with large text. | Partly verified |
 | NFR-09 | Portability | 64-bit: all features. 32-bit: DNS filtering only. | Met |
-| NFR-10 | Energy | Battery cost is measured and documented before release. | **Open** |
+| NFR-10 | Energy | Battery cost is measured and documented. | **Open** |

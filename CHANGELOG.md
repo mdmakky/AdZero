@@ -2,7 +2,7 @@
 
 AdZero is distributed as a direct APK (and on F-Droid if the reproducibility check allows it; see `docs/m5/lane-lr.md`). The version code is `MAJOR * 10000 + MINOR * 1000 + PATCH`, computed from the version name (`docs/m8/release.md`; D18 keeps 0.x until the owner calls 1.0).
 
-## 0.8.0 (version code 8000), unreleased
+## 0.8.0 (version code 8000), 2026-12-24
 
 The first public release, replacing the untagged 0.5.0 (version code 5000). It contains everything built in milestones M1 to M8.
 

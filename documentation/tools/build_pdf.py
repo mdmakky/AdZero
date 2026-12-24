@@ -137,7 +137,7 @@ COVER = """<section class="cover"><div class="rings"></div><div class="inner">
 <svg class="mark" viewBox="26 26 56 56"><path d="M54,33A14,14 0,0 1,68 47V61A14,14 0,0 1,40 61V47A14,14 0,0 1,54 33ZM49,60L59,48" fill="none" stroke="#5fd39f" stroke-width="7" stroke-linecap="round"/></svg>
 <div class="brand">Ad<span>Zero</span></div><div class="title">Project documentation</div>
 <div class="tag">On-device blocking of advertising, tracking and malicious domains for Android.</div>
-<div class="meta"><div><b>Version</b>0.8.0</div><div><b>Date</b>24 December 2026</div><div><b>Status</b>Pre-release</div>
+<div class="meta"><div><b>Version</b>0.8.0</div><div><b>Date</b>24 December 2026</div><div><b>Status</b>Released</div>
 <div><b>Licence</b>GPL-3.0-or-later</div></div></div></section>"""
 
 

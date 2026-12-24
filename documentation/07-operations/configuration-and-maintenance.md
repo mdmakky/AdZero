@@ -36,4 +36,4 @@ Semantic version names; version code derived from the name. 0.x until the owner 
 
 ## 6. Backup of the project
 
-At the date of writing the repository has no remote. A remote copy should be created so that one disk failure cannot lose the project.
+The public repository is <https://github.com/mdmakky/AdZero>. The release signing key is not in it and needs its own offline backups.

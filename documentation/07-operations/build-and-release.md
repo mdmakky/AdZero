@@ -40,10 +40,13 @@ flowchart LR
 
 Version code = `MAJOR * 10000 + MINOR * 1000 + PATCH`. Signing and F-Droid details: `docs/m8/release.md` and `docs/rc1/`.
 
-## 5. Before the first public release
+## 5. Release 0.8.0 (2026-12-24)
 
-- [ ] Owner creates and safeguards the signing key
-- [ ] Privacy policy reviewed, contact address added
-- [ ] Download link, checksum and fingerprint added to the website
+APK and checksum: [GitHub release v0.8.0](https://github.com/mdmakky/AdZero/releases/tag/v0.8.0). Website: <https://adzero-five.vercel.app>.
+
+- [x] Owner creates the signing key
+- [x] Contact address added to the privacy policy
+- [x] Download link, checksum and fingerprint added to the website
+- [ ] Signed APK verified on a device
 - [ ] Battery measurement recorded
 - [ ] Everyday-use device check completed
