@@ -337,7 +337,7 @@ Generated from the source by `documentation/tools/test_cases.py`. Each test name
 | TC-289 | KillSwitchTest | blocks from the start until the first tunnel is up |
 | TC-290 | KillSwitchTest | repeated failures leak nothing |
 | TC-291 | ListUpdateJobTest | follows the settings |
-| TC-292 | PrivacyTest | checks run again after afix |
+| TC-292 | PrivacyTest | checks run again on return |
 | TC-293 | PrivacyTest | records each probes own uid in dns only mode |
 | TC-294 | PrivacyTest | records each probes own uid in firewall mode |
 | TC-295 | PrivacyTest | counts atracker list match under trackers |
