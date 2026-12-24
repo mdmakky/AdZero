@@ -35,7 +35,7 @@ class DefaultsScreenTest {
                     onUnruledChange = { calls += "unruled=$it" },
                     onBlockUnknownChange = { calls += "unknown=$it" },
                     onOpenSettings = { calls += "settings" },
-                    onOpenVpnSettings = { calls += "vpn" },
+                    onOpenKillSwitch = { calls += "kill" },
                     onBack = {},
                     supported = supported,
                 )
@@ -75,12 +75,12 @@ class DefaultsScreenTest {
         compose.onNodeWithText("Blocking it may break", substring = true).assertExists()
     }
 
-    @Test fun lockdownGuidanceOpensVpnSettings() {
+    @Test fun linksToTheKillSwitchAndTheLog() {
         show()
-        compose.onNodeWithText("Keep the firewall on").performScrollTo().performClick()
-        assertEquals(listOf("vpn"), calls)
+        compose.onNodeWithText("Kill switch").performScrollTo().performClick()
+        assertEquals(listOf("kill"), calls)
         compose.onNodeWithText("Connection history").performScrollTo().performClick()
-        assertEquals(listOf("vpn", "settings"), calls)
+        assertEquals(listOf("kill", "settings"), calls)
     }
 
     /** Every limit from ui-plan.md "Honest limitation copy" is in the sheet, worded as approved. */

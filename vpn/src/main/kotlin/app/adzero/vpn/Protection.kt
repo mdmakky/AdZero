@@ -93,6 +93,8 @@ class Protection @Inject constructor(
     @Volatile internal var networkChanges = 0
     @Volatile internal var lastNetworkChange = 0L
 
+    internal val settingsChecks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     internal val selfTests = MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Requires VPN consent: `VpnService.prepare()` must already return null. */
@@ -104,6 +106,16 @@ class Protection @Inject constructor(
         if (status.value.state in RUNNING) {
             context.startService(AdZeroVpnService.stopIntent(context))
         }
+    }
+
+    /** Tries a broken tunnel again at once; does nothing in any other state. */
+    fun retry() {
+        if (status.value.state == ProtectionState.BLOCKED) context.startService(AdZeroVpnService.retryIntent(context))
+    }
+
+    /** Asks the running tunnel to read Android's VPN settings again: there is no callback when they change. */
+    fun rereadVpnSettings() {
+        settingsChecks.tryEmit(Unit)
     }
 
     /**
@@ -137,14 +149,16 @@ class Protection @Inject constructor(
             } else {
                 // Neither is ever shown as blocking: ON has its own tunnel, RECOVERING has none.
                 val open = state == ProtectionState.ON || state == ProtectionState.RECOVERING
-                it.copy(state = state, pausedFor = null, blocking = it.blocking && !open)
+                val next = it.copy(state = state, pausedFor = null, blocking = it.blocking && !open)
+                // Android only answers for a running VPN, so an old answer is not kept past it.
+                if (state in RUNNING) next else next.copy(alwaysOn = null, lockdown = null)
             }
         }
         refreshTiles()
     }
 
     internal fun setPaused(app: String) {
-        mutable.update { it.copy(state = ProtectionState.PAUSED, pausedFor = app) }
+        mutable.update { it.copy(state = ProtectionState.PAUSED, pausedFor = app, alwaysOn = null, lockdown = null) }
         refreshTiles()
     }
 

@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import app.adzero.data.InstalledPackage
 import app.adzero.feature.network.AppUsageScreen
 import app.adzero.feature.settings.BankingScreen
+import app.adzero.feature.settings.KillSwitchScreen
+import app.adzero.firewall.FirewallSupport
 import app.adzero.feature.settings.EncryptedDnsScreen
 import app.adzero.feature.firewall.AutomationScreen
 import app.adzero.feature.filters.ThreatScreen
@@ -202,7 +204,15 @@ class MainActivity : ComponentActivity() {
                 val profiles: ProfilesViewModel = hiltViewModel()
                 val all by profiles.all.collectAsStateWithLifecycle()
                 val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
-                AdvancedHub(settings.firewallEnabled, all?.firstOrNull { it.active }?.name, settings.bankingEnabled, status.pausedFor, onOpen = ::open)
+                AdvancedHub(
+                    firewallOn = settings.firewallEnabled,
+                    activeProfile = all?.firstOrNull { it.active }?.name,
+                    bankingOn = settings.bankingEnabled,
+                    pausedFor = status.pausedFor,
+                    killSwitchOn = settings.killSwitchEnabled,
+                    blocked = status.state == ProtectionState.BLOCKED,
+                    onOpen = ::open,
+                )
             }
             composable(ACTIVITY) { Activity(settings, back) }
             composable(FILTERS) { Filters(settings, onOpen = ::open, onBack = back) }
@@ -245,6 +255,7 @@ class MainActivity : ComponentActivity() {
             composable(PROFILES) { Profiles(onOpen = ::open, onBack = pop) }
             composable(SCHEDULES) { Schedules(onBack = pop) }
             composable(BANKING) { Banking(settings, onBack = pop) }
+            composable(KILL_SWITCH) { KillSwitch(settings, onBack = pop) }
             composable(AUTOMATION) { Automation(onBack = pop) }
             composable(PROFILE, listOf(id)) { ProfileEditor(it.arguments!!.getLong(FirewallViewModel.PROFILE_ARG), onOpen = ::open, onBack = pop) }
             composable(PROFILE_APPS, listOf(id)) {
@@ -325,6 +336,9 @@ class MainActivity : ComponentActivity() {
                 null
             },
             onOpenActivity = onOpenActivity,
+            lockdownSeen = settings.lockdownSeen,
+            onRetry = viewModel::retryProtection,
+            onOpenVpnSettings = { startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS)) },
         )
     }
 
@@ -591,6 +605,7 @@ class MainActivity : ComponentActivity() {
             activityOn = settings.logActivity,
             protectionOn = status.state == ProtectionState.ON,
             paused = status.state == ProtectionState.PAUSED,
+            blocked = status.state == ProtectionState.BLOCKED,
             checklist = checklist,
             firewall = status.firewall?.let { FirewallNow(it.openFlows, it.allowed, it.refused, it.unknownUid) },
             appName = { uid -> packages.privacyApp(uid)?.label },
@@ -961,6 +976,27 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun KillSwitch(settings: Settings, onBack: () -> Unit) {
+        val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
+        // Also on the way back from Android's VPN settings.
+        LifecycleResumeEffect(Unit) {
+            viewModel.rereadVpnSettings()
+            onPauseOrDispose {}
+        }
+        KillSwitchScreen(
+            enabled = settings.killSwitchEnabled,
+            on = status.state == ProtectionState.ON,
+            blocked = status.state == ProtectionState.BLOCKED,
+            lockdown = status.lockdown,
+            bankingEnabled = settings.bankingEnabled,
+            fullTunnel = FirewallSupport.available,
+            onEnabledChange = viewModel::setKillSwitch,
+            onOpenVpnSettings = { startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS)) },
+            onBack = onBack,
+        )
+    }
+
+    @Composable
     private fun FirewallDefaults(settings: Settings, onOpen: (String) -> Unit, onBack: () -> Unit) {
         val model: FirewallViewModel = hiltViewModel()
         val unruled by model.unruled.collectAsStateWithLifecycle()
@@ -973,7 +1009,7 @@ class MainActivity : ComponentActivity() {
             onUnruledChange = model::setUnruledDefault,
             onBlockUnknownChange = model::setBlockUnknownTraffic,
             onOpenSettings = { onOpen(SETTINGS) },
-            onOpenVpnSettings = { startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS)) },
+            onOpenKillSwitch = { onOpen(KILL_SWITCH) },
             onBack = onBack,
         )
     }
@@ -1017,6 +1053,7 @@ class MainActivity : ComponentActivity() {
         const val SCHEDULES = "schedules"
         const val AUTOMATION = "automation"
         const val BANKING = "banking"
+        const val KILL_SWITCH = "kill_switch"
         const val THREATS = "filters/threats"
         const val HEALTH = "health"
         const val PROFILE = "profiles/{id}"

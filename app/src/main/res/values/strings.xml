@@ -42,6 +42,9 @@
     <string name="hub_banking">Banking mode</string>
     <string name="hub_banking_detail">Pause protection for banking apps</string>
     <string name="hub_banking_paused">Paused now for %1$s</string>
+    <string name="hub_kill">Kill switch</string>
+    <string name="hub_kill_detail">No internet if protection stops by mistake</string>
+    <string name="hub_kill_blocking">Blocking the internet now</string>
     <string name="hub_on">On</string>
     <string name="hub_off">Off</string>
     <string name="hub_experimental">Experimental</string>

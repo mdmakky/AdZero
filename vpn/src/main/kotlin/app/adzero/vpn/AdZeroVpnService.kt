@@ -21,6 +21,7 @@ import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.util.Log
+import androidx.annotation.StringRes
 import app.adzero.data.AdActivity
 import app.adzero.data.AllowanceRepository
 import app.adzero.data.EventLog
@@ -58,14 +59,17 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -118,6 +122,9 @@ class AdZeroVpnService : VpnService() {
     /** The kill switch's tunnel while it is up. Touched only by the session's own coroutine. */
     @Volatile private var blocker: ParcelFileDescriptor? = null
 
+    /** "Try now". Heard only while waiting between two tries. */
+    private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     /** The same for Banking Mode, which also needs an answer before the first tunnel. */
     @Volatile private var lockdownKnown = false
 
@@ -134,6 +141,14 @@ class AdZeroVpnService : VpnService() {
             // Only from the paused notification. Without a session there is nothing to resume, and it must not start one.
             if (session?.isActive == true) {
                 banking.resumeNow()
+                return START_STICKY
+            }
+            stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_RETRY) {
+            if (session?.isActive == true) {
+                retries.tryEmit(Unit)
                 return START_STICKY
             }
             stopSelfResult(startId)
@@ -254,6 +269,7 @@ class AdZeroVpnService : VpnService() {
     private suspend fun runWithRecovery(): ProtectionState = coroutineScope {
         val killSwitch = settings.settings.map { it.killSwitchEnabled }.distinctUntilChanged().stateIn(this)
         val retry = RetryPolicy(SystemClock::elapsedRealtime)
+        launch { alertWhileBlocked() }
         try {
             while (true) {
                 try {
@@ -281,7 +297,36 @@ class AdZeroVpnService : VpnService() {
         } finally {
             unblock()
             coroutineContext.cancelChildren()
+            getSystemService(NotificationManager::class.java).cancel(BLOCKED_ID)
         }
+    }
+
+    /** One alert with sound if the internet stays blocked; a failure that is fixed sooner never makes a sound. */
+    private suspend fun alertWhileBlocked() {
+        val notifications = getSystemService(NotificationManager::class.java)
+        protection.status.map { it.state == ProtectionState.BLOCKED }.distinctUntilChanged().collectLatest { blocked ->
+            if (!blocked) {
+                notifications.cancel(BLOCKED_ID)
+                return@collectLatest
+            }
+            delay(ALERT_AFTER_MS)
+            notifications.createNotificationChannel(
+                NotificationChannel(BLOCKED_CHANNEL, getString(R.string.vpn_blocked_channel), NotificationManager.IMPORTANCE_DEFAULT),
+            )
+            notifications.notify(BLOCKED_ID, blockedNotification(BLOCKED_CHANNEL, R.string.vpn_blocked_alert).setOnlyAlertOnce(true).build())
+        }
+    }
+
+    private fun blockedNotification(channel: String, @StringRes text: Int): Notification.Builder {
+        val retry = PendingIntent.getService(this, 4, retryIntent(this), PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this, 1, stopIntent(this), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, channel)
+            .setSmallIcon(R.drawable.ic_protection)
+            .setContentTitle(getString(R.string.vpn_blocked_title))
+            .setContentText(getString(text))
+            .setContentIntent(openApp())
+            .addAction(Notification.Action.Builder(null, getString(R.string.vpn_blocked_retry), retry).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.vpn_notification_stop), stop).build())
     }
 
     /** Waits [ms], or less when the kill switch is changed or, while blocking, when something suggests a try may work now. */
@@ -292,7 +337,7 @@ class AdZeroVpnService : VpnService() {
             screenOn(this).drop(1).filter { it }.map {},
             networkSignals(this).distinctUntilChanged().drop(1).map {},
         ).map { delay(retry.untilEarlyTry()) }
-        withTimeoutOrNull(ms) { (if (blocker != null) merge(switched, wakeUps) else switched).first() }
+        withTimeoutOrNull(ms) { (if (blocker != null) merge(switched, retries, wakeUps) else switched).first() }
     }
 
     /** A real tunnel has just replaced the blocking one. The status follows when it reports ON, a moment later. */
@@ -502,6 +547,14 @@ class AdZeroVpnService : VpnService() {
                         }
                     }
                     connectivity.registerNetworkCallback(UNDERLYING, callback)
+                    launch {
+                        protection.settingsChecks.collect {
+                            val now = isLockdownEnabled
+                            protection.setAlwaysOn(isAlwaysOn, now)
+                            if (now != lockdownKnown) rememberLockdown(now)
+                            lockdownSeen.value = now
+                        }
+                    }
                     // ponytail: polled, as Android gives no callback or start command when lockdown changes
                     // (seen on Android 15). Use a VPN-network callback if the 5 s delay ever matters.
                     if (mode != TunnelMode.FIREWALL && FirewallSupport.available) launch {
@@ -640,9 +693,11 @@ class AdZeroVpnService : VpnService() {
     private fun notification(profile: String?, on: Boolean = true): Notification {
         protection.status.value.pausedFor?.let { return pausedNotification(it) }
         val stop = PendingIntent.getService(this, 1, stopIntent(this), PendingIntent.FLAG_IMMUTABLE)
+        if (!on && protection.status.value.state == ProtectionState.BLOCKED) {
+            return blockedNotification(CHANNEL, R.string.vpn_blocked_text).setOngoing(true).setShowWhen(false).build()
+        }
         val (title, text) = when {
             on -> getString(R.string.vpn_notification_title) + (profile?.let { " · $it" } ?: "") to R.string.vpn_notification_text
-            protection.status.value.state == ProtectionState.BLOCKED -> getString(R.string.vpn_blocked_title) to R.string.vpn_blocked_text
             else -> getString(R.string.vpn_starting_title) to R.string.vpn_starting_text
         }
         return Notification.Builder(this, CHANNEL)
@@ -705,6 +760,10 @@ class AdZeroVpnService : VpnService() {
         private const val CHANNEL = "protection"
         private const val NOTIFICATION_ID = 1
         private const val CAPPED_ID = 3
+        private const val ACTION_RETRY = "app.adzero.vpn.RETRY"
+        private const val BLOCKED_CHANNEL = "kill_switch"
+        private const val BLOCKED_ID = 4
+        private const val ALERT_AFTER_MS = 10_000L
 
         private const val CLIENT_V4 = "10.215.173.1"
         private const val DNS_V4 = "10.215.173.2"
@@ -720,6 +779,9 @@ class AdZeroVpnService : VpnService() {
         // Defaults to NOT_VPN, so these are the real networks underneath the tunnel.
         private val UNDERLYING: NetworkRequest =
             NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+
+        fun retryIntent(context: Context): Intent =
+            Intent(context, AdZeroVpnService::class.java).setAction(ACTION_RETRY)
 
         fun stopIntent(context: Context): Intent =
             Intent(context, AdZeroVpnService::class.java).setAction(ACTION_STOP)

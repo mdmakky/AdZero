@@ -54,7 +54,7 @@ fun tabOf(route: String?): Tab {
         r == MainActivity.INSIGHTS || r.startsWith(MainActivity.PRIVACY) || r == MainActivity.ACTIVITY -> Tab.Activity
         r == MainActivity.ADVANCED || r.startsWith(MainActivity.FIREWALL) || r.startsWith(MainActivity.PROFILES) ||
             r == MainActivity.SCHEDULES || r == MainActivity.AUTOMATION || r.startsWith(MainActivity.NETWORK) ||
-            r.startsWith(MainActivity.REWARD) || r == MainActivity.HEALTH || r == MainActivity.BANKING -> Tab.Advanced
+            r.startsWith(MainActivity.REWARD) || r == MainActivity.HEALTH || r == MainActivity.BANKING || r == MainActivity.KILL_SWITCH -> Tab.Advanced
         else -> Tab.Home
     }
 }
@@ -155,7 +155,15 @@ fun BlockingHub(onOpen: (String) -> Unit, dns: @Composable () -> Unit) =
 
 /** Advanced tab: optional power features, each with one line on what it does. */
 @Composable
-fun AdvancedHub(firewallOn: Boolean, activeProfile: String?, bankingOn: Boolean, pausedFor: String?, onOpen: (String) -> Unit) =
+fun AdvancedHub(
+    firewallOn: Boolean,
+    activeProfile: String?,
+    bankingOn: Boolean,
+    pausedFor: String?,
+    killSwitchOn: Boolean,
+    blocked: Boolean,
+    onOpen: (String) -> Unit,
+) =
     TabRoot(R.string.tab_advanced, D.drawable.ic_sliders, R.string.hub_advanced_lede) {
         AzGroup(Modifier.padding(top = Space.m), label = stringResource(R.string.hub_per_app)) {
             row {
@@ -187,6 +195,14 @@ fun AdvancedHub(firewallOn: Boolean, activeProfile: String?, bankingOn: Boolean,
             row { HubRow(R.string.hub_schedules, stringResource(R.string.hub_schedules_detail), D.drawable.ic_clock) { onOpen(MainActivity.SCHEDULES) } }
         }
         AzGroup(label = stringResource(R.string.hub_network)) {
+            row {
+                val detail = when {
+                    blocked -> R.string.hub_kill_blocking
+                    killSwitchOn -> R.string.hub_on
+                    else -> R.string.hub_kill_detail
+                }
+                HubRow(R.string.hub_kill, stringResource(detail), D.drawable.ic_shield) { onOpen(MainActivity.KILL_SWITCH) }
+            }
             row { HubRow(R.string.hub_network_usage, stringResource(R.string.hub_network_usage_detail), D.drawable.ic_pulse) { onOpen(MainActivity.NETWORK) } }
             row { HubRow(R.string.hub_health, stringResource(R.string.hub_health_detail), D.drawable.ic_check) { onOpen(MainActivity.HEALTH) } }
         }

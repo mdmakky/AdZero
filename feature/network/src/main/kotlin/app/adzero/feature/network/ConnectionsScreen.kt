@@ -53,7 +53,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.verticalScroll
 
 /** Why the list can be empty: only firewall mode routes app traffic through AdZero. */
-enum class ConnectionsMode { LIVE, FIREWALL_OFF, PROTECTION_OFF }
+enum class ConnectionsMode { LIVE, FIREWALL_OFF, PROTECTION_OFF, BLOCKED }
 
 enum class VerdictFilter { ALL, ALLOWED, BLOCKED }
 enum class ProtocolFilter { ALL, TCP, UDP }
@@ -105,6 +105,7 @@ fun ConnectionsScreen(
         item { ScreenHeader(stringResource(R.string.conn_title), onBack) }
         when (mode) {
             ConnectionsMode.PROTECTION_OFF -> item { Body(stringResource(R.string.conn_protection_off)) }
+            ConnectionsMode.BLOCKED -> item { Body(stringResource(R.string.conn_kill_switch)) }
             ConnectionsMode.FIREWALL_OFF -> item {
                 Body(stringResource(R.string.conn_firewall_off))
                 AzButton(stringResource(R.string.conn_open_firewall), onOpenFirewall, Modifier.padding(horizontal = Space.l, vertical = Space.m))

@@ -50,7 +50,7 @@ fun FirewallDefaultsScreen(
     onUnruledChange: (mask: Int) -> Unit,
     onBlockUnknownChange: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenVpnSettings: () -> Unit,
+    onOpenKillSwitch: () -> Unit,
     onBack: () -> Unit,
     /** False on a 32-bit-only phone: the native forwarder is not built for it (M5 owner decision). */
     supported: Boolean = FirewallSupport.available,
@@ -99,15 +99,12 @@ fun FirewallDefaultsScreen(
                 )
             }
             row {
-                // Only the running service can read these two, so their state is left out rather than guessed while it is off.
-                val state = if (status.alwaysOn != null && status.lockdown != null) {
-                    val on = stringResource(R.string.firewall_setting_on)
-                    val off = stringResource(R.string.firewall_setting_off)
-                    stringResource(R.string.firewall_keep_on_status, if (status.alwaysOn == true) on else off, if (status.lockdown == true) on else off)
-                } else {
-                    stringResource(R.string.firewall_keep_on_body)
-                }
-                AzRow(stringResource(R.string.firewall_section_keep_on), detail = state, chevron = true, onClick = onOpenVpnSettings)
+                AzRow(
+                    stringResource(R.string.firewall_kill_switch),
+                    detail = stringResource(if (settings.killSwitchEnabled) R.string.firewall_kill_switch_on else R.string.firewall_kill_switch_off),
+                    chevron = true,
+                    onClick = onOpenKillSwitch,
+                )
             }
             row { AzRow(stringResource(R.string.firewall_about), chevron = true, onClick = { about = true }) }
         }

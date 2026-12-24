@@ -36,6 +36,7 @@ import app.adzero.design.AzBanner
 import app.adzero.design.AzGroup
 import app.adzero.design.AzLeadIcon
 import app.adzero.design.AzLedger
+import app.adzero.design.AzPillButton
 import app.adzero.design.AzPowerRow
 import app.adzero.design.AzRow
 import app.adzero.design.AzSnackbar
@@ -66,6 +67,10 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     profileChip: (@Composable (SnackbarHostState) -> Unit)? = null,
     onOpenActivity: (() -> Unit)? = null,
+    /** Android's "Block connections without VPN" as last seen: while protection is off, nobody can read it. */
+    lockdownSeen: Boolean = false,
+    onRetry: () -> Unit = {},
+    onOpenVpnSettings: () -> Unit = {},
 ) {
     val state = status.state
     val on = state == ProtectionState.ON
@@ -115,7 +120,7 @@ fun HomeScreen(
                         color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics { heading() },
                     )
-                    body(state, consentDenied, dnsProvider)?.let {
+                    body(status, consentDenied, dnsProvider)?.let {
                         Text(
                             it,
                             Modifier.padding(top = 10.dp),
@@ -129,6 +134,21 @@ fun HomeScreen(
             problem(status, dnsProvider)?.let { (title, body) ->
                 Spacer(Modifier.height(Space.ml))
                 AzBanner(title, body, icon = painterResource(DesignR.drawable.ic_alert))
+            }
+
+            if (state == ProtectionState.BLOCKED) {
+                AzPillButton(stringResource(R.string.home_try_now), onRetry, Modifier.padding(start = Space.l, top = Space.m))
+            }
+            // Not after OFF_REVOKED: another VPN could only take over without that setting.
+            if (lockdownSeen && (state == ProtectionState.OFF || state == ProtectionState.OFF_FAILED)) {
+                AzBanner(
+                    stringResource(R.string.home_lockdown_title),
+                    stringResource(R.string.home_lockdown_body),
+                    Modifier.padding(top = Space.ml),
+                    icon = painterResource(DesignR.drawable.ic_lock),
+                    actionLabel = stringResource(R.string.home_lockdown_open),
+                    onAction = onOpenVpnSettings,
+                )
             }
 
             Spacer(Modifier.height(26.dp))
@@ -201,13 +221,13 @@ private fun powerDetail(state: ProtectionState) = when (state) {
 }
 
 @Composable
-private fun body(state: ProtectionState, consentDenied: Boolean, dnsProvider: String): String? = when (state) {
+private fun body(status: ProtectionStatus, consentDenied: Boolean, dnsProvider: String): String? = when (status.state) {
     ProtectionState.OFF -> stringResource(if (consentDenied) R.string.home_denied_body else R.string.home_off_body)
     ProtectionState.OFF_REVOKED -> stringResource(R.string.home_revoked_body)
     ProtectionState.OFF_FAILED -> stringResource(R.string.home_failed_body)
     ProtectionState.RECOVERING -> stringResource(R.string.home_recovering_body)
     ProtectionState.ON -> stringResource(R.string.home_on_body, dnsProvider)
-    ProtectionState.STARTING -> stringResource(R.string.home_starting_body)
+    ProtectionState.STARTING -> stringResource(if (status.blocking) R.string.home_starting_blocked_body else R.string.home_starting_body)
     ProtectionState.BLOCKED -> stringResource(R.string.home_internet_blocked_body)
     ProtectionState.PAUSED -> stringResource(R.string.home_paused_body)
     ProtectionState.STOPPING -> null
