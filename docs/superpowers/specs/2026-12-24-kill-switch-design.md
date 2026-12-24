@@ -311,8 +311,12 @@ The owner turns Android's VPN settings on and off. No data is cleared, nothing i
 | V7 | Does Android restart AdZero by itself after a kill with always-on set? | Seen during V5 |
 | V8 | Turning protection off under lockdown: Home says why there is no internet | Owner |
 
-**Results, 2026-12-24.** V1, V2, V5, V6 and V8 are open: they need the owner.
+**Results, 2026-12-24.** V1 and V8 are open: they need the owner.
 - **V3, V7:** always-on set, lockdown off, process crashed with `am crash`: the tunnel was gone 0.5 s later, lookups went unfiltered, and Android had not restarted AdZero 68 s later. The watchdog job brought protection back when it was run by hand; by itself it was due 11 to 26 minutes later. After an app update the process was back in under 2 s.
+- **V2:** bKash with the kill switch on paused, worked and resumed (owner).
+- **V5:** lockdown and kill switch on. Crashed with `am crash`: Android restarted AdZero within 2 s, unlike without lockdown; a connection made meanwhile was refused by the blocking tunnel, then everything worked again. Force-stopped: not restarted in 40 s; the probe apps got `EACCES` for TCP and no lookup worked; reopening AdZero restored filtering.
+- **V6:** lockdown on, restarted, not unlocked: TCP from the `adb` shell was refused (`EACCES`) for as long as the phone stayed locked, with Wi-Fi connected. After the unlock AdZero started by itself, and traffic stayed blocked until its tunnel was up about 20 s later.
+- **Lookups under lockdown while AdZero is down:** the `adb` shell's `ping` still got real answers for names, before the unlock and after a force stop, while the probe apps' Java lookups failed. This fits limit 3 in §12 (`getaddrinfo`). Native lookups from an app were not measured.
 - **V4:** covered on the emulator by `KillSwitchTest` (UDP and TCP opened before the failure).
 
 The debug failure switch must not exist in the release build, so on the S20 forced failures are not tested. Stated here so the report does not claim it.
