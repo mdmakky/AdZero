@@ -21,6 +21,12 @@ The first public release, replacing the untagged 0.5.0 (version code 5000). It c
 - Apps that use their own encrypted DNS skip the blocklists.
 - Live connections are listed only while the firewall is on.
 
+### Kill switch and Banking mode
+- Kill switch, off by default, under Advanced. If protection breaks while AdZero is running, it blocks the internet for every app and keeps trying to reconnect. Home and the notification offer "Try now" and a way to turn protection off, and one alert sounds after ten seconds.
+- Kill switch limits: it works only while AdZero is running. If Android closes AdZero, or the phone restarts, apps can connect until protection is back; only Android's "Block connections without VPN" covers that. Some of Android's own traffic, such as its connection checks, is not blocked.
+- Turning the app firewall on or off no longer leaves a moment without protection, with or without the kill switch. Connections that are open at that moment reconnect.
+- Banking mode, off by default, under Advanced. It turns the VPN off while a banking app you picked is open, and back on seconds after you leave. It needs Usage access. Nothing is filtered in any app during a pause, which lasts 30 minutes at most.
+
 ### Fixes from release-candidate testing (RC1)
 - Home keeps the counts and the profile chip on screen on phones with less height.
 - The backup password fields stay above the keyboard and use Next and Done.
