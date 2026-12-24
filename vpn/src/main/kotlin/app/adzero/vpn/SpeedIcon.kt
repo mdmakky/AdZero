@@ -22,11 +22,12 @@ internal fun shortSpeed(bytesPerSecond: Long): Pair<String, String> {
 }
 
 /**
- * The speed as the notification's small icon, which is the only thing an app can put in the status bar. Down and up
- * together, as there is room for one number. Android uses only the shape and colours it itself.
+ * The download speed as the notification's small icon, which is the only thing an app can put in the status bar.
+ * There is room for one number; the notification shows upload as well. Android uses only the shape and colours it
+ * itself.
  */
 internal fun speedIcon(context: Context, speed: Speed): Icon {
-    val (number, unit) = shortSpeed(speed.down + speed.up)
+    val (number, unit) = shortSpeed(speed.down)
     val size = (24 * context.resources.displayMetrics.density).toInt()
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)

@@ -28,7 +28,7 @@ The first public release, replacing the untagged 0.5.0 (version code 5000). It c
 - Banking mode, off by default, under Advanced. It turns the VPN off while a banking app you picked is open, and back on seconds after you leave. It needs Usage access. Nothing is filtered in any app during a pause, which lasts 30 minutes at most.
 
 ### Live speed
-- Shows the current download and upload speed in the notification, under Advanced and on the Network screen. The status bar shows one number, download and upload together, in place of the AdZero icon. Off by default, and only while protection is on. It reads Android's own byte counters: no speed test, no extra data and no new permission, and nothing is counted while the screen is off.
+- Shows the current download and upload speed in the notification, under Advanced and on the Network screen. The status bar shows the download speed in place of the AdZero icon; the notification shows both. Off by default, and only while protection is on. It reads Android's own byte counters: no speed test, no extra data and no new permission, and nothing is counted while the screen is off.
 
 ### Fixes from release-candidate testing (RC1)
 - Home keeps the counts and the profile chip on screen on phones with less height.
