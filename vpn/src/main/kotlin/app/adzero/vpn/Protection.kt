@@ -35,8 +35,11 @@ enum class ProtectionState {
     STARTING,
     ON,
 
-    /** The tunnel broke and is being rebuilt. Lookups are not filtered meanwhile. */
+    /** The tunnel broke and is being rebuilt. Lookups are not filtered meanwhile, and nothing is blocked. */
     RECOVERING,
+
+    /** Like RECOVERING, but the kill switch keeps every app off the internet until the tunnel is back. */
+    BLOCKED,
 
     /** Banking Mode took the tunnel down for the app in front. Nothing is filtered; the service waits to rebuild it. */
     PAUSED,
@@ -61,6 +64,8 @@ data class ProtectionStatus(
     val activeProfile: String? = null,
     /** The name of the app Banking Mode paused for; null unless PAUSED. */
     val pausedFor: String? = null,
+    /** The kill switch's tunnel is up, so no app can connect: always in BLOCKED, and in STARTING with the switch on. */
+    val blocking: Boolean = false,
 )
 
 @Singleton
@@ -130,7 +135,9 @@ class Protection @Inject constructor(
                 // Coming back from a banking pause is the same session, so its counts go on.
                 if (it.state == ProtectionState.PAUSED) ProtectionStatus(state, it.checked, it.blocked) else ProtectionStatus(state)
             } else {
-                it.copy(state = state, pausedFor = null)
+                // Neither is ever shown as blocking: ON has its own tunnel, RECOVERING has none.
+                val open = state == ProtectionState.ON || state == ProtectionState.RECOVERING
+                it.copy(state = state, pausedFor = null, blocking = it.blocking && !open)
             }
         }
         refreshTiles()
@@ -152,6 +159,18 @@ class Protection @Inject constructor(
         for (name in TILES) runCatching { TileService.requestListeningState(context, ComponentName(context.packageName, name)) }
     }
 
+    /** Moves a broken tunnel's state along in the same update, so nobody sees BLOCKED without a block. */
+    internal fun setBlocking(blocking: Boolean) {
+        mutable.update {
+            val state = when (it.state) {
+                ProtectionState.RECOVERING, ProtectionState.BLOCKED -> if (blocking) ProtectionState.BLOCKED else ProtectionState.RECOVERING
+                else -> it.state
+            }
+            it.copy(state = state, blocking = blocking)
+        }
+        refreshTiles()
+    }
+
     internal fun setProfile(name: String?) = mutable.update { it.copy(activeProfile = name) }
 
     internal fun setPrivateDns(host: String?) = mutable.update { it.copy(privateDnsHost = host) }
@@ -170,6 +189,6 @@ class Protection @Inject constructor(
 
     private companion object {
         val TILES = listOf("app.adzero.ProtectionTileService", "app.adzero.FirewallTileService")
-        val RUNNING = setOf(ProtectionState.STARTING, ProtectionState.ON, ProtectionState.RECOVERING, ProtectionState.PAUSED)
+        val RUNNING = setOf(ProtectionState.STARTING, ProtectionState.ON, ProtectionState.RECOVERING, ProtectionState.BLOCKED, ProtectionState.PAUSED)
     }
 }

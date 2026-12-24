@@ -170,6 +170,7 @@ private fun StatusBanner(firewallEnabled: Boolean, status: ProtectionStatus, onF
         !supported -> R.string.firewall_unsupported
         !firewallEnabled -> R.string.firewall_off
         status.state == ProtectionState.PAUSED -> R.string.firewall_paused
+        status.state == ProtectionState.BLOCKED -> R.string.firewall_blocked_now
         status.state != ProtectionState.ON -> R.string.firewall_not_running
         else -> return
     }

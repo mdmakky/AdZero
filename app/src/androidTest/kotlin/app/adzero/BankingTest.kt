@@ -14,6 +14,7 @@ import app.adzero.Device.shell
 import app.adzero.Device.vpnNetwork
 import app.adzero.data.Settings
 import app.adzero.vpn.ProtectionState
+import app.adzero.vpn.TunnelFaults
 import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +69,8 @@ class BankingTest {
     @After fun stop() {
         if (!::before.isInitialized) return
         shell("appops set app.adzero GET_USAGE_STATS allow")
+        TunnelFaults.broken.value = false
+        app.setKillSwitch(before.killSwitchEnabled)
         app.stopProtection()
         eventually { state() in setOf(ProtectionState.OFF, ProtectionState.OFF_REVOKED) }
         banking.setEnabled(before.bankingEnabled)
@@ -153,6 +156,22 @@ class BankingTest {
         shell("input keyevent KEYCODE_HOME")
         eventually(describe = ::describe) { state() == ProtectionState.ON && app.protectionStatus.value.firewall != null }
         eventually { InetAddress.getAllByName("ad.doubleclick.net").all(InetAddress::isAnyLocalAddress) }
+    }
+
+    /** The kill switch gives way to a banking app the user picked, and blocks again after it. */
+    @Test fun aBankingAppPausesTheKillSwitchToo() {
+        app.setKillSwitch(true)
+        turnOn(firewallOn = false)
+        TunnelFaults.broken.value = true
+        eventually(describe = ::describe) { state() == ProtectionState.BLOCKED }
+        open(A)
+        eventually(describe = ::describe) { state() == ProtectionState.PAUSED && vpnNetwork() == null }
+        assertEquals(false, app.protectionStatus.value.blocking)
+        shell("input keyevent KEYCODE_HOME")
+        eventually(describe = ::describe) { state() == ProtectionState.BLOCKED && vpnNetwork() != null }
+        TunnelFaults.broken.value = false
+        eventually(describe = ::describe) { state() == ProtectionState.ON }
+        eventually { notificationTitle()!!.startsWith("Protection is on") }
     }
 
     @Test fun losingUsageAccessOrTurningTheModeOffResumesAtOnce() {

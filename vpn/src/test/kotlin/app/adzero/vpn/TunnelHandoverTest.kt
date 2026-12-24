@@ -79,7 +79,7 @@ class TunnelHandoverTest {
         }
     }
 
-    private fun handover() = TunnelHandover(wanted) { mode ->
+    private fun handover() = TunnelHandover(wanted, { log += "first open" }, { log += "break" }) { mode ->
         val tunnel = Fake(mode).also { made += it } // counts as a resource from here on
         try {
             loading(mode)
@@ -107,7 +107,7 @@ class TunnelHandoverTest {
         val run = started()
         wanted.value = "firewall"
         runCurrent()
-        assertEquals(listOf("open dns", "serve dns", "open firewall", "retire dns", "close dns", "serve firewall"), log)
+        assertEquals(listOf("open dns", "first open", "serve dns", "open firewall", "retire dns", "close dns", "serve firewall"), log)
         assertOnlyOpen("firewall")
         run.cancelAndJoin()
         assertNothingLeft()
@@ -130,7 +130,7 @@ class TunnelHandoverTest {
         outcomes += "null"
         wanted.value = "firewall"
         advanceTimeBy(600_000)
-        assertEquals(listOf("open dns", "serve dns", "refuse firewall"), log)
+        assertEquals(listOf("open dns", "first open", "serve dns", "refuse firewall"), log)
         assertOnlyOpen("dns")
         assertEquals(1, made[1].closed)
         run.cancelAndJoin()
@@ -156,7 +156,7 @@ class TunnelHandoverTest {
         wanted.value = "firewall"
         advanceTimeBy(3_600_000)
         assertEquals("one tunnel and five tries", 6, made.size)
-        assertEquals(listOf("open dns", "serve dns"), log)
+        assertEquals(listOf("open dns", "first open", "serve dns"), log)
         assertOnlyOpen("dns")
         // Another change is a new request.
         loading = {}
@@ -174,7 +174,7 @@ class TunnelHandoverTest {
         advanceTimeBy(500)
         wanted.value = "dns"
         advanceTimeBy(60_000)
-        assertEquals(listOf("open dns", "serve dns"), log)
+        assertEquals(listOf("open dns", "first open", "serve dns"), log)
         assertOnlyOpen("dns")
         run.cancelAndJoin()
         assertNothingLeft()
@@ -199,7 +199,7 @@ class TunnelHandoverTest {
         wanted.value = "firewall"
         runCurrent()
         // The old interface is dead by then, so the outdated replacement serves until the next one is open.
-        assertEquals(listOf("open dns", "open firewall", "close dns", "open open", "close firewall"), log.filter { "open " in it || "close" in it })
+        assertEquals(listOf("open dns", "open firewall", "close dns", "open open", "close firewall"), log.filter { it.startsWith("open ") || "close" in it })
         assertOnlyOpen("open")
         run.cancelAndJoin()
         assertNothingLeft()
@@ -239,6 +239,22 @@ class TunnelHandoverTest {
         made.single().broken.completeExceptionally(IOException("tun"))
         assertTrue(run.await().exceptionOrNull() is IOException)
         assertNothingLeft()
+    }
+
+    @Test fun `a broken tunnel is reported before it closes, so another interface can take over`() = runTest {
+        val run = started()
+        made.single().broken.completeExceptionally(IOException("tun"))
+        run.await()
+        assertEquals(listOf("open dns", "first open", "serve dns", "retire dns", "break", "close dns"), log)
+    }
+
+    @Test fun `being stopped is not a break`() = runTest {
+        val run = started()
+        wanted.value = "firewall"
+        runCurrent()
+        run.cancelAndJoin()
+        assertFalse(log.toString(), "break" in log)
+        assertEquals(1, log.count { it == "first open" })
     }
 
     @Test fun `the old tunnel breaking because it was replaced is not a failure`() = runTest {

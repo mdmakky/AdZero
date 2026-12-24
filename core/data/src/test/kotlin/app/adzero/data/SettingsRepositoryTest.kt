@@ -46,6 +46,13 @@ class SettingsRepositoryTest {
         )
     }
 
+    @Test fun killSwitchIsOffByDefaultThenRoundTrips() = runTest {
+        val repo = SettingsRepository(store())
+        assertEquals(false, repo.settings.first().killSwitchEnabled)
+        repo.setKillSwitchEnabled(true)
+        assertEquals(Settings(killSwitchEnabled = true), repo.settings.first())
+    }
+
     @Test fun bankingIsOffByDefaultThenRoundTrips() = runTest {
         val repo = SettingsRepository(store())
         repo.settings.first().let {

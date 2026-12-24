@@ -76,6 +76,7 @@ class ProtectionTileService : AdZeroTile() {
         ProtectionState.ON -> TileLook(Tile.STATE_ACTIVE, getString(R.string.tile_on, resolver))
         ProtectionState.STARTING -> TileLook(Tile.STATE_ACTIVE, getString(R.string.tile_starting))
         ProtectionState.RECOVERING -> TileLook(Tile.STATE_ACTIVE, getString(R.string.tile_recovering))
+        ProtectionState.BLOCKED -> TileLook(Tile.STATE_ACTIVE, getString(R.string.tile_blocked))
         ProtectionState.PAUSED -> TileLook(Tile.STATE_ACTIVE, getString(R.string.tile_paused))
         ProtectionState.STOPPING -> TileLook(Tile.STATE_INACTIVE, getString(R.string.tile_stopping))
         ProtectionState.OFF -> TileLook(Tile.STATE_INACTIVE, getString(R.string.tile_off))
@@ -85,7 +86,7 @@ class ProtectionTileService : AdZeroTile() {
 
     override fun onClick() = unlocked {
         when (protection.status.value.state) {
-            ProtectionState.ON, ProtectionState.STARTING, ProtectionState.RECOVERING, ProtectionState.PAUSED -> protection.stop()
+            ProtectionState.ON, ProtectionState.STARTING, ProtectionState.RECOVERING, ProtectionState.BLOCKED, ProtectionState.PAUSED -> protection.stop()
             ProtectionState.STOPPING -> Unit
             // prepare() != null: no consent yet. Another VPN: prepare() would silently disconnect it. Both need the app.
             else -> if (VpnService.prepare(this) != null || protection.anotherVpnIsActive()) {

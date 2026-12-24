@@ -42,6 +42,10 @@ class AppViewModel @Inject constructor(
         viewModelScope.launch { repository.setDnsProvider(provider) }
     }
 
+    fun setKillSwitch(enabled: Boolean) {
+        viewModelScope.launch { repository.setKillSwitchEnabled(enabled) }
+    }
+
     fun setLogActivity(enabled: Boolean) {
         viewModelScope.launch { repository.setLogActivity(enabled) }
     }

@@ -150,8 +150,8 @@ TunnelSlot
 
 - **Full routes, also in DNS-only mode.** Otherwise only lookups would stop, and apps that already know an address would go on. A kill switch that lets part of the traffic through is not one.
 - **DNS servers are set** even though nothing answers. Mullvad found that a VPN without a DNS server lets some lookups out.
-- **AdZero itself is excluded** (`addDisallowedApplication(packageName)`), so it can test the network and update lists while everything else is blocked. This is AdZero's only use of that call.
-- That exclusion also makes the app list differ from the normal tunnel's, so Android creates a new VPN network instead of editing the old one, and destroys the apps' live TCP connections **[AOSP, inferred for each release]**. Without it, a connection opened in DNS-only mode might continue outside. UDP and QUIC need a device check (V4).
+- **AdZero itself is not excluded** (changed in stage 2). Excluding it would make the app list differ from the normal tunnel's, so Android would connect a new VPN network, and stage 1 measured about 30 ms without any VPN in that case on Android 15. With equal lists the interface is swapped with no gap. AdZero's DNS sockets are protected and work anyway; list downloads wait until the block ends.
+- The app keeps connections it opened before the failure, but they carry nothing: **[tested]** on the emulator for an open UDP flow and an open TCP download. The blocking tunnel has its own address, so connections that went through the firewall are reset.
 - `allowBypass()` is never called.
 - Apps see timeouts, not refusals. Answering with "unreachable" would need a packet loop. Not worth it.
 - It works on 32-bit phones, because it does not use the native engine.
@@ -254,7 +254,7 @@ Untouched: `:engine`, `:firewall` and its native code, Room, backups, `WatchdogJ
 | Switch turned on while `ON` | Nothing is rebuilt |
 | Switch turned on while `RECOVERING` | The blocking tunnel goes up at the next step, without waiting for the delay to end |
 | Lockdown on, first tunnel | Handover also covers the existing DNS-only → full rebuild |
-| List downloads or DNS tests while `BLOCKED` | Work: AdZero is excluded from the blocking tunnel |
+| List downloads while `BLOCKED` | Fail and are tried again later: AdZero is behind the blocking tunnel too |
 | Notification permission denied | Home and the tile carry the message |
 | Calls and SMS | Not carried by a VPN interface. Internet calling apps are blocked: the tips say so |
 | Work profile, second user | A VPN covers its own profile. Not covered, and the help text says so |

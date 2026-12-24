@@ -65,12 +65,16 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.takeWhile
@@ -78,6 +82,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Owns the tunnel. With the firewall off (M1), only the two virtual DNS addresses are routed into it and every
@@ -109,6 +114,9 @@ class AdZeroVpnService : VpnService() {
     private var lastStartId = 0
     /** Lockdown as last read from a running tunnel: Android answers false until one is established. */
     private val lockdownSeen = MutableStateFlow(false)
+
+    /** The kill switch's tunnel while it is up. Touched only by the session's own coroutine. */
+    @Volatile private var blocker: ParcelFileDescriptor? = null
 
     /** The same for Banking Mode, which also needs an answer before the first tunnel. */
     @Volatile private var lockdownKnown = false
@@ -239,30 +247,83 @@ class AdZeroVpnService : VpnService() {
         pkg
     }
 
-    /** Keeps the tunnel up. Returns only when it cannot continue, with the state to end in. */
-    private suspend fun runWithRecovery(): ProtectionState {
-        var failures = 0
-        while (true) {
-            val startedAt = SystemClock.elapsedRealtime()
-            try {
-                if (!runTunnel()) return ProtectionState.OFF_REVOKED
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Tunnel failed", e)
+    /**
+     * Keeps the tunnel up. Returns only when it cannot continue, with the state to end in. With the kill switch on, a
+     * tunnel that forwards nothing stands in whenever the real one is missing, and there is no limit to the tries.
+     */
+    private suspend fun runWithRecovery(): ProtectionState = coroutineScope {
+        val killSwitch = settings.settings.map { it.killSwitchEnabled }.distinctUntilChanged().stateIn(this)
+        val retry = RetryPolicy(SystemClock::elapsedRealtime)
+        try {
+            while (true) {
+                try {
+                    if (!killSwitch.value) unblock() else if (!block()) return@coroutineScope ProtectionState.OFF_REVOKED
+                } catch (e: Exception) {
+                    Log.e(TAG, "Could not block", e) // and so does not claim to
+                }
+                retry.trying()
+                try {
+                    if (!runTunnel(killSwitch)) return@coroutineScope ProtectionState.OFF_REVOKED
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Tunnel failed", e)
+                }
+                val wait = retry.failed()
+                if (retry.giveUp(blocked = blocker != null)) return@coroutineScope ProtectionState.OFF_FAILED
+                protection.set(if (blocker != null) ProtectionState.BLOCKED else ProtectionState.RECOVERING)
+                showNotification(null, on = false)
+                waitForRetry(wait, retry, killSwitch)
+                if (!killSwitch.value && blocker != null) retry.reset()
             }
-            if (SystemClock.elapsedRealtime() - startedAt > STABLE_MS) failures = 0
-            if (++failures > MAX_FAILURES) return ProtectionState.OFF_FAILED
-            protection.set(ProtectionState.RECOVERING)
-            delay(500L shl failures)
+            @Suppress("UNREACHABLE_CODE")
+            error("unreachable")
+        } finally {
+            unblock()
+            coroutineContext.cancelChildren()
         }
+    }
+
+    /** Waits [ms], or less when the kill switch is changed or, while blocking, when something suggests a try may work now. */
+    private suspend fun waitForRetry(ms: Long, retry: RetryPolicy, killSwitch: StateFlow<Boolean>) {
+        val was = killSwitch.value
+        val switched = killSwitch.filter { it != was || (!it && blocker != null) }.map {}
+        val wakeUps = merge(
+            screenOn(this).drop(1).filter { it }.map {},
+            networkSignals(this).distinctUntilChanged().drop(1).map {},
+        ).map { delay(retry.untilEarlyTry()) }
+        withTimeoutOrNull(ms) { (if (blocker != null) merge(switched, wakeUps) else switched).first() }
+    }
+
+    /** A real tunnel has just replaced the blocking one. The status follows when it reports ON, a moment later. */
+    private fun dropBlocker() {
+        blocker?.close()
+        blocker = null
+    }
+
+    /**
+     * Puts up the tunnel that takes every packet and forwards none: nobody reads its descriptor. Replaces the running
+     * tunnel's interface without a gap. Returns false if Android refuses for lack of consent.
+     */
+    private fun block(): Boolean {
+        if (blocker != null) return true
+        TunnelFaults.checkBlocking()
+        blocker = builder(BLOCKING_CLIENT_V4, BLOCKING_CLIENT_V6, full = true).establish() ?: return false
+        protection.setBlocking(true)
+        return true
+    }
+
+    private fun unblock() {
+        if (blocker == null && !protection.status.value.blocking) return
+        dropBlocker()
+        protection.setBlocking(false)
     }
 
     /**
      * Runs until cancelled or broken. Returns false if Android refuses the tunnel for lack of consent. A mode change
      * replaces the tunnel without a gap ([TunnelHandover]).
      */
-    private suspend fun runTunnel(): Boolean = coroutineScope {
+    private suspend fun runTunnel(killSwitch: StateFlow<Boolean>): Boolean = coroutineScope {
         // A 32-bit-only phone has no native forwarder: DNS-only whatever the setting (a restore can turn it on).
         // ponytail: there lockdown gets the DNS-only tunnel, which cuts other traffic off; the privacy check tells the
         // user to turn lockdown off. A Kotlin forwarder would be the fix if such phones matter.
@@ -278,7 +339,17 @@ class AdZeroVpnService : VpnService() {
             // A supervisor: a replacement that cannot load its filter must not take the running tunnel down with it.
             supervisorScope {
                 try {
-                    TunnelHandover(wanted) { prepare(it, this) }.run()
+                    TunnelHandover(
+                        wanted,
+                        onOpen = ::dropBlocker,
+                        onBreak = {
+                            try {
+                                if (killSwitch.value) block()
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Could not block", e)
+                            }
+                        },
+                    ) { prepare(it, this) }.run()
                 } finally {
                     coroutineContext.cancelChildren()
                 }
@@ -290,6 +361,7 @@ class AdZeroVpnService : VpnService() {
 
     /** Loads everything a tunnel needs before it opens, so no lookup slips through unfiltered and no flow undecided. */
     private suspend fun prepare(mode: TunnelMode, scope: CoroutineScope): Tunnel {
+        TunnelFaults.check()
         // One collection of the filter per tunnel: its first value builds the engine, later ones replace it.
         // Before M5 the engine took `first()` and a second collector compiled every list again (spike S-F).
         val filterUpdates = filters.filter.conflate().produceIn(scope)
@@ -380,6 +452,7 @@ class AdZeroVpnService : VpnService() {
             if (mode == TunnelMode.DNS_ONLY) setUnderlyingNetworks(null)
             try {
                 coroutineScope {
+                    launch { TunnelFaults.watch() }
                     // After each compile, once the tunnel is up: off the lookup path and out of tunnel start (C-3).
                     launch {
                         FirewallSupport.purgeNativeHeap()
@@ -510,21 +583,19 @@ class AdZeroVpnService : VpnService() {
     }
 
     /**
-     * Every mode must allow the same apps: Android then swaps the interface under the same VPN network, without a gap.
+     * Every tunnel must allow the same apps, the blocking one too: Android then swaps the interface under the same VPN network, without a gap.
      * With another app list it connects a new network, and Android 15 has no VPN for some 30 ms in between (measured).
      */
-    private fun establish(mode: TunnelMode): ParcelFileDescriptor? = Builder()
+    private fun builder(clientV4: String, clientV6: String, full: Boolean): Builder = Builder()
         .setSession(getString(R.string.vpn_session))
         .setBlocking(true)
         // Follow the network underneath (setUnderlyingNetworks), so apps still see mobile data as metered and Wi-Fi as
         // not. The same in every mode, because a handover keeps what the first tunnel said.
         .setMetered(false)
+        .addAddress(clientV4, 32)
+        .addAddress(clientV6, 128)
         .apply {
-            // An app's connection through the firewall's tunnel is lost when DNS_ONLY replaces it. As the address goes
-            // away too, Android resets the connection; with the same address it would hang until the app gives up.
-            addAddress(if (mode == TunnelMode.DNS_ONLY) DNS_ONLY_CLIENT_V4 else CLIENT_V4, 32)
-            addAddress(if (mode == TunnelMode.DNS_ONLY) DNS_ONLY_CLIENT_V6 else CLIENT_V6, 128)
-            if (mode != TunnelMode.DNS_ONLY) {
+            if (full) {
                 // Everything comes in, IPv6 included even on IPv4-only networks, so nothing goes around the firewall.
                 setMtu(FirewallSession.MTU)
                 addRoute("0.0.0.0", 0)
@@ -538,7 +609,13 @@ class AdZeroVpnService : VpnService() {
         .addDnsServer(DNS_V4)
         .addDnsServer(DNS_V6)
         .also { builder -> openApp()?.let(builder::setConfigureIntent) }
-        .establish()
+
+    // An app's connection through the firewall's tunnel is lost when another kind replaces it. As the address goes away
+    // too, Android resets the connection; with the same address it would hang until the app gives up.
+    private fun establish(mode: TunnelMode): ParcelFileDescriptor? = when (mode) {
+        TunnelMode.DNS_ONLY -> builder(DNS_ONLY_CLIENT_V4, DNS_ONLY_CLIENT_V6, full = false)
+        TunnelMode.OPEN, TunnelMode.FIREWALL -> builder(CLIENT_V4, CLIENT_V6, full = true)
+    }.establish()
 
     private fun openApp(): PendingIntent? = packageManager.getLaunchIntentForPackage(packageName)
         ?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }
@@ -557,16 +634,21 @@ class AdZeroVpnService : VpnService() {
     }
 
     /** Re-posts the ongoing notification, with " · <profile>" when a profile other than Default is active. */
-    private fun showNotification(profile: String?) =
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(profile))
+    private fun showNotification(profile: String?, on: Boolean = true) =
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(profile, on))
 
     private fun notification(profile: String?, on: Boolean = true): Notification {
         protection.status.value.pausedFor?.let { return pausedNotification(it) }
         val stop = PendingIntent.getService(this, 1, stopIntent(this), PendingIntent.FLAG_IMMUTABLE)
+        val (title, text) = when {
+            on -> getString(R.string.vpn_notification_title) + (profile?.let { " · $it" } ?: "") to R.string.vpn_notification_text
+            protection.status.value.state == ProtectionState.BLOCKED -> getString(R.string.vpn_blocked_title) to R.string.vpn_blocked_text
+            else -> getString(R.string.vpn_starting_title) to R.string.vpn_starting_text
+        }
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_protection)
-            .setContentTitle(if (on) getString(R.string.vpn_notification_title) + (profile?.let { " · $it" } ?: "") else getString(R.string.vpn_starting_title))
-            .setContentText(getString(if (on) R.string.vpn_notification_text else R.string.vpn_starting_text))
+            .setContentTitle(title)
+            .setContentText(getString(text))
             .setContentIntent(openApp())
             .setOngoing(true)
             .setShowWhen(false)
@@ -623,14 +705,14 @@ class AdZeroVpnService : VpnService() {
         private const val CHANNEL = "protection"
         private const val NOTIFICATION_ID = 1
         private const val CAPPED_ID = 3
-        private const val MAX_FAILURES = 5
-        private const val STABLE_MS = 60_000L
 
         private const val CLIENT_V4 = "10.215.173.1"
         private const val DNS_V4 = "10.215.173.2"
         private const val CLIENT_V6 = "fd4a:6f3c:91d2::1"
         private const val DNS_ONLY_CLIENT_V4 = "10.215.173.3"
         private const val DNS_ONLY_CLIENT_V6 = "fd4a:6f3c:91d2::3"
+        private const val BLOCKING_CLIENT_V4 = "10.215.173.4"
+        private const val BLOCKING_CLIENT_V6 = "fd4a:6f3c:91d2::4"
         private const val DNS_V6 = "fd4a:6f3c:91d2::2"
 
         private val OFF_STATES = setOf(ProtectionState.OFF, ProtectionState.OFF_REVOKED, ProtectionState.OFF_FAILED)
