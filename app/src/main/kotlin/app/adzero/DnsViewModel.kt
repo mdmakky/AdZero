@@ -10,9 +10,11 @@ import app.adzero.vpn.Protection
 import app.adzero.vpn.ResolverCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Backs the Encrypted DNS screen. A custom resolver is saved only after a real encrypted lookup succeeded. */
 @HiltViewModel
@@ -37,14 +39,17 @@ class DnsViewModel @Inject constructor(
         }
         check.value = ResolverCheckState.Checking
         viewModelScope.launch {
-            checker.check(r).fold(
-                { ok ->
-                    val s = settings.settings.first()
-                    if (asFallback) settings.setResolvers(s.primary, ok.resolver) else settings.setResolvers(ok.resolver, s.fallback?.takeIf { it != ok.resolver })
-                    check.value = ResolverCheckState.Idle
-                },
-                { check.value = ResolverCheckState.Failed(it.message ?: "The check failed") },
-            )
+            // Leaving the screen must not drop a resolver the user asked to save.
+            withContext(NonCancellable) {
+                checker.check(r).fold(
+                    { ok ->
+                        val s = settings.settings.first()
+                        if (asFallback) settings.setResolvers(s.primary, ok.resolver) else settings.setResolvers(ok.resolver, s.fallback?.takeIf { it != ok.resolver })
+                        check.value = ResolverCheckState.Idle
+                    },
+                    { check.value = ResolverCheckState.Failed(it.message ?: "The check failed") },
+                )
+            }
         }
     }
 }

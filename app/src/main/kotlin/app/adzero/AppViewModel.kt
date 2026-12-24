@@ -2,6 +2,7 @@ package app.adzero
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.adzero.data.InstalledApps
 import app.adzero.data.Settings
 import app.adzero.data.SettingsRepository
 import app.adzero.data.ThemeMode
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 class AppViewModel @Inject constructor(
     private val repository: SettingsRepository,
     private val protection: Protection,
+    private val apps: InstalledApps,
 ) : ViewModel() {
     val protectionStatus = protection.status
 
@@ -40,7 +42,14 @@ class AppViewModel @Inject constructor(
 
     fun retryProtection() = protection.retry()
 
-    fun rereadVpnSettings() = protection.rereadVpnSettings()
+    /**
+     * Android tells a running app nothing about changes to its VPN settings, and the app list is only watched while
+     * protection runs: read both again whenever the user comes back.
+     */
+    fun onResume() {
+        protection.rereadVpnSettings()
+        apps.refresh()
+    }
 
     fun setDnsProvider(provider: DnsProvider) {
         viewModelScope.launch { repository.setDnsProvider(provider) }

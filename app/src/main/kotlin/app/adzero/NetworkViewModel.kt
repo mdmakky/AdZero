@@ -22,6 +22,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Backs the M6 Network screens. Nothing polls: usage loads when a screen asks or the range changes, live
@@ -129,7 +131,8 @@ class NetworkViewModel @Inject constructor(
     /** All checks, or only the ones that did not pass. Read-only: diagnostics never change a setting. */
     fun runChecks(onlyProblems: Boolean = false) {
         val ids = if (onlyProblems) checks.value.filter { it.status == NetStatus.FAILED || it.status == NetStatus.WARNING }.map { it.id } else NetCheckId.entries
-        viewModelScope.launch { diagnostics.run(ids) }
+        // Bounded by each check's timeout, so it may outlive the screen.
+        viewModelScope.launch { withContext(NonCancellable) { diagnostics.run(ids) } }
     }
 
     private companion object {

@@ -14,7 +14,11 @@ import app.adzero.engine.Category
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,20 +27,46 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/**
+ * Adding and updating lists. App-wide, not per screen: a download started on one screen goes on when the user leaves it,
+ * and every screen shows that it is still running.
+ */
+@Singleton
+class ListImports @Inject constructor() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val working = MutableStateFlow(false)
+    val error = MutableStateFlow<ImportError?>(null)
+
+    fun start(block: suspend () -> Unit) {
+        scope.launch {
+            working.value = true
+            error.value = null
+            try {
+                block()
+            } catch (e: ImportException) {
+                error.value = e.error
+            } finally {
+                working.value = false
+            }
+        }
+    }
+}
+
 /** Backs the activity screen and the blocklists and rules screen. */
 @HiltViewModel
 class FiltersViewModel @Inject constructor(
     private val filters: FilterRepository,
     private val log: EventLog,
     private val settings: SettingsRepository,
+    private val imports: ListImports,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val whileShown = SharingStarted.WhileSubscribed(5_000)
 
     val blocklists = filters.blocklists.stateIn(viewModelScope, whileShown, emptyList())
     val rules = filters.rules.stateIn(viewModelScope, whileShown, emptyList())
-    val working = MutableStateFlow(false)
-    val error = MutableStateFlow<ImportError?>(null)
+    val working = imports.working.asStateFlow()
+    val error = imports.error.asStateFlow()
     val progress = filters.progress.asStateFlow()
 
     /** M8: notes on the user's rules. Collecting compiles the enabled lists, shared with the service. */
@@ -46,11 +76,11 @@ class FiltersViewModel @Inject constructor(
     val overlap = MutableStateFlow<Map<Long, Int>?>(null)
 
     fun checkOverlap() = run {
-        working.value = true
+        imports.working.value = true
         try {
             overlap.value = filters.overlap()
         } finally {
-            working.value = false
+            imports.working.value = false
         }
     }
 
@@ -92,16 +122,8 @@ class FiltersViewModel @Inject constructor(
         viewModelScope.launch { block() }
     }
 
-    private fun import(block: suspend () -> Unit) = run {
-        working.value = true
-        error.value = null
+    private fun import(block: suspend () -> Unit) {
         overlap.value = null
-        try {
-            block()
-        } catch (e: ImportException) {
-            error.value = e.error
-        } finally {
-            working.value = false
-        }
+        imports.start(block)
     }
 }

@@ -127,6 +127,10 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) pendingRoute.value = routeOf(intent)
         enableEdgeToEdge()
         setContent {
+            LifecycleResumeEffect(Unit) {
+                viewModel.onResume()
+                onPauseOrDispose {}
+            }
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             settings?.let { App(it) }
         }
@@ -801,7 +805,6 @@ class MainActivity : ComponentActivity() {
     /** Opens what a failed check's fix names: Android's settings, or AdZero's own screens. */
     private fun fix(model: PrivacyViewModel, checklist: ScoreResult?, id: CheckId, onOpen: (String) -> Unit) {
         val failed = checklist?.checks?.find { it.id == id } as? CheckResult.Failed ?: return
-        model.recheckOnReturn()
         when (failed.fix) {
             Fix.VPN_SETTINGS -> startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
             // ponytail: Android has no public intent for the Private DNS page; it sits under network settings.
@@ -984,11 +987,6 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun KillSwitch(settings: Settings, onBack: () -> Unit) {
         val status by viewModel.protectionStatus.collectAsStateWithLifecycle()
-        // Also on the way back from Android's VPN settings.
-        LifecycleResumeEffect(Unit) {
-            viewModel.rereadVpnSettings()
-            onPauseOrDispose {}
-        }
         KillSwitchScreen(
             enabled = settings.killSwitchEnabled,
             on = status.state == ProtectionState.ON,

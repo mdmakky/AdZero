@@ -1,0 +1,3 @@
+- Checklist and settings screens refresh when you come back
+- List downloads go on when you leave the screen
+- Backup, custom DNS and network checks are no longer cut off
