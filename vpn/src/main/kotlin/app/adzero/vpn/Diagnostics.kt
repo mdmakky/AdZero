@@ -44,7 +44,7 @@ object Fix {
     const val DNS_PROVIDER = "Choose another DNS provider"
     const val UPDATE_LISTS = "Update lists"
     const val ADD_TRACKER_LIST = "Add a tracker list"
-    const val APP_SECURE_DNS = "Turn off secure DNS in these apps"
+    const val APP_SECURE_DNS = "See the apps"
 }
 
 /** Runs the privacy checklist (architecture.md, DiagnosticsRunner). */
@@ -56,6 +56,10 @@ class Diagnostics @Inject constructor(
     private val settings: SettingsRepository,
     private val flows: FlowLog,
 ) {
+    private fun label(pkg: String): String = runCatching {
+        context.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)).toString() }
+    }.getOrDefault(pkg)
+
     /** One result per [CheckId], in [CheckId] order. Never throws; a check that errs or hangs could not be checked. */
     suspend fun run(): List<CheckResult> = coroutineScope {
         CheckId.entries.map { id -> async { guarded(id) } }.awaitAll()
@@ -78,7 +82,7 @@ class Diagnostics @Inject constructor(
             CheckId.UPSTREAM -> upstream()
             CheckId.PRIVATE_DNS -> DiagnosticChecks.privateDns(underlying()?.let { PrivateDns(it.privateDnsServerName) })
             CheckId.ALWAYS_ON -> DiagnosticChecks.alwaysOn(status.alwaysOn)
-            CheckId.LOCKDOWN -> DiagnosticChecks.lockdown(status.lockdown, FirewallSupport.available)
+            CheckId.LOCKDOWN -> DiagnosticChecks.lockdown(status.lockdown, FirewallSupport.available, settings.settings.first().bankingEnabled)
             CheckId.IPV6 -> DiagnosticChecks.ipv6(on, underlying()?.let(::hasIpv6))
             CheckId.LIST_AGE -> DiagnosticChecks.listAge(filters.blocklists.first(), System.currentTimeMillis())
             CheckId.TRACKER_LIST -> DiagnosticChecks.trackerList(filters.blocklists.first())
@@ -86,7 +90,8 @@ class Diagnostics @Inject constructor(
                 val s = settings.settings.first()
                 val since = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(24)
                 val rows = if (s.firewallEnabled && s.logActivity) flows.toResolvers(since, KNOWN_RESOLVERS.toList()) else emptyList()
-                DiagnosticChecks.ownDnsApps(s.firewallEnabled, s.logActivity, rows)
+                // Named as the launcher names them: a package name means little to most people.
+                DiagnosticChecks.ownDnsApps(s.firewallEnabled, s.logActivity, rows.map { it.copy(packageName = it.packageName?.let(::label)) })
             }
         }
     }
@@ -220,11 +225,13 @@ internal object DiagnosticChecks {
     }
 
     /** [fullTunnel] false: a 32-bit-only phone, where lockdown gets the DNS-only tunnel and cuts other traffic off. */
-    fun lockdown(value: Boolean?, fullTunnel: Boolean = true): CheckResult = when (value) {
+    fun lockdown(value: Boolean?, fullTunnel: Boolean = true, banking: Boolean = false): CheckResult = when (value) {
         null -> CouldNotCheck(CheckId.LOCKDOWN, OFF)
         true if !fullTunnel ->
             Failed(CheckId.LOCKDOWN, "Block connections without VPN cuts apps off on this phone: AdZero only filters lookups here", Fix.VPN_SETTINGS)
         false if !fullTunnel -> NotApplicable(CheckId.LOCKDOWN)
+        // Turning it on would stop Banking mode, so it is not asked for.
+        false if banking -> NotApplicable(CheckId.LOCKDOWN)
         true -> Passed(CheckId.LOCKDOWN, "Block connections without VPN is on")
         false -> Failed(CheckId.LOCKDOWN, "Block connections without VPN is off, so apps go online while AdZero is down", Fix.VPN_SETTINGS)
     }
@@ -270,7 +277,7 @@ internal object DiagnosticChecks {
         return if (apps.isEmpty()) {
             Passed(CheckId.OWN_DNS_APPS, "No app reached known resolver addresses in the last 24 hours")
         } else {
-            Failed(CheckId.OWN_DNS_APPS, "Apps that reached known resolver addresses in the last 24 hours: ${apps.joinToString()}", Fix.APP_SECURE_DNS)
+            Failed(CheckId.OWN_DNS_APPS, "${apps.joinToString()}: AdZero can’t filter all of their traffic", Fix.APP_SECURE_DNS)
         }
     }
 }

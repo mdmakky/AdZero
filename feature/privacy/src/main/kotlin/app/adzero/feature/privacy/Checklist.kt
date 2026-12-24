@@ -27,10 +27,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.adzero.design.AdZero
-import app.adzero.design.AzGroup
 import app.adzero.design.AzPillButton
+import app.adzero.design.AzTips
 import app.adzero.design.ScreenHeader
-import app.adzero.design.SectionTitle
 import app.adzero.design.Space
 import app.adzero.design.azGroupItem
 import app.adzero.engine.CheckId
@@ -73,10 +72,10 @@ internal fun ScoreLine(result: ScoreResult) {
  * and the fix when there is one. An unmet check is amber advice, not a red alarm (new-user IA).
  */
 @Composable
-internal fun CheckRow(result: CheckResult, onFix: (CheckId) -> Unit, modifier: Modifier = Modifier) {
+internal fun CheckRow(result: CheckResult, onFix: (CheckId) -> Unit, modifier: Modifier = Modifier, listsApps: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val (glyph, state, detail) = when (result) {
-        is CheckResult.Passed -> Triple(DesignR.drawable.ic_check to Tone.Accent, R.string.check_passed, result.detail)
+        is CheckResult.Passed -> Triple(DesignR.drawable.ic_check to Tone.Accent, R.string.check_passed, null)
         is CheckResult.Failed -> Triple(DesignR.drawable.ic_alert to Tone.Warn, R.string.check_failed, result.detail)
         is CheckResult.CouldNotCheck -> Triple(DesignR.drawable.ic_info to Tone.Warn, R.string.check_could_not, result.reason)
         is CheckResult.NotApplicable -> Triple(DesignR.drawable.ic_info to Tone.Neutral, R.string.check_not_applicable, null)
@@ -107,13 +106,14 @@ internal fun CheckRow(result: CheckResult, onFix: (CheckId) -> Unit, modifier: M
                 )
             }
         }
-        val fix = (result as? CheckResult.Failed)?.fix
+        // "See the apps" leads to the screen that already names them; AdZero cannot change another app's setting.
+        val fix = (result as? CheckResult.Failed)?.fix?.takeUnless { listsApps && result.id == CheckId.OWN_DNS_APPS }
         if (fix != null) AzPillButton(fix, { onFix(result.id) }, Modifier.padding(start = CHECK_INSET, bottom = Space.sm))
     }
 }
 
 /**
- * Diagnostics: one row per check with its state, the measured detail and a fix, then how the checklist is scored.
+ * Diagnostics: one row per check with its state, and for an unmet one the measured detail and a fix.
  *
  * @param checklist the last run; null before the first one finishes.
  * @param running a run is in progress: "Run again" waits for it.
@@ -129,14 +129,15 @@ fun ChecksScreen(
 ) {
     LazyColumn(Modifier.fillMaxSize().safeDrawingPadding()) {
         item {
-            ScreenHeader(stringResource(R.string.privacy_checklist), onBack)
-            Body(stringResource(R.string.checks_intro))
+            ScreenHeader(stringResource(R.string.privacy_checklist), onBack) {
+                AzTips(listOf(stringResource(R.string.checks_intro), stringResource(R.string.checks_how_body)))
+            }
         }
         if (checklist == null) {
             if (running) item { CircularProgressIndicator(Modifier.padding(Space.l)) }
         } else {
             item { Column(Modifier.padding(vertical = Space.s).testTag(PrivacyTags.CHECKLIST)) { ScoreLine(checklist) } }
-            itemsIndexed(checklist.checks, key = { _, it -> it.id }) { i, it -> CheckRow(it, onFix, Modifier.azGroupItem(i, checklist.checks.size, CHECK_INSET)) }
+            itemsIndexed(checklist.checks, key = { _, it -> it.id }) { i, it -> CheckRow(it, onFix, Modifier.azGroupItem(i, checklist.checks.size, CHECK_INSET), listsApps = true) }
         }
         item {
             AzPillButton(
@@ -145,31 +146,6 @@ fun ChecksScreen(
                 Modifier.padding(start = Space.l, top = Space.m),
                 enabled = !running,
             )
-        }
-        item {
-            Column(Modifier.testTag(PrivacyTags.WEIGHTS)) {
-                SectionTitle(stringResource(R.string.checks_how))
-                Body(stringResource(R.string.checks_how_body))
-                // CheckId order is the on-screen order; the table itself lives in the engine.
-                AzGroup(Modifier.padding(top = Space.s, bottom = Space.l), dividerInset = Space.m) {
-                    CheckId.entries.forEach { id ->
-                        row {
-                            Row(
-                                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp)
-                                    .padding(horizontal = Space.m),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(checkTitle(id), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                Text(
-                                    stringResource(R.string.checks_points, PrivacyScore.WEIGHTS.getValue(id)),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }
