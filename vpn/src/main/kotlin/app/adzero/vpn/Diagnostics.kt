@@ -82,7 +82,7 @@ class Diagnostics @Inject constructor(
             CheckId.UPSTREAM -> upstream()
             CheckId.PRIVATE_DNS -> DiagnosticChecks.privateDns(underlying()?.let { PrivateDns(it.privateDnsServerName) })
             CheckId.ALWAYS_ON -> DiagnosticChecks.alwaysOn(status.alwaysOn)
-            CheckId.LOCKDOWN -> DiagnosticChecks.lockdown(status.lockdown, FirewallSupport.available)
+            CheckId.LOCKDOWN -> DiagnosticChecks.lockdown(status.lockdown, FirewallSupport.available, settings.settings.first().bankingEnabled)
             CheckId.IPV6 -> DiagnosticChecks.ipv6(on, underlying()?.let(::hasIpv6))
             CheckId.LIST_AGE -> DiagnosticChecks.listAge(filters.blocklists.first(), System.currentTimeMillis())
             CheckId.TRACKER_LIST -> DiagnosticChecks.trackerList(filters.blocklists.first())
@@ -225,11 +225,13 @@ internal object DiagnosticChecks {
     }
 
     /** [fullTunnel] false: a 32-bit-only phone, where lockdown gets the DNS-only tunnel and cuts other traffic off. */
-    fun lockdown(value: Boolean?, fullTunnel: Boolean = true): CheckResult = when (value) {
+    fun lockdown(value: Boolean?, fullTunnel: Boolean = true, banking: Boolean = false): CheckResult = when (value) {
         null -> CouldNotCheck(CheckId.LOCKDOWN, OFF)
         true if !fullTunnel ->
             Failed(CheckId.LOCKDOWN, "Block connections without VPN cuts apps off on this phone: AdZero only filters lookups here", Fix.VPN_SETTINGS)
         false if !fullTunnel -> NotApplicable(CheckId.LOCKDOWN)
+        // Turning it on would stop Banking mode, so it is not asked for.
+        false if banking -> NotApplicable(CheckId.LOCKDOWN)
         true -> Passed(CheckId.LOCKDOWN, "Block connections without VPN is on")
         false -> Failed(CheckId.LOCKDOWN, "Block connections without VPN is off, so apps go online while AdZero is down", Fix.VPN_SETTINGS)
     }
@@ -275,7 +277,7 @@ internal object DiagnosticChecks {
         return if (apps.isEmpty()) {
             Passed(CheckId.OWN_DNS_APPS, "No app reached known resolver addresses in the last 24 hours")
         } else {
-            Failed(CheckId.OWN_DNS_APPS, "Using their own DNS: ${apps.joinToString()}. Turn off “secure DNS” there, if offered.", Fix.APP_SECURE_DNS)
+            Failed(CheckId.OWN_DNS_APPS, "${apps.joinToString()}: AdZero can’t filter all of their traffic", Fix.APP_SECURE_DNS)
         }
     }
 }

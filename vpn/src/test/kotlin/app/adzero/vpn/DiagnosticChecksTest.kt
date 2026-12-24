@@ -53,6 +53,8 @@ class DiagnosticChecksTest {
         // 32-bit-only phone: lockdown cuts apps off, so on is the failure and off is fine.
         assertEquals(Fix.VPN_SETTINGS, (c.lockdown(true, fullTunnel = false) as Failed).fix)
         assertTrue(c.lockdown(false, fullTunnel = false) is NotApplicable)
+        assertTrue(c.lockdown(false, banking = true) is NotApplicable)
+        assertTrue(c.lockdown(true, banking = true) is Passed)
     }
 
     @Test fun ipv6() {
@@ -95,7 +97,7 @@ class DiagnosticChecksTest {
             flow("8.8.8.8", 443, "com.refused", FlowVerdict.BLOCKED_BY_RULE), // never got through
         )
         val failed = c.ownDnsApps(true, true, flows) as Failed
-        assertTrue(failed.detail, failed.detail.startsWith("Using their own DNS: UID 10100, org.mozilla.firefox."))
+        assertTrue(failed.detail, failed.detail.startsWith("UID 10100, org.mozilla.firefox: "))
     }
 
     @Test fun probeQueryParses() {
