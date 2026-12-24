@@ -45,6 +45,10 @@ internal interface Tunnel {
  */
 internal class TunnelHandover<M : Any>(
     private val wanted: StateFlow<M>,
+    /** The first tunnel is open: whatever interface was up before it carries nothing any more. */
+    private val onOpen: () -> Unit = {},
+    /** A tunnel broke. Called before its descriptor closes, so another interface can take over without a gap. */
+    private val onBreak: () -> Unit = {},
     private val prepare: suspend (M) -> Tunnel,
 ) {
     private class Ready<M>(val mode: M, val tunnel: Tunnel)
@@ -57,6 +61,7 @@ internal class TunnelHandover<M : Any>(
         try {
             currentCoroutineContext().ensureActive()
             if (!current.establish()) return false
+            onOpen()
             while (true) {
                 val broken = supervisorScope {
                     val serving = async { current.serve() }
@@ -75,7 +80,9 @@ internal class TunnelHandover<M : Any>(
                     // Joined, so after this nothing can establish or read a descriptor, and [next] is final.
                     replacing.cancelAndJoin()
                     serving.cancelAndJoin()
-                    serving.getCompletionExceptionOrNull() ?: replacing.getCompletionExceptionOrNull()
+                    // The one that did not fail was cancelled, and passing that on would look like being stopped.
+                    listOfNotNull(serving.getCompletionExceptionOrNull(), replacing.getCompletionExceptionOrNull())
+                        .firstOrNull { it !is CancellationException }
                 }
                 // A tunnel that broke because its replacement had just taken over did not fail.
                 val new = next ?: throw broken ?: IllegalStateException("The tunnel stopped by itself")
@@ -87,6 +94,9 @@ internal class TunnelHandover<M : Any>(
                     next = null
                 }
             }
+        } catch (e: Exception) {
+            if (e !is CancellationException) onBreak()
+            throw e
         } finally {
             try {
                 current.close()

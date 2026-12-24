@@ -96,6 +96,27 @@ class Probe : BroadcastReceiver() {
                     Thread.sleep(100)
                 }
             }
+            // One UDP flow to an echo server for 8 s, ten datagrams a second: how many came back, and the last one that did.
+            "flow" -> DatagramSocket().use { s ->
+                s.connect(InetSocketAddress(host, port))
+                s.soTimeout = 100
+                var echoes = 0
+                var last = -1
+                val until = SystemClock.elapsedRealtime() + 8_000
+                var sent = 0
+                while (SystemClock.elapsedRealtime() < until) {
+                    runCatching { s.send(DatagramPacket(byteArrayOf(sent.toByte()), 1)) } // refused sends are what is measured
+                    sent++
+                    val reply = DatagramPacket(ByteArray(1), 1)
+                    val began = SystemClock.elapsedRealtime()
+                    if (runCatching { s.receive(reply) }.isSuccess) {
+                        echoes++
+                        last = reply.data[0].toInt()
+                    }
+                    Thread.sleep((began + 100 - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                }
+                out.append(" sent=$sent echoes=$echoes last=$last")
+            }
             "connects" -> {
                 val n = i.getIntExtra("count", 50)
                 val times = (1..n).map {

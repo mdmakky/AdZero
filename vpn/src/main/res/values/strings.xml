@@ -10,6 +10,8 @@
     <string name="vpn_notification_stop">Turn off</string>
     <string name="vpn_starting_title">Protection is starting</string>
     <string name="vpn_starting_text">Nothing is filtered yet.</string>
+    <string name="vpn_blocked_title">Internet blocked</string>
+    <string name="vpn_blocked_text">Protection stopped. AdZero is trying to reconnect.</string>
     <string name="vpn_paused_title">Protection paused</string>
     <string name="vpn_paused_text">%1$s is open. Nothing is filtered until you leave it.</string>
     <string name="vpn_paused_resume">Resume now</string>

@@ -14,6 +14,7 @@
     <string name="tile_on">On · %1$s</string>
     <string name="tile_starting">Starting…</string>
     <string name="tile_recovering">Reconnecting…</string>
+    <string name="tile_blocked">Internet blocked</string>
     <string name="tile_paused">Paused (banking)</string>
     <string name="tile_stopping">Stopping…</string>
     <string name="tile_off">Off</string>

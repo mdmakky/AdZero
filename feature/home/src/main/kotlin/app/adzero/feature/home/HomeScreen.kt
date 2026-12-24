@@ -69,7 +69,7 @@ fun HomeScreen(
 ) {
     val state = status.state
     val on = state == ProtectionState.ON
-    val running = on || state == ProtectionState.RECOVERING || state == ProtectionState.STARTING || state == ProtectionState.PAUSED
+    val running = on || state == ProtectionState.RECOVERING || state == ProtectionState.BLOCKED || state == ProtectionState.STARTING || state == ProtectionState.PAUSED
     val snackbar = remember { SnackbarHostState() }
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -184,6 +184,7 @@ private fun title(state: ProtectionState) = when (state) {
     ProtectionState.STARTING -> R.string.home_starting
     ProtectionState.ON -> R.string.home_on
     ProtectionState.RECOVERING -> R.string.home_recovering
+    ProtectionState.BLOCKED -> R.string.home_internet_blocked
     ProtectionState.PAUSED -> R.string.home_paused
     ProtectionState.STOPPING -> R.string.home_stopping
 }
@@ -193,6 +194,7 @@ private fun powerDetail(state: ProtectionState) = when (state) {
     ProtectionState.ON -> R.string.home_power_on
     ProtectionState.STARTING -> R.string.home_power_starting
     ProtectionState.RECOVERING -> R.string.home_recovering
+    ProtectionState.BLOCKED -> R.string.home_recovering
     ProtectionState.PAUSED -> R.string.home_power_paused
     ProtectionState.STOPPING -> R.string.home_stopping
     else -> R.string.home_power_off
@@ -206,6 +208,7 @@ private fun body(state: ProtectionState, consentDenied: Boolean, dnsProvider: St
     ProtectionState.RECOVERING -> stringResource(R.string.home_recovering_body)
     ProtectionState.ON -> stringResource(R.string.home_on_body, dnsProvider)
     ProtectionState.STARTING -> stringResource(R.string.home_starting_body)
+    ProtectionState.BLOCKED -> stringResource(R.string.home_internet_blocked_body)
     ProtectionState.PAUSED -> stringResource(R.string.home_paused_body)
     ProtectionState.STOPPING -> null
 }
