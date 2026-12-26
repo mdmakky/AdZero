@@ -8,4 +8,4 @@ Preview: `python3 -m http.server 8137 --directory website`, then open http://127
 - `assets/screens/` holds real captures of AdZero 0.8.0 on an Android 15 emulator (commit 191e578; Banking mode at d9cc076, with a stand-in app named "Demo Bank"). Recapture them when the UI changes.
 - Claims come from `CHANGELOG.md`, `PRODUCT_SPEC.md` and the code. Do not add one that the app does not support.
 
-Hosted on Vercel at https://adzero-five.vercel.app. Deploy from this folder: `vercel deploy --prod`.
+Hosted on Vercel at https://adzero.mdmakky.com. Deploy from this folder: `vercel deploy --prod`.
